@@ -691,14 +691,16 @@ class Handler(BaseHTTPRequestHandler):
     def _trusted_extension(self):
         return self.headers.get("Origin") == EXTENSION_ORIGIN
     def _trusted_local_page(self):
-        if self.headers.get("Origin") == f"http://{HOST}:{self.server.server_port}":
-            return True
-        if self.headers.get("Origin"):
+        local_origin = f"http://{HOST}:{self.server.server_port}"
+        origin = self.headers.get("Origin")
+        if origin is not None:
+            return origin == local_origin
+        if self.headers.get("Sec-Fetch-Site") != "same-origin":
             return False
-        local_referer = f"http://{HOST}:{self.server.server_port}/"
+        referer = urlparse(self.headers.get("Referer", ""))
         return (
-            self.headers.get("Sec-Fetch-Site") == "same-origin"
-            and self.headers.get("Referer", "").startswith(local_referer)
+            referer.scheme == "http"
+            and referer.netloc.lower() == f"{HOST}:{self.server.server_port}".lower()
         )
     def _json(self, code, obj):
         raw=json.dumps(obj,ensure_ascii=False,default=str).encode("utf-8")
@@ -708,10 +710,20 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(raw)
     def do_GET(self):
         path=urlparse(self.path).path
+        # Exact Host validation blocks requests addressed through a rebinding domain.
+        if not self._trusted_host():
+            return self._json(403,{"error":"trusted local host required"})
         if path=="/api/pairing":
-            if not self._trusted_host() or not self._trusted_local_page(): return self._json(403,{"error":"local dashboard required"})
+            if not self._trusted_local_page(): return self._json(403,{"error":"local dashboard required"})
             return self._json(200,{"code":AUTH.current_code(),"expires_in":AUTH.expires_in})
-        if path=="/api/health": return self._json(200,{"ok":True,"app":APP_NAME,"version":APP_VERSION,"paired":AUTH.tokens.paired,"db":str(DB_PATH),"time":time.time()})
+        if path=="/api/health":
+            # The extension popup needs this minimal status endpoint.
+            if not (self._trusted_local_page() or self._trusted_extension()):
+                return self._json(403,{"error":"trusted local origin required"})
+            return self._json(200,{"ok":True,"app":APP_NAME,"version":APP_VERSION,"paired":AUTH.tokens.paired,"time":time.time()})
+        # Default-deny all other API GETs unless they come from the dashboard.
+        if path.startswith("/api/") and not self._trusted_local_page():
+            return self._json(403,{"error":"local dashboard required"})
         if path=="/api/summary": return self._json(200,STORE.summary())
         if path=="/api/sessions": return self._json(200,STORE.list_sessions())
         if path=="/api/configs": return self._json(200,STORE.list_configs())
@@ -731,8 +743,6 @@ class Handler(BaseHTTPRequestHandler):
             for r in rows:
                 d=dict(r); d["changed_keys"]=json.loads(d.pop("changed_keys_json","[]")); out.append(d)
             return self._json(200,out)
-        if path=="/api/backup":
-            target=STORE.backup_now(); return self._json(200,{"ok":True,"path":target})
         if path=="/" or path=="/index.html":
             f=STATIC_DIR/"index.html"
             if not f.exists(): return self._json(503,{"error":"Dashboard not installed"})
@@ -744,6 +754,11 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(404,{"error":"not found"})
     def do_POST(self):
         path=urlparse(self.path).path
+        if path=="/api/backup":
+            if not self._trusted_host() or not self._trusted_local_page():
+                return self._json(403,{"error":"local dashboard required"})
+            target=STORE.backup_now()
+            return self._json(200,{"ok":True,"path":target})
         if path=="/api/pairing/regenerate":
             if not self._trusted_host() or self.headers.get("Origin") != f"http://{HOST}:{self.server.server_port}":
                 return self._json(403,{"error":"local dashboard required"})
