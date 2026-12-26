@@ -14,7 +14,7 @@
   let retryTimer = null;
   let flushTimer = null;
   let healthTimer = null;
-  let lastSampleGameTime = -Infinity;
+  let lastAcceptedWallAt = 0;
   let lastCarAt = 0;
   let rawCarCount = 0;
   let acceptedCount = 0;
@@ -25,6 +25,8 @@
   let lastInfoFingerprint = '';
   let lastHttpStatus = null;
   let lastBatchAt = 0;
+  let lastBatchReceived = 0;
+  let lastBatchStored = null;
   let lastError = null;
   let stopped = false;
 
@@ -48,7 +50,7 @@
         payload: {
           version: 2, stage, feedReady, rawCarCount, acceptedCount,
           sentCount, pending: pending.length, batchSize,
-          lastCarAt, lastBatchAt, lastHttpStatus, lastError,
+          lastCarAt, lastBatchAt, lastBatchReceived, lastBatchStored, lastHttpStatus, lastError,
           updatedAt: now, url: location.href
         }
       });
@@ -74,11 +76,12 @@
     rawCarCount++;
     lastCarAt = Date.now();
     if (!c || !c.car || !c.state?.world || c.state?.menu) return;
-    const gameTime = Number(c.time);
-    if (Number.isFinite(gameTime)) {
-      if (gameTime - lastSampleGameTime < 0.095) return;
-      lastSampleGameTime = gameTime;
-    }
+    // Throttle with the local wall clock, not game time. Revived's game
+    // clock can pause or reset when changing vehicles/areas; using it here
+    // could permanently stop capture after a reset and miss stationary data.
+    const wallNow = Date.now();
+    if (wallNow - lastAcceptedWallAt < 95) return;
+    lastAcceptedWallAt = wallNow;
     const sample = compactCar(c);
     const spatial = {};
     const feedProbe = [];
@@ -135,6 +138,8 @@
       lastBatchAt = Date.now();
       lastHttpStatus = Number.isInteger(response?.status) ? response.status : null;
       lastError = response?.error || (response?.data?.error ?? null);
+      lastBatchReceived = Number.isFinite(response?.data?.received) ? response.data.received : samples.length;
+      lastBatchStored = Number.isFinite(response?.data?.stored) ? response.data.stored : null;
       if (response?.status === 413 && samples.length > 1) {
         batchSize = Math.max(1, Math.floor(samples.length / 2));
         pending = samples.concat(pending);
