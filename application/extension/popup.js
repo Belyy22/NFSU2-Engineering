@@ -7,7 +7,10 @@ async function refreshServiceStatus() {
     const response = await fetch('http://127.0.0.1:8765/api/health', {
       cache: 'no-store'
     });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`HTTP ${response.status}: ${detail.slice(0, 240)}`);
+    }
     const health = await response.json();
     document.getElementById('version').textContent =
       `Servicio: 127.0.0.1:8765 · v${health.version}`;
