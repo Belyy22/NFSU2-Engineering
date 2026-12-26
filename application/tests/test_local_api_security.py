@@ -117,7 +117,7 @@ class LocalApiSecurityTests(unittest.TestCase):
 
 
 def tearDownModule() -> None:
-    original = os.environ.get("NFSU2_TEST_ORIGINAL_LOCALAPPDATA")
+    original = _original_localappdata
     if original is None:
         os.environ.pop("LOCALAPPDATA", None)
     else:
