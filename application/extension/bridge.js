@@ -1,33 +1,32 @@
 (() => {
-  if (window.__nfsu2EngineeringBridgeInstalled) {
-    // Upgrade path: an older bridge is already capturing car samples in this tab.
-    // Add only the route feed to avoid duplicate telemetry capture.
-    if (!window.__nfsu2EngineeringRouteBridgeV050) {
-      window.__nfsu2EngineeringRouteBridgeV050 = true;
-      const origin = location.origin;
-      window.addEventListener('message', event => {
-        if (event.source !== window || event.origin !== origin || event.data?.nfsu2 !== 'route') return;
-        try { chrome.runtime.sendMessage({ type: 'NFSU2_ROUTE', payload: event.data }); } catch {}
-      });
-      window.postMessage({ nfsu2: 'standings-on' }, origin);
-    }
+  const KEY = '__nfsu2EngineeringBridgeController';
+  const existing = window[KEY];
+  if (existing && existing.version === 2) {
+    existing.reconnect();
     return;
   }
-  window.__nfsu2EngineeringBridgeInstalled = true;
+  if (existing?.stop) existing.stop();
 
-  let ready = false;
+  const pageOrigin = location.origin;
+  let feedReady = false;
   let carInfo = null;
   let routeInfo = null;
   let retryTimer = null;
   let flushTimer = null;
+  let healthTimer = null;
   let lastSampleGameTime = -Infinity;
+  let lastCarAt = 0;
+  let rawCarCount = 0;
+  let acceptedCount = 0;
+  let sentCount = 0;
   let pending = [];
   let sending = false;
-  // Keep requests comfortably below the local receiver's 2 MB body limit.
-  // If a 413 still occurs, reduce the batch adaptively and retry the same samples.
   let batchSize = 20;
   let lastInfoFingerprint = '';
-  let pageOrigin = location.origin;
+  let lastHttpStatus = null;
+  let lastBatchAt = 0;
+  let lastError = null;
+  let stopped = false;
 
   const postSubscribe = () => {
     window.postMessage({ nfsu2: 'car-on' }, pageOrigin);
@@ -37,7 +36,24 @@
     try { return JSON.stringify(value?.dyno || {}) + '|' + (value?.carKey ?? '') + '|' + (value?.carModel ?? ''); }
     catch { return String(Date.now()); }
   };
-
+  function reportStatus() {
+    if (stopped) return;
+    const now = Date.now();
+    const stage = acceptedCount > 0
+      ? (lastHttpStatus >= 200 && lastHttpStatus < 300 ? 'capturing' : 'vehicle-detected')
+      : (feedReady ? 'feed-ready' : 'injected');
+    try {
+      chrome.runtime.sendMessage({
+        type: 'NFSU2_BRIDGE_STATUS',
+        payload: {
+          version: 2, stage, feedReady, rawCarCount, acceptedCount,
+          sentCount, pending: pending.length, batchSize,
+          lastCarAt, lastBatchAt, lastHttpStatus, lastError,
+          updatedAt: now, url: location.href
+        }
+      });
+    } catch {}
+  }
   function compactCar(c) {
     return {
       nfsu2: 'car', v: c.v, frame: c.frame, time: c.time, dt: c.dt,
@@ -53,8 +69,9 @@
       input: c.input, events: c.events, wheels: c.wheels
     };
   }
-
   function queueSample(c) {
+    rawCarCount++;
+    lastCarAt = Date.now();
     if (!c || !c.car || !c.state?.world || c.state?.menu) return;
     const gameTime = Number(c.time);
     if (Number.isFinite(gameTime)) {
@@ -62,8 +79,6 @@
       lastSampleGameTime = gameTime;
     }
     const sample = compactCar(c);
-    // Preserve only likely world-position fields for spatial diagnostics.
-    // The exact coordinate schema is intentionally not assumed.
     const spatial = {};
     const feedProbe = [];
     const feedKeys = [];
@@ -104,12 +119,11 @@
     sample._receivedAt = Date.now() / 1000;
     sample._carInfo = carInfo ? { carKey: carInfo.carKey, carModel: carInfo.carModel, name: carInfo.name, drivetrain: carInfo.drivetrain, mass: carInfo.mass, power: carInfo.power, dyno: carInfo.dyno } : null;
     pending.push(sample);
-    // Bound memory if the local service is unavailable for a long period.
+    acceptedCount++;
     if (pending.length > 18000) pending.splice(0, pending.length - 18000);
   }
-
   async function flush() {
-    if (sending || pending.length === 0) return;
+    if (stopped || sending || pending.length === 0) return;
     sending = true;
     const samples = pending.splice(0, batchSize);
     try {
@@ -117,26 +131,32 @@
         type: 'NFSU2_BATCH',
         payload: { carInfo, routeInfo, samples, sentAt: Date.now() }
       });
+      lastBatchAt = Date.now();
+      lastHttpStatus = Number.isInteger(response?.status) ? response.status : null;
+      lastError = response?.error || (response?.data?.error ?? null);
       if (response?.status === 413 && samples.length > 1) {
         batchSize = Math.max(1, Math.floor(samples.length / 2));
         pending = samples.concat(pending);
-      } else if (!response?.ok) {
+      } else if (response?.ok) {
+        sentCount += samples.length;
+      } else {
         pending = samples.concat(pending);
       }
     } catch (error) {
+      lastError = String(error);
+      lastHttpStatus = null;
       pending = samples.concat(pending);
     } finally {
       sending = false;
+      reportStatus();
     }
   }
-
-  window.addEventListener('message', event => {
+  function onMessage(event) {
     if (event.source !== window || event.origin !== pageOrigin || !event.data) return;
     const message = event.data;
     if (message.nfsu2 === 'feed-ready') {
-      ready = true;
-      if (retryTimer) clearInterval(retryTimer);
-      retryTimer = null;
+      feedReady = true;
+      reportStatus();
       return;
     }
     if (message.nfsu2 === 'route') {
@@ -148,20 +168,43 @@
       const fp = fingerprint(message);
       if (fp !== lastInfoFingerprint) {
         lastInfoFingerprint = fp;
-        // Flush queued samples immediately with the newly observed setup.
         flush();
       }
+      reportStatus();
       return;
     }
     if (message.nfsu2 === 'car') queueSample(message);
-  }, false);
-
-  postSubscribe();
-  retryTimer = setInterval(() => { if (!ready) postSubscribe(); }, 1500);
-  flushTimer = setInterval(flush, 1000);
-  window.addEventListener('pagehide', () => {
+  }
+  function reconnect() {
+    if (stopped) return;
+    postSubscribe();
+    reportStatus();
+  }
+  function stop() {
+    stopped = true;
+    window.removeEventListener('message', onMessage, false);
     if (retryTimer) clearInterval(retryTimer);
     if (flushTimer) clearInterval(flushTimer);
+    if (healthTimer) clearInterval(healthTimer);
+    window.removeEventListener('pagehide', onPageHide);
+  }
+  function onPageHide() {
     flush();
-  }, { once: true });
+    stop();
+  }
+
+  const controller = { version: 2, reconnect, stop };
+  window[KEY] = controller;
+  window.__nfsu2EngineeringBridgeInstalled = true;
+  window.addEventListener('message', onMessage, false);
+  window.addEventListener('pagehide', onPageHide, { once: true });
+  reconnect();
+  // Do not treat feed-ready as proof that telemetry is still flowing.
+  // Re-subscribe whenever car messages go stale, even after a prior ready event.
+  retryTimer = setInterval(() => {
+    if (!lastCarAt || Date.now() - lastCarAt > 2500) reconnect();
+  }, 2000);
+  flushTimer = setInterval(flush, 1000);
+  healthTimer = setInterval(reportStatus, 2000);
+  reportStatus();
 })();
