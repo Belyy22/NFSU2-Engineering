@@ -36,9 +36,18 @@ function describeBridge(item) {
   const age = item.updatedAt ? Math.max(0, Math.round((Date.now() - item.updatedAt) / 1000)) : null;
   const fresh = age !== null && age <= 6;
   if (!fresh) return 'El diagnóstico está desactualizado. Recargá la pestaña del juego y volvé a conectar.';
+  const carAge = item.lastCarAt ? Math.max(0, Math.round((Date.now() - item.lastCarAt) / 1000)) : null;
+  const batchAge = item.lastBatchAt ? Math.max(0, Math.round((Date.now() - item.lastBatchAt) / 1000)) : null;
   if (item.lastHttpStatus === 413) return `El servidor rechazó el lote (HTTP 413). Tamaño actual: ${item.batchSize}. Revisar límite del envío.`;
   if (item.lastHttpStatus === 401 || item.lastHttpStatus === 403) return `El servidor rechazó la autenticación (HTTP ${item.lastHttpStatus}). Revisá el emparejamiento.`;
-  if (item.sentCount > 0) return `Capturando: ${item.sentCount} muestras enviadas. Pendientes: ${item.pending}.`;
+  if (carAge !== null && carAge > 6) return `Sin mensajes nuevos del juego hace ${carAge}s. Último envío hace ${batchAge ?? '—'}s. Revisar feed.`;
+  if (batchAge !== null && batchAge > 6) return `Feed activo, pero no se enviaron muestras nuevas hace ${batchAge}s. Recibidas del juego: ${item.rawCarCount}; aceptadas: ${item.acceptedCount}; enviadas: ${item.sentCount}; pendientes: ${item.pending}.`;
+  if (item.sentCount > 0) {
+    const stored = item.lastBatchStored === null || item.lastBatchStored === undefined
+      ? 'sin confirmación de guardado'
+      : `último lote guardado por servidor: ${item.lastBatchStored}/${item.lastBatchReceived}`;
+    return `Capturando: ${item.sentCount} muestras enviadas. Pendientes: ${item.pending}. ${stored}.`;
+  }
   if (item.acceptedCount > 0) return `Vehículo detectado; todavía no se confirmó el envío. Pendientes: ${item.pending}. ${item.lastError || ''}`;
   if (item.rawCarCount > 0) return `Feed activo (${item.rawCarCount} mensajes), pero ninguno pasó el filtro de mundo/vehículo.`;
   if (item.feedReady) return 'Feed listo; esperando datos del vehículo. El puente volverá a suscribirse automáticamente.';
