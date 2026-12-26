@@ -39,6 +39,27 @@ class BridgeDiagnosticsTests(unittest.TestCase):
         self.assertIn("existing.version === 2", bridge)
         self.assertIn("existing.reconnect()", bridge)
 
+    def test_capture_sampling_uses_wall_clock_not_game_clock(self) -> None:
+        bridge = (EXTENSION / "bridge.js").read_text(encoding="utf-8")
+        self.assertIn("lastAcceptedWallAt", bridge)
+        self.assertIn("wallNow - lastAcceptedWallAt < 95", bridge)
+        self.assertNotIn("lastSampleGameTime", bridge)
+
+    def test_diagnostics_report_server_stored_sample_count_and_feed_freshness(self) -> None:
+        bridge = (EXTENSION / "bridge.js").read_text(encoding="utf-8")
+        popup = (EXTENSION / "popup.js").read_text(encoding="utf-8")
+        self.assertIn("lastBatchStored", bridge)
+        self.assertIn("response?.data?.stored", bridge)
+        self.assertIn("lastCarAt", popup)
+        self.assertIn("lastBatchAt", popup)
+        self.assertIn("último lote guardado por servidor", popup)
+
+    def test_server_prefers_per_sample_vehicle_identity(self) -> None:
+        server = (APP_ROOT / "service" / "server.py").read_text(encoding="utf-8")
+        self.assertIn('sample_key=s.get("carKey")', server)
+        self.assertIn('sample_model=s.get("carModel")', server)
+        self.assertIn('str(info.get("carKey") or "") != str(sample_key)', server)
+
 
 if __name__ == "__main__":
     unittest.main()
