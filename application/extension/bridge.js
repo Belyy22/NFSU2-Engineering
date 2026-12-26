@@ -43,7 +43,7 @@
       ? (lastHttpStatus >= 200 && lastHttpStatus < 300 ? 'capturing' : 'vehicle-detected')
       : (feedReady ? 'feed-ready' : 'injected');
     try {
-      chrome.runtime.sendMessage({
+      const statusMessage = chrome.runtime.sendMessage({
         type: 'NFSU2_BRIDGE_STATUS',
         payload: {
           version: 2, stage, feedReady, rawCarCount, acceptedCount,
@@ -52,6 +52,7 @@
           updatedAt: now, url: location.href
         }
       });
+      if (statusMessage?.catch) statusMessage.catch(() => {});
     } catch {}
   }
   function compactCar(c) {
