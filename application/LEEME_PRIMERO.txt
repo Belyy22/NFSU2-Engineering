@@ -1,4 +1,4 @@
-NFSU2 ENGINEERING LOCAL — v0.6.6-alpha
+NFSU2 ENGINEERING LOCAL — v0.6.7-alpha
 ======================================
 
 ACTUALIZAR DESDE v0.4.x (CONSERVA TUS DATOS)
@@ -82,3 +82,11 @@ El servicio y la extensión se emparejan con un código temporal mostrado por el
 del servicio queda protegido por DPAPI para el usuario actual de Windows, y el de la extensión se
 guarda en el perfil local del navegador. Para reemplazar el token, muestra un código nuevo y vuelve
 a emparejar. No copies el archivo `.dpapi` ni datos de `%LOCALAPPDATA%` al repositorio.
+
+
+SEGURIDAD LOCAL v0.6.7-alpha
+El dashboard es el único origen autorizado para consultar los datos. El estado mínimo también
+puede consultarlo la extensión emparejada. La copia de seguridad se solicita con POST desde el
+panel; el endpoint GET antiguo queda deshabilitado. El servicio sigue siendo local y no debe
+exponerse a la red. Estas protecciones no sustituyen la seguridad del propio Windows ni protegen
+contra procesos maliciosos que se ejecuten con tu usuario.

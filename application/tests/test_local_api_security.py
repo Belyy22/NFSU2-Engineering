@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 SERVICE_DIR = APP_ROOT / "service"
+_original_localappdata = os.environ.get("LOCALAPPDATA")
 _test_data = tempfile.TemporaryDirectory(prefix="nfsu2-api-guard-")
 os.environ["LOCALAPPDATA"] = _test_data.name
 sys.path.insert(0, str(SERVICE_DIR))
@@ -112,6 +113,19 @@ class LocalApiSecurityTests(unittest.TestCase):
             )
             self.assertEqual(status, 200)
             self.assertEqual(payload["path"], "temporary-backup")
+
+
+
+def tearDownModule() -> None:
+    original = os.environ.get("NFSU2_TEST_ORIGINAL_LOCALAPPDATA")
+    if original is None:
+        os.environ.pop("LOCALAPPDATA", None)
+    else:
+        os.environ["LOCALAPPDATA"] = original
+    if str(SERVICE_DIR) in sys.path:
+        sys.path.remove(str(SERVICE_DIR))
+    logging.shutdown()
+    _test_data.cleanup()
 
 
 if __name__ == "__main__":
