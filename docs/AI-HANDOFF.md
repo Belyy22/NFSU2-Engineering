@@ -32,8 +32,11 @@ El código de NFSU2 Engineering Local 0.6.6-alpha fue importado en `application/
 ## Validación efectivamente ejecutada
 
 - Para 0.6.6-alpha, Copilot reportó 9 pruebas automatizadas aprobadas en Windows, además de JSON, sincronización de versión, sintaxis JavaScript, ZIP y `git diff --check`. Ese resultado corresponde al commit de importación y no valida el parche nuevo.
-- 0.6.7-alpha agrega cinco pruebas HTTP específicas para endpoints GET, Host/DNS rebinding, metadatos same-origin, estado mínimo y backup POST. Ejecutar la suite completa en Windows antes de instalar.
-- No afirmar que las pruebas nuevas ni la suite completa están aprobadas hasta ejecutarlas sobre esta rama.
+- El workflow `.github/workflows/local-app-tests.yml` ejecutó correctamente en Windows Server 2025, Python 3.13 y Node 22 para el commit `2b99c0864c3047ab8df66acdb83e9a8468c9521b`.
+- `python -m unittest discover -s application/tests -v`: **14 pruebas aprobadas** (incluye las cinco pruebas HTTP nuevas). El segundo run terminó limpio, sin errores de logging.
+- `python -m json.tool application/extension/manifest.json`, `python application/tools/sync_version.py --check` y `node --check` para los cuatro JavaScript: aprobados.
+- Resultado CI: https://github.com/Belyy22/NFSU2-Engineering/actions/runs/51985360724
+- Las pruebas usan almacenamiento temporal. No abrieron ni migraron la base real del usuario.
 - No se inició el servicio contra los datos reales, no se migró la base del usuario, y no se probó NFSU2 Revived ni la extensión cargada en una sesión del juego.
 
 ## Entorno conocido

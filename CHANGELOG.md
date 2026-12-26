@@ -35,3 +35,7 @@ Todos los cambios relevantes del proyecto se documentarán aquí.
 ### Notes
 - No cambia el esquema SQLite, filtros, segmentación ni captura de telemetría.
 - No se ejecutó contra la base real del usuario.
+
+### Validation
+- GitHub Actions en Windows: 14 pruebas aprobadas; manifest JSON, sincronización de versión y sintaxis de los cuatro archivos JavaScript aprobadas.
+- La validación automatizada usa directorios temporales; no prueba todavía la instalación ni la captura en el juego del usuario.
