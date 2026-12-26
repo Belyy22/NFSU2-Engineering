@@ -23,6 +23,9 @@
   let lastSampleGameTime = -Infinity;
   let pending = [];
   let sending = false;
+  // Keep requests comfortably below the local receiver's 2 MB body limit.
+  // If a 413 still occurs, reduce the batch adaptively and retry the same samples.
+  let batchSize = 20;
   let lastInfoFingerprint = '';
   let pageOrigin = location.origin;
 
@@ -108,13 +111,18 @@
   async function flush() {
     if (sending || pending.length === 0) return;
     sending = true;
-    const samples = pending.splice(0, 120);
+    const samples = pending.splice(0, batchSize);
     try {
       const response = await chrome.runtime.sendMessage({
         type: 'NFSU2_BATCH',
         payload: { carInfo, routeInfo, samples, sentAt: Date.now() }
       });
-      if (!response?.ok) pending = samples.concat(pending);
+      if (response?.status === 413 && samples.length > 1) {
+        batchSize = Math.max(1, Math.floor(samples.length / 2));
+        pending = samples.concat(pending);
+      } else if (!response?.ok) {
+        pending = samples.concat(pending);
+      }
     } catch (error) {
       pending = samples.concat(pending);
     } finally {
