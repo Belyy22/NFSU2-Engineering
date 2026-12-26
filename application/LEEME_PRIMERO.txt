@@ -84,7 +84,7 @@ guarda en el perfil local del navegador. Para reemplazar el token, muestra un c�
 a emparejar. No copies el archivo `.dpapi` ni datos de `%LOCALAPPDATA%` al repositorio.
 
 
-SEGURIDAD LOCAL v0.6.7-alpha
+SEGURIDAD LOCAL v0.6.6-alpha
 El dashboard es el único origen autorizado para consultar los datos. El estado mínimo también
 puede consultarlo la extensión emparejada. La copia de seguridad se solicita con POST desde el
 panel; el endpoint GET antiguo queda deshabilitado. El servicio sigue siendo local y no debe
