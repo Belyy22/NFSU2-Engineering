@@ -4,9 +4,9 @@
 
 NFSU2 Engineering es una herramienta local para observar el comportamiento real del vehículo en NFSU2 Online / Revived y aprender de recorridos repetidos. La prioridad es preservar datos y distinguir mediciones, inferencias e hipótesis.
 
-## Arquitectura conocida de la aplicación local
+## Arquitectura de la aplicación importada
 
-La implementación previa descrita y probada por el usuario tenía estos componentes:
+La versión recuperada 0.6.6-alpha vive en `application/` y tiene estos componentes:
 
 1. **Juego / página Revived**: expone feeds de telemetría.
 2. **Extensión del navegador**: escucha feeds, compacta muestras y las envía al servicio local.
@@ -14,21 +14,30 @@ La implementación previa descrita y probada por el usuario tenía estos compone
 4. **SQLite local**: almacena muestras, recorridos, episodios, configuraciones y estadísticas.
 5. **Dashboard web local**: consulta APIs del servicio y presenta recorridos, diagnóstico y aprendizaje.
 
-Rutas y archivos históricos mencionados:
-- extension/bridge.js
-- extension/manifest.json
-- extension/popup.html, popup.js, service-worker.js
-- hud/nfsu-engine-hud.html (nombre exacto por verificar)
-- service/server.py
-- service/dashboard/app.js
-- service/dashboard/index.html
-- service/dashboard/style.css
+Rutas actuales:
+- `application/extension/bridge.js`
+- `application/extension/manifest.json`
+- `application/extension/popup.html`, `popup.js`, `service-worker.js`
+- `application/hud/`
+- `application/service/server.py` y `auth.py`
+- `application/service/dashboard/app.js`, `index.html`, `style.css`
+- `application/VERSION.txt` (versión canónica)
 
-La estructura exacta debe confirmarse al recuperar el código. Esta lista no autoriza a recrear archivos faltantes por intuición.
+El bytecode Python fue excluido durante la importación.
+
+## Emparejamiento local
+
+El servicio genera en memoria un código aleatorio con vencimiento de cinco minutos. El dashboard local lo muestra sólo tras una acción del usuario; cada código se acepta una vez. Un reinicio descarta cualquier código pendiente y genera uno nuevo. El usuario puede regenerarlo desde el dashboard.
+
+Al emparejar, el servicio genera un token criptográficamente aleatorio y persiste únicamente su forma protegida por Windows DPAPI, con alcance al usuario actual, en `%LOCALAPPDATA%\NFSU2Engineering\bridge-token.dpapi`. La extensión conserva el token en `chrome.storage.local`. Reemparejar reemplaza el token anterior; si se pierde el almacenamiento del navegador, se obtiene un código nuevo y se repite el emparejamiento.
+
+Las rutas POST de telemetría y rutas exigen simultáneamente el origen de la extensión derivado de la clave pública de `manifest.json`, el encabezado del token y el host loopback esperado. El servidor no admite CORS para otros orígenes y nunca registra el token. DPAPI protege el token persistente del servicio frente a lectura desde otro usuario de Windows; no protege frente a procesos maliciosos que ya ejecuten como el mismo usuario. El token del navegador queda dentro del perfil local de Chromium.
+
+La clave pública `manifest.key` fija el ID de la extensión desempaquetada. No se conserva una clave privada en el repositorio. La publicación firmada de un CRX/Chrome Web Store requeriría una clave privada compatible gestionada fuera del repositorio; no está incluida en esta importación.
 
 ## Persistencia
 
-La base local histórica se ubicaba en:
+La base local se ubica en:
 
 %LOCALAPPDATA%\NFSU2Engineering\engineering.sqlite3
 
@@ -50,6 +59,8 @@ Para datos espaciales, se prevé una segunda fuente complementaria:
 U2 Mod Loader → módulo de lectura espacial → puente local → servicio
 
 La integración debe ser de sólo lectura dentro del juego. No debe modificar física, memoria de juego ni controles.
+
+La versión importada sólo inspecciona campos candidatos del feed para diagnóstico. La API espacial de U2 Mod Loader no está integrada todavía.
 
 ## Separación de responsabilidades
 

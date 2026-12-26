@@ -1,0 +1,32 @@
+NFSU2 ENGINEERING LOCAL — ACTUALIZACIÓN v0.6.6-alpha
+
+OBJETIVO
+Diagnosticar automáticamente qué campos entrega el feed del juego para confirmar si contiene coordenadas y orientación reales del vehículo.
+
+CAMBIOS
+- El puente inspecciona campos numéricos y vectores también dentro de objetos anidados del feed.
+- Conserva candidatos espaciales y un resumen de campos por recorrido.
+- La pestaña Recorridos muestra tipos, presencia y ejemplos agregados; no hace falta revisar miles de filas del CSV.
+- La pestaña Mapas y zonas explica el estado de preparación de las futuras predicciones.
+- La base SQLite recibe una columna nueva de forma aditiva. No se borran datos anteriores.
+- No se inventan posiciones ni trayectorias. Los campos detectados deben validarse antes de dibujar el mapa.
+
+PREDICCIONES
+Las aproximaciones de reglajes todavía no se calculan. Primero hay que confirmar las coordenadas, orientación y sistema espacial. Después se podrán comparar recorridos en las mismas regiones y condiciones, y mostrar tendencias con nivel de confianza, separando observaciones de hipótesis.
+
+INSTALACIÓN
+1) Detené el servicio local.
+2) Extraé la carpeta NFSU2-Engineering-Local sobre la anterior y aceptá reemplazar archivos.
+3) No borres %LOCALAPPDATA%\NFSU2Engineering: ahí está la base de datos.
+4) Ejecutá INICIAR.bat.
+5) En chrome://extensions, recargá NFSU2 Engineering Local Bridge.
+6) Recargá la pestaña de NFSU2 Revived.
+
+PRUEBA
+Conducí uno o dos minutos por una zona variada y cerrá al menos un recorrido deteniéndote 4 segundos. Abrí Recorridos, seleccioná el recorrido más reciente y desplegá "Ver resumen de campos detectados". Enviá una captura de ese resumen y de Mapas y zonas.
+
+
+CORRECCION v0.6.6-alpha
+- Se agrega el import de Python que faltaba para ordenar el resumen espacial.
+- No borres la carpeta de datos ni la base SQLite.
+- Detené el servicio, extraé esta versión sobre la carpeta de instalación existente, iniciá el servicio y recargá la página.

@@ -12,11 +12,15 @@ venv/
 *.db
 *.db-shm
 *.db-wal
+*.log
+*.dpapi
+bridge-token*
 data/
 userdata/
 sessions/
 telemetry/
 exports/
+backups/
 
 # Secrets and local configuration
 .env

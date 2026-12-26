@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NFSU2 Engineering</title>
+<style>
+body{font:14px system-ui,sans-serif;width:310px;margin:0;padding:16px;background:#111827;color:#e5e7eb}
+h2{font-size:16px;margin:0 0 8px}p{color:#9ca3af;line-height:1.45}
+a,button,input{display:block;width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:0;font:inherit}
+a,button{text-align:center;background:#2563eb;color:white;text-decoration:none;font-weight:650;cursor:pointer;margin-top:10px}
+input{margin-top:8px;background:#1f2937;color:#e5e7eb;border:1px solid #4b5563}
+button.secondary{background:#374151}small{display:block;margin-top:12px;color:#9ca3af;line-height:1.4}#status{margin-top:10px;padding:9px;border-radius:7px;background:#1f2937;color:#d1d5db;line-height:1.4}
+</style></head>
+<body>
+<h2>NFSU2 Engineering Local</h2>
+<p>El puente transmite telemetría y trazados de Revived a tu PC. La base de datos se guarda localmente.</p>
+<a href="http://127.0.0.1:8765" target="_blank">Abrir panel local</a>
+<label for="pairingCode">Código temporal del dashboard</label>
+<input id="pairingCode" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Pegar código de emparejamiento">
+<button id="pair">Emparejar / renovar token</button>
+<button id="reconnect" class="secondary">Conectar pestaña de NFSU2 abierta</button>
+<div id="status">Consultando el servicio local…</div>
+<small id="version">Servicio: 127.0.0.1:8765</small>
+<script src="popup.js"></script>
+</body></html>

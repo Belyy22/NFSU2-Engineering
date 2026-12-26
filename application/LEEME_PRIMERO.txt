@@ -1,0 +1,84 @@
+NFSU2 ENGINEERING LOCAL — v0.6.6-alpha
+======================================
+
+ACTUALIZAR DESDE v0.4.x (CONSERVA TUS DATOS)
+
+1) Detene el servicio anterior (Ctrl+C en la ventana negra) y conserva la carpeta de datos de Windows.
+2) Hace una copia manual de la base anterior antes de actualizar.
+3) Copia el contenido de `application/` a la carpeta de instalación, reemplazando sólo archivos de
+   programa. No borres ni muevas `%LOCALAPPDATA%\NFSU2Engineering`.
+4) Ejecuta `INICIAR.bat`. La migración SQLite es aditiva; las pruebas de esta versión usan bases
+   temporales y nunca abren la base real.
+5) En `chrome://extensions`, carga la carpeta `extension/` desempaquetada y habilita la extensión.
+   Esta versión fija una nueva identidad de desarrollo; si cambia el ID anterior, el almacenamiento
+   del perfil no se conserva y hay que volver a emparejar.
+6) Abri http://127.0.0.1:8765, pulsa **Mostrar código temporal**, y pegalo en el popup de la
+   extensión. El código vence en cinco minutos y se usa una sola vez. Si el servicio se reinicia,
+   vuelve a mostrar un código nuevo; el token ya emparejado persiste cifrado con Windows DPAPI.
+7) Recarga la pestaña del juego. El dashboard mantiene las pestañas de Episodios, Recorridos,
+   Reglajes actuales, Banco de pruebas, Mapas y zonas e Historial.
+
+REQUISITOS
+
+- Python 3.10 o posterior.
+- Chrome, Edge o Brave con la extension cargada.
+- NFSU2 Revived en https://nfsu2.xyz.
+
+BANCO DE PRUEBAS
+
+- Los valores verdes son los reglajes que el juego reporta como instalados.
+- Los valores azules son propuestas virtuales, solo para estudiar cambios.
+- Mover un slider azul NO modifica el juego y NO envia ninguna orden al vehiculo.
+- El panel explica datos confirmados e hipotesis por separado.
+- Todavia no hay predicciones numericas validadas. No uses una hipotesis como si fuera un resultado medido.
+
+INSTALAR EL ENGINE HUD DENTRO DEL JUEGO
+
+1) Entra a NFSU2 Revived.
+2) Abre Mods > Widgets (o F9 > Settings > Widgets, segun la vista disponible).
+3) Pulsa Add widget y selecciona hud\nfsu2-engine-hud.html de esta carpeta.
+4) Activa NFSU2 Engineering · Engine HUD.
+5) Atajos predeterminados:
+   - Alt+H: mostrar / ocultar el HUD.
+   - Alt+C: compacto / expandido.
+6) En los ajustes del widget podes modificar tamaño, opacidad y ventana de cambio.
+
+QUE MUESTRA EL HUD
+
+- RPM, marcha y velocidad en vivo.
+- Barra progresiva azul, ventana verde y zona roja.
+- Potencia relativa calculada a partir de la curva de torque que entrega Revived.
+- Velocidad teorica al corte en la marcha actual y en la siguiente.
+- RPM estimadas despues del cambio.
+- Recomendacion preliminar de bajar marcha o ventana posible de clutch kick.
+- Se actualiza al cambiar vehiculo, perfil Dyno, relaciones o curva del motor.
+
+IMPORTANTE SOBRE EL HUD
+
+- El punto de cambio se calcula comparando torque por relacion de marcha, usando la curva y ratios
+  reportados por el juego. Si faltan datos, no inventa un punto optimo.
+- La alerta violeta de clutch kick combina derrape detectado, acelerador y banda de RPM; la amarilla
+  compara torque en rueda estimado al reducir. Ambas son heuristicas preliminares y hay que
+  validarlas con pruebas reales antes de confiar en ellas.
+- El HUD no acciona el embrague ni cambia marchas. Solo informa.
+
+DATOS Y PRIVACIDAD
+
+- Base de datos: %LOCALAPPDATA%\NFSU2Engineering\engineering.sqlite3
+- Copias automaticas diarias: %LOCALAPPDATA%\NFSU2Engineering\backups
+- Servicio local: http://127.0.0.1:8765
+- No se envia telemetria a internet.
+- La base de datos no esta dentro de esta carpeta y no se elimina al reemplazar el paquete.
+
+Si algo falla, no borres la base de datos. Guarda el mensaje de error y el archivo
+%LOCALAPPDATA%\NFSU2Engineering\service.log.
+
+
+ACTUALIZACIÓN v0.6.5-alpha
+Esta versión agrega diagnóstico espacial automático del feed. Después de conducir, abrí Recorridos, seleccioná el último registro y desplegá el resumen de campos detectados. No hace falta abrir ni leer el CSV manualmente. Las predicciones de reglajes siguen bloqueadas hasta validar coordenadas reales.
+
+SEGURIDAD LOCAL v0.6.6-alpha
+El servicio y la extensión se emparejan con un código temporal mostrado por el dashboard. El token
+del servicio queda protegido por DPAPI para el usuario actual de Windows, y el de la extensión se
+guarda en el perfil local del navegador. Para reemplazar el token, muestra un código nuevo y vuelve
+a emparejar. No copies el archivo `.dpapi` ni datos de `%LOCALAPPDATA%` al repositorio.

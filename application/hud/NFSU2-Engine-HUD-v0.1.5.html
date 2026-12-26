@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<script type="application/json" id="nfsu2-widget">
+{
+  "manifestVersion": 1,
+  "id": "local.nfsu2.engine-hud",
+  "name": "NFSU2 Engineering · Engine HUD",
+  "version": "0.1.8",
+  "author": "NFSU2 Engineering Local",
+  "description": "Tacómetro dinámico con embrague, alertas de cambio y onda de RPM.",
+  "games": ["ug2"],
+  "layer": "overlay",
+  "feeds": ["car"],
+  "rateHz": 60,
+  "showWhenHudHidden": true,
+  "hotkeys": [
+    {
+      "id": "toggleHud",
+      "label": "Mostrar / ocultar Engine HUD",
+      "default": "Alt+H",
+      "games": ["ug2"]
+    },
+    {
+      "id": "compactHud",
+      "label": "Cambiar tamaño del Engine HUD",
+      "default": "Alt+C",
+      "games": ["ug2"]
+    }
+  ],
+  "settings": [
+    {
+      "key": "scale",
+      "label": "Tamaño del HUD",
+      "type": "number",
+      "min": 0.7,
+      "max": 1.4,
+      "step": 0.05,
+      "default": 1,
+      "display": "slider",
+      "group": "Apariencia"
+    },
+    {
+      "key": "opacity",
+      "label": "Opacidad del fondo",
+      "type": "number",
+      "min": 35,
+      "max": 95,
+      "step": 5,
+      "default": 80,
+      "unit": "%",
+      "display": "slider",
+      "group": "Apariencia"
+    }
+  ]
+}
+</script>
+
+<style>
+:root {
+  color-scheme: dark;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  --scale: 1;
+  --alpha: .8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  pointer-events: none;
+  overflow: hidden;
+  color: #f3f7ff;
+}
+
+#hud {
+  position: fixed;
+  right: 3.2vw;
+  bottom: 5.2vh;
+  width: 350px;
+  transform: scale(var(--scale));
+  transform-origin: bottom right;
+  background: linear-gradient(
+    145deg,
+    rgba(10,19,34,var(--alpha)),
+    rgba(5,10,20,var(--alpha))
+  );
+  border: 1px solid rgba(75,180,255,.55);
+  border-radius: 13px;
+  padding: 13px 15px 12px;
+  box-shadow:
+    0 8px 34px rgba(0,0,0,.5),
+    inset 0 0 22px rgba(30,145,255,.1);
+  backdrop-filter: blur(8px);
+  text-shadow: 0 1px 3px #000;
+}
+
+#hud[hidden] { display: none; }
+
+.mainline {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.speed {
+  font-size: 37px;
+  font-weight: 950;
+  color: #e8f5ff;
+  text-align: left;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.speed small {
+  display: block;
+  margin-top: 5px;
+  font-size: 8px;
+  color: #91b6d6;
+  letter-spacing: 1.5px;
+}
+
+.rpm-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.rpm {
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 950;
+  letter-spacing: -.5px;
+  color: #fff;
+}
+
+.rpm-track {
+  display: flex;
+  gap: 3px;
+  height: 37px;
+  margin: 10px 0 6px;
+  align-items: center;
+  transform-origin: center;
+}
+
+.seg {
+  flex: 1;
+  min-width: 1px;
+  height: 30%;
+  border-radius: 2px;
+  background: #15324c;
+  opacity: .35;
+  transform: skewX(-10deg);
+  transform-origin: center;
+  transition:
+    height .075s linear,
+    transform .075s linear,
+    background-color .07s linear,
+    opacity .07s linear,
+    box-shadow .07s linear;
+}
+
+.seg.lit { opacity: 1; }
+
+/* Verde: cambio perfecto */
+
+#hud.green-zone .seg.lit {
+  animation: greenPulse .34s ease-in-out infinite alternate;
+}
+
+#hud.green-center .seg.lit {
+  animation: greenPulseStrong .19s ease-in-out infinite alternate;
+}
+
+@keyframes greenPulse {
+  from { filter: brightness(1.2); opacity: .85; }
+  to { filter: brightness(2.1); opacity: 1; }
+}
+
+@keyframes greenPulseStrong {
+  from { filter: brightness(1.6); opacity: .9; }
+  to { filter: brightness(3.2); opacity: 1; }
+}
+
+/* Violeta: embrague */
+
+#hud.clutch-zone .seg.lit {
+  animation: clutchPulse .28s ease-in-out infinite alternate;
+}
+
+@keyframes clutchPulse {
+  from { filter: brightness(1.3); opacity: .85; }
+  to { filter: brightness(2.7); opacity: 1; }
+}
+
+/* Amarillo: reducción */
+
+#hud.downshift-zone .seg.lit {
+  animation: downshiftPulse .3s ease-in-out infinite alternate;
+}
+
+@keyframes downshiftPulse {
+  from { filter: brightness(1.2); }
+  to { filter: brightness(2.5); }
+}
+
+/* Sacudida progresiva */
+
+#hud.rpm-shake {
+  animation: hudShake var(--shake-speed,.12s) linear infinite;
+}
+
+@keyframes hudShake {
+  0%,100% { translate: 0 0; }
+  20% { translate: var(--shake-x,0px) var(--shake-y,0px); }
+  40% {
+    translate:
+      calc(var(--shake-x,0px) * -1)
+      calc(var(--shake-y,0px) * -1);
+  }
+  60% {
+    translate:
+      var(--shake-x,0px)
+      calc(var(--shake-y,0px) * -1);
+  }
+  80% {
+    translate:
+      calc(var(--shake-x,0px) * -1)
+      var(--shake-y,0px);
+  }
+}
+
+#hud.green-zone .rpm-track {
+  animation: trackShake .11s linear infinite;
+}
+
+#hud.green-center .rpm-track {
+  animation: trackShake .065s linear infinite;
+}
+
+@keyframes trackShake {
+  0%,100% { translate: 0 0; }
+  25% { translate: .7px -.5px; }
+  50% { translate: -.6px .6px; }
+  75% { translate: .5px .4px; }
+}
+
+/* Escala de RPM */
+
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  color: #7892ac;
+  font-size: 8px;
+  letter-spacing: .5px;
+  margin-top: 3px;
+}
+
+/* Indicador de embrague */
+
+.clutch-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 9px;
+}
+
+.clutch-label {
+  font-size: 8px;
+  color: #9db3ca;
+  letter-spacing: 1px;
+  font-weight: 800;
+  min-width: 52px;
+}
+
+.clutch-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 5px;
+  background: rgba(100,140,180,.2);
+  overflow: hidden;
+}
+
+.clutch-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg,#168ee8,#bd65ff);
+  box-shadow: 0 0 8px #9c5cff;
+  transition: width .06s linear;
+}
+
+.clutch-value {
+  width: 32px;
+  text-align: right;
+  font-size: 10px;
+  font-weight: 850;
+  color: #d8c2ff;
+}
+
+.clutch-prompt {
+  margin-top: 7px;
+  min-height: 12px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: #9db3ca;
+}
+
+#hud.clutch-zone .clutch-prompt {
+  color: #d66bff;
+  text-shadow: 0 0 9px #a52bff;
+}
+
+#hud.downshift-zone .clutch-prompt {
+  color: #ffdc00;
+  text-shadow: 0 0 8px #ffb000;
+}
+
+.compact #hud {
+  width: 310px;
+  padding: 10px 12px;
+}
+
+.compact .rpm { font-size: 17px; }
+.compact .speed { font-size: 31px; }
+.compact .rpm-track { height: 29px; }
+</style>
+</head>
+
+<body>
+
+<div id="hud" hidden>
+
+  <div class="mainline">
+
+    <div class="speed" id="speed">
+      0
+      <small>KM/H</small>
+    </div>
+
+    <div class="rpm-wrap">
+      <div class="rpm" id="rpm">0</div>
+    </div>
+
+  </div>
+
+  <div class="rpm-track" id="rpmTrack"></div>
+
+  <div class="ticks">
+    <span id="idleTick">IDLE</span>
+    <span id="shiftTick">SHIFT —</span>
+    <span id="redTick">MAX</span>
+  </div>
+
+  <div class="clutch-row">
+    <span class="clutch-label">CLUTCH</span>
+    <div class="clutch-track">
+      <div class="clutch-fill" id="clutchFill"></div>
+    </div>
+    <span class="clutch-value" id="clutchValue">0%</span>
+  </div>
+
+  <div class="clutch-prompt" id="clutchPrompt">
+    READY
+  </div>
+
+</div>
+
+<script>
+(() => {
+'use strict';
+
+const w = window.nfsu2Widget;
+if (!w) return;
+
+const $ = id => document.getElementById(id);
+
+const el = {
+  hud: $('hud'),
+  rpm: $('rpm'),
+  speed: $('speed'),
+  track: $('rpmTrack'),
+  clutchFill: $('clutchFill'),
+  clutchValue: $('clutchValue'),
+  clutchPrompt: $('clutchPrompt'),
+  shiftTick: $('shiftTick'),
+  idleTick: $('idleTick'),
+  redTick: $('redTick')
+};
+
+let settings = {scale:1,opacity:80};
+let visible = true;
+let compact = false;
+let clutchPressedAt = null;
+
+const BAR_COUNT = 80;
+const SHAKE_START = 4000;
+
+const DOWNSHIFT_RATIO = 0.42;
+const CLUTCH_RATIO = 0.72;
+
+for (let i=0; i<BAR_COUNT; i++) {
+  const s = document.createElement('i');
+  s.className = 'seg';
+  el.track.appendChild(s);
+}
+
+const segments = [...el.track.children];
+
+const clamp = (v,a,b) =>
+  Math.max(a,Math.min(b,v));
+
+const num = (v,d=0) =>
+  Number.isFinite(Number(v)) ? Number(v) : d;
+
+const fmt = v =>
+  Number.isFinite(v)
+    ? Math.round(v).toLocaleString('en-US')
+    : '—';
+
+function applySettings(s) {
+  settings = {...settings,...(s||{})};
+
+  document.documentElement.style.setProperty(
+    '--scale',
+    String(clamp(num(settings.scale,1),.7,1.4))
+  );
+
+  document.documentElement.style.setProperty(
+    '--alpha',
+    String(clamp(num(settings.opacity,80),35,95)/100)
+  );
+}
+
+function mix(a,b,t) {
+  const ah=parseInt(a.slice(1),16);
+  const bh=parseInt(b.slice(1),16);
+
+  const ar=(ah>>16)&255;
+  const ag=(ah>>8)&255;
+  const ab=ah&255;
+
+  const br=(bh>>16)&255;
+  const bg=(bh>>8)&255;
+  const bb=bh&255;
+
+  return `rgb(
+    ${Math.round(ar+(br-ar)*t)},
+    ${Math.round(ag+(bg-ag)*t)},
+    ${Math.round(ab+(bb-ab)*t)}
+  )`;
+}
+
+function colorFor(rpm,target,limit,mode='normal') {
+
+  if (mode==='clutch') return '#d000ff';
+  if (mode==='downshift') return '#ffe000';
+
+  const greenStart=target-75;
+  const greenEnd=target+75;
+
+  const whiteEnd=Math.max(0,greenStart-280);
+  const blueStart=Math.max(whiteEnd,greenStart-95);
+
+  if (rpm<=whiteEnd) return '#ffffff';
+
+  if (rpm<blueStart) {
+    return mix(
+      '#ffffff',
+      '#008cff',
+      (rpm-whiteEnd)/Math.max(1,blueStart-whiteEnd)
+    );
+  }
+
+  if (rpm<greenStart) {
+    return mix(
+      '#008cff',
+      '#00ff65',
+      (rpm-blueStart)/Math.max(1,greenStart-blueStart)
+    );
+  }
+
+  if (rpm<=greenEnd) return '#00ff65';
+
+  return mix(
+    '#00ff65',
+    '#ff1744',
+    (rpm-greenEnd)/Math.max(1,limit-greenEnd)
+  );
+}
+
+function renderBar(rpm,limit,target,mode) {
+
+  const ratio=clamp(rpm/Math.max(1,limit),0,1);
+
+  const lit=Math.max(
+    0,
+    Math.min(BAR_COUNT,Math.round(ratio*BAR_COUNT))
+  );
+
+  const color=colorFor(rpm,target,limit,mode);
+  const current=ratio*(BAR_COUNT-1);
+
+  const inGreen =
+    mode==='normal' &&
+    rpm>=target-75 &&
+    rpm<=target+75;
+
+  const centerStrength =
+    inGreen ? 1-Math.abs(rpm-target)/75 : 0;
+
+  el.hud.classList.toggle('green-zone',inGreen);
+  el.hud.classList.toggle(
+    'green-center',
+    inGreen && centerStrength>=.72
+  );
+
+  el.hud.classList.toggle('clutch-zone',mode==='clutch');
+  el.hud.classList.toggle('downshift-zone',mode==='downshift');
+
+  const growth=clamp(
+    (rpm-SHAKE_START)/Math.max(1,limit-SHAKE_START),
+    0,
+    1
+  );
+
+  el.hud.classList.toggle('rpm-shake',rpm>SHAKE_START);
+
+  el.hud.style.setProperty('--shake-x',(growth*1.7)+'px');
+  el.hud.style.setProperty('--shake-y',(growth*1.25)+'px');
+  el.hud.style.setProperty('--shake-speed',(0.15-growth*.09)+'s');
+
+  segments.forEach((s,i)=>{
+
+    const distance=i-current;
+
+    const peak=Math.exp(
+      -(distance*distance)/(2*1.65*1.65)
+    );
+
+    const position=i/(BAR_COUNT-1);
+
+    const base=.27;
+    const rpmGrowth=growth*(.30+position*.72);
+    const wave=peak*.48;
+
+    const height=clamp(
+      base+rpmGrowth+wave,
+      .22,
+      1.12
+    );
+
+    s.classList.toggle('lit',i<lit);
+
+    s.style.height=(height*100)+'%';
+
+    s.style.transform=
+      `skewX(-10deg) scaleY(${.65+height*.55})`;
+
+    s.style.backgroundColor=i<lit ? color : '';
+
+    const glow =
+      mode==='clutch' ? 19 :
+      mode==='downshift' ? 17 :
+      inGreen ? 12+centerStrength*20 :
+      9+growth*5;
+
+    s.style.boxShadow=
+      i<lit ? `0 0 ${glow}px ${color}` : '';
+  });
+}
+
+function update(c) {
+
+  if (!c) return;
+
+  el.hud.hidden=!visible;
+
+  const rpm=Math.max(0,num(c.rpm));
+
+  const speedSource =
+    Number.isFinite(Number(c.speedFwd))
+      ? num(c.speedFwd)
+      : num(c.speed);
+
+  const speedKmh=Math.max(0,speedSource*3.6);
+
+  const idle=num(c.rpmIdle,900);
+
+  const limit=num(
+    c.rpmRedline,
+    num(c.rpmMax,0)
+  );
+
+  let clutch=num(c.clutch,0);
+
+  if (clutch>1) clutch=clutch/100;
+
+  clutch=clamp(clutch,0,1);
+
+  const clutchPercent=Math.round(clutch*100);
+  const throttle=clamp(num(c.throttle),0,1);
+
+  el.rpm.textContent=fmt(rpm);
+
+  el.speed.innerHTML=
+    fmt(speedKmh)+'<small>KM/H</small>';
+
+  el.clutchFill.style.width=clutchPercent+'%';
+  el.clutchValue.textContent=clutchPercent+'%';
+
+  el.idleTick.textContent='IDLE '+fmt(idle);
+
+  if (limit<=0) {
+    el.redTick.textContent='MAX —';
+    el.shiftTick.textContent='SHIFT —';
+    return;
+  }
+
+  const target=limit-150;
+
+  el.redTick.textContent='MAX '+fmt(limit);
+  el.shiftTick.textContent='SHIFT '+fmt(target);
+
+  const downshiftLimit=limit*DOWNSHIFT_RATIO;
+  const clutchLimit=limit*CLUTCH_RATIO;
+
+  let engineMode='normal';
+
+  /*
+    PRIORIDAD:
+    1. Violeta: acelerador fuerte y ventana de embrague.
+    2. Amarillo: RPM bajas, independientemente del acelerador.
+    3. Normal: resto de situaciones.
+  */
+
+  if (
+    throttle>0.65 &&
+    rpm>=downshiftLimit &&
+    rpm<clutchLimit
+  ) {
+    engineMode='clutch';
+  }
+  else if (rpm<downshiftLimit) {
+    engineMode='downshift';
+  }
+
+  /* Mensaje del embrague */
+
+  if (engineMode==='clutch') {
+
+    if (clutch<0.5) {
+
+      clutchPressedAt=null;
+
+      el.clutchPrompt.textContent='PISAR EMBRAGUE';
+
+    } else {
+
+      if (clutchPressedAt===null) {
+        clutchPressedAt=Date.now();
+      }
+
+      const heldTime=Date.now()-clutchPressedAt;
+
+      if (heldTime>=350) {
+        el.clutchPrompt.textContent='SOLTAR EMBRAGUE';
+      } else {
+        el.clutchPrompt.textContent='MANTENER EMBRAGUE';
+      }
+    }
+
+  } else {
+
+    clutchPressedAt=null;
+
+    if (engineMode==='downshift') {
+      el.clutchPrompt.textContent='REDUCIR MARCHA';
+    } else {
+      el.clutchPrompt.textContent='READY';
+    }
+  }
+
+  renderBar(rpm,limit,target,engineMode);
+}
+
+function handleHotkey(id) {
+
+  if (id==='toggleHud') {
+    visible=!visible;
+    el.hud.hidden=!visible;
+  }
+
+  if (id==='compactHud') {
+    compact=!compact;
+    document.body.classList.toggle('compact',compact);
+  }
+}
+
+applySettings(w.settings);
+
+w.on('settings',applySettings);
+w.on('car',update);
+w.on('hotkey',handleHotkey);
+
+})();
+</script>
+
+</body>
+</html>

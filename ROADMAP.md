@@ -6,9 +6,12 @@ Este documento separa lo confirmado, lo pendiente y las decisiones que no deben 
 
 - [x] Repositorio creado y conexión GitHub verificada.
 - [x] Documentación base incorporada.
-- [ ] Recuperar e incorporar el código fuente ejecutable de la versión local realmente instalada.
-- [ ] Establecer una versión base reproducible y una etiqueta Git.
-- [ ] Incorporar pruebas automáticas mínimas y procedimiento de actualización.
+- [x] Recuperar e incorporar el código fuente de NFSU2 Engineering Local 0.6.6-alpha en `application/`.
+- [x] Establecer `application/VERSION.txt` como versión canónica y sincronizar el manifest Chromium.
+- [x] Añadir emparejamiento local y almacenamiento DPAPI del token del servicio.
+- [x] Incorporar pruebas automatizadas iniciales y procedimiento de actualización.
+- [ ] Validar la instalación con Chromium/Brave y telemetría real del juego.
+- [ ] Establecer una etiqueta Git después de la validación local y aprobación del usuario.
 - [ ] Integrar el acceso de telemetría espacial expuesto por U2 Mod Loader.
 - [ ] Validar coordenadas, orientación y velocidad con datos reales.
 - [ ] Construir el mapa de trayectorias y el comparador espacial.
@@ -16,17 +19,16 @@ Este documento separa lo confirmado, lo pendiente y las decisiones que no deben 
 
 ## Prioridad 0 — preservar el proyecto
 
-1. Recuperar el paquete fuente más reciente y verificar su estructura.
-2. Revisar diferencias entre código, número de versión y textos de interfaz.
-3. Excluir bases de datos, exports personales y secretos.
-4. Incorporar el código en carpetas claras, con instrucciones para instalar y actualizar.
-5. Crear una etiqueta de versión sólo después de validar el paquete.
+1. Verificar los resultados de las pruebas locales y los cambios de migración.
+2. Confirmar con el usuario la instalación en su PC; mantener su base SQLite intacta.
+3. Mantener fuera del repositorio las bases de datos, exports personales y credenciales de instalación.
+4. Crear una etiqueta de versión sólo después de validar el paquete y recibir autorización.
 
 ## Prioridad 1 — acceso espacial
 
 La telemetría anterior no permitió confirmar coordenadas del vehículo. Se encontró race.position, que es una posición de clasificación, y los objetos gps.pos, mode.drone.pos y mode.skate.pos aparecieron en cero. No son coordenadas válidas del automóvil.
 
-El usuario confirmó que U2 Mod Loader está instalado y funciona. La API que debe verificarse en su documentación/código antes de integrarla incluye:
+El usuario confirmó que U2 Mod Loader está instalado y funciona. Su API queda para una etapa posterior; los nombres que deben verificarse antes de integrarla incluyen:
 - game.carPos() — posición del vehículo.
 - game.carVel() — vector de velocidad.
 - game.carRows() y/o game.carForward() — orientación del vehículo.
