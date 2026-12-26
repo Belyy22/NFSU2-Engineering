@@ -1,4 +1,4 @@
-# NFSU2 Engineering Local — v0.6.6-alpha
+# NFSU2 Engineering Local — v0.6.7-alpha
 
 ## Novedades
 - Nueva capa de recorridos completos, independiente de los episodios de maniobra.
@@ -45,3 +45,14 @@ Las dos HUD mantienen sus versiones independientes, ya que son componentes con c
 ## v0.6.6-alpha — corrección de carga de recorridos
 - Corrige el `NameError` por el módulo `re` faltante al ordenar el resumen de campos espaciales.
 - No cambia la captura, la base de datos, los filtros ni los datos existentes.
+
+
+## v0.6.7-alpha — protección de la API local
+- Todos los GET de la API, salvo el estado mínimo, requieren el origen exacto del dashboard local.
+- El servidor valida el encabezado Host exacto para bloquear acceso mediante dominios de DNS rebinding.
+- El endpoint de estado sólo admite el dashboard local o la extensión.
+- La copia de seguridad ahora es POST y sólo se acepta desde el dashboard local; GET ya no ejecuta operaciones.
+- El inicio oculto intenta `py -3` y usa `python` como alternativa.
+- Se agregan pruebas HTTP para origen, Host, endpoints GET y backup. Las pruebas usan directorios temporales.
+
+Estas protecciones no son una defensa frente a malware o procesos que ya se ejecutan como el mismo usuario de Windows. Mantén el servicio ligado a 127.0.0.1 y no publiques el puerto.
