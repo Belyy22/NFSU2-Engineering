@@ -1,4 +1,4 @@
-NFSU2 ENGINEERING LOCAL — ACTUALIZACIÓN v0.6.6-alpha
+NFSU2 ENGINEERING LOCAL — ACTUALIZACIÓN v0.6.7-alpha
 
 OBJETIVO
 Diagnosticar automáticamente qué campos entrega el feed del juego para confirmar si contiene coordenadas y orientación reales del vehículo.
@@ -30,3 +30,11 @@ CORRECCION v0.6.6-alpha
 - Se agrega el import de Python que faltaba para ordenar el resumen espacial.
 - No borres la carpeta de datos ni la base SQLite.
 - Detené el servicio, extraé esta versión sobre la carpeta de instalación existente, iniciá el servicio y recargá la página.
+
+
+SEGURIDAD LOCAL v0.6.7-alpha
+- Los endpoints GET de datos sólo responden al dashboard servido desde 127.0.0.1:8765.
+- Se valida Host para bloquear solicitudes dirigidas mediante dominios externos/DNS rebinding.
+- Crear copia de seguridad usa POST y exige origen local; abrir /api/backup por GET ya no crea archivos.
+- El inicio automático usa py -3 o, si no está disponible, python.
+- No se modifica la ruta de SQLite ni se eliminan datos. Antes de la primera ejecución, conserva una copia de seguridad manual.

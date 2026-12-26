@@ -17,26 +17,24 @@ NFSU2 Engineering analiza telemetría real de NFSU2 Online / Revived para aprend
 
 El código de NFSU2 Engineering Local 0.6.6-alpha fue importado en `application/` desde el ZIP inspeccionado. `application/VERSION.txt` es la fuente de versión; ejecuta `python application/tools/sync_version.py --check` para revisar los campos derivados del manifest. La identidad de desarrollo se fija mediante la clave pública `key` del manifest; no agregar claves privadas al repositorio. La integración con U2 Mod Loader sigue pendiente.
 
-## Estado actual y auditoría de traspaso — 2026-12-26
+## Estado actual — 2026-12-26
 
-- Implementación en la rama de trabajo `belyy22-nfsu2-source-import`; verificar `git status`, `git log` y la rama remota antes de continuar o publicar. `main` no debe modificarse.
-- Aplicación, pruebas y documentación están en el worktree; aún no se ha probado la instalación en el PC del usuario ni la captura en el juego.
-- La auditoría encontró que las rutas GET de summary, sessions, configs, episodes, current, maps, runs, run, learning y changes no comprueban `Host`, origen ni token. `/api/backup` tampoco los comprueba y crea una copia al recibir GET. El servidor está configurado para enlazar `127.0.0.1`, pero eso no cierra por sí solo el riesgo de DNS rebinding. **No recomendar la instalación hasta revisar y proteger esos endpoints**; en particular, proteger los GET de datos y cambiar backup a un método/flujo explícito con controles adecuados.
-- `Store` conecta SQLite al arrancar, ejecuta `SCHEMA` con `CREATE TABLE IF NOT EXISTS`, activa WAL y aplica migraciones aditivas. `_close_stale()` actualiza sesiones activas antiguas a `interrupted`. No elimina la base ni sus filas históricas, pero el primer arranque sí puede escribirla. El usuario requiere preservación de datos: hacer copia de seguridad antes de instalación real y mantener las pruebas aisladas en temporales.
-- Los scripts de inicio usan rutas relativas compatibles con `application/` cuando se copia el contenido de esa carpeta a la ubicación de instalación. `start_hidden.vbs` depende de `py -3`, mientras que `INICIAR.bat` también admite `python`; el autoarranque puede fallar en equipos sin el lanzador `py`. Revisar/corregir antes de recomendar autoarranque.
-- La importación excluyó el `.pyc` del ZIP y el código ya no lleva la clave fija. La base, tokens DPAPI, logs, telemetría y bytecode están ignorados; comprobar `git status --untracked-files=all` y escanear antes de cada commit.
-- El token del servicio se protege con Windows DPAPI y la extensión lo persiste en `chrome.storage.local`. Los códigos de emparejamiento son temporales, de un solo uso, renovables y se regeneran en memoria después de reiniciar el servicio. Reemparejar reemplaza el token activo. Esto no protege contra procesos maliciosos que ya ejecuten como el mismo usuario de Windows.
-- El `manifest.key` es una clave pública para fijar el ID de desarrollo desempaquetado; no hay clave privada en el repositorio. No supone autorización para firmar/publicar un CRX. La nueva identidad puede diferir de la extensión instalada anteriormente y requiere recargarla y emparejar de nuevo.
+- La implementación 0.6.6-alpha fue publicada en `belyy22-nfsu2-source-import`, commit `7276aa716a61461e4b152642818eaa70b2e0da11`. `main` no se modificó.
+- La rama actual de corrección es `fix/local-api-access-control`, derivada de la importación. No hacer merge a `main` sin revisión y aprobación.
+- La versión de aplicación de esta rama es 0.6.7-alpha.
+- El servidor valida Host exacto para solicitudes GET, exige el origen del dashboard para los GET de datos, limita `/api/health` al dashboard o a la extensión, y convierte backup en POST sólo desde el dashboard.
+- `/api/backup` por GET ya no ejecuta una copia; el dashboard actualizado usa POST.
+- `start_hidden.vbs` intenta `py -3` y recurre a `python`. Verificar el comportamiento real del inicio automático en Windows.
+- El parche no modifica la base de datos, el esquema, las muestras, los filtros, la segmentación ni la captura. No se ejecutó contra la base real.
+- La integración con U2 Mod Loader (`carPos`, `carVel`, `carRows`, `carForward`) sigue pendiente. No se inventan trayectorias ni predicciones.
+- La instalación real y la captura en NFSU2 todavía no se han probado con 0.6.7-alpha.
 
 ## Validación efectivamente ejecutada
 
-- `python -m unittest discover -s application/tests -v`: 9 pruebas pasaron; usan directorios temporales para SQLite, log y token, y cubren emparejamiento, caducidad, uso único, renovación/rotación, origen/token no válido, regeneración tras reinicio, DPAPI, clave pública del manifest y migración que preserva filas de prueba.
-- `python -m json.tool application/extension/manifest.json`: pasó.
-- `python application/tools/sync_version.py --check`: pasó para `0.6.6-alpha`.
-- Sintaxis JavaScript de `bridge.js`, `popup.js`, `service-worker.js` y `dashboard/app.js`: pasó al parsear con Brave headless/browser. Node no está instalado en el entorno.
-- ZIP original: CRC (`testzip`) y rutas de las 21 entradas pasaron.
-- `git diff --check`: pasó en la auditoría previa a este handoff.
-- No se inició el servicio contra los datos reales, no se migró la base del usuario, y no se probó NFSU2 Revived ni la extensión cargada en una sesión del juego. No afirmar esas validaciones.
+- Para 0.6.6-alpha, Copilot reportó 9 pruebas automatizadas aprobadas en Windows, además de JSON, sincronización de versión, sintaxis JavaScript, ZIP y `git diff --check`. Ese resultado corresponde al commit de importación y no valida el parche nuevo.
+- 0.6.7-alpha agrega cinco pruebas HTTP específicas para endpoints GET, Host/DNS rebinding, metadatos same-origin, estado mínimo y backup POST. Ejecutar la suite completa en Windows antes de instalar.
+- No afirmar que las pruebas nuevas ni la suite completa están aprobadas hasta ejecutarlas sobre esta rama.
+- No se inició el servicio contra los datos reales, no se migró la base del usuario, y no se probó NFSU2 Revived ni la extensión cargada en una sesión del juego.
 
 ## Entorno conocido
 
@@ -56,7 +54,7 @@ El código de NFSU2 Engineering Local 0.6.6-alpha fue importado en `application/
 - Dar pasos concretos y cortos para instalaciones y pruebas.
 - No borrar ni recrear la base de datos.
 - No afirmar que la base queda byte-por-byte intacta al iniciar: el servidor aplica schema/migraciones y marca sesiones viejas como interrumpidas.
-- Antes de instalación, resolver el control de acceso de GET/backup y verificar con pruebas HTTP que los datos locales no se exponen a orígenes no autorizados.
+- Antes de instalación, ejecutar la suite completa de 0.6.7-alpha en Windows y verificar manualmente dashboard, emparejamiento y backup desde el navegador local.
 - No probar/instalar sobre la base real sin autorización explícita y una copia de seguridad previa.
 - No apuntar pruebas a `%LOCALAPPDATA%\NFSU2Engineering`; usar directorios temporales para base y secretos.
 - No versionar tokens DPAPI, logs, bases locales, telemetría ni bytecode.
@@ -69,7 +67,7 @@ El código de NFSU2 Engineering Local 0.6.6-alpha fue importado en `application/
 - Explicar el motivo de cada cambio técnico.
 - Mantener un changelog por versión.
 - Ejecutar pruebas de sintaxis y pruebas de integración pertinentes.
-- Antes de proponer instalación: proteger endpoints GET locales, revisar el autoarranque cuando falta `py -3`, y añadir una prueba explícita para cada endpoint que deba quedar protegido.
+- Antes de proponer instalación: revisar el autoarranque en Windows, ejecutar las pruebas HTTP nuevas y verificar el funcionamiento del dashboard/backup antes de instalar.
 - Documentar campos, unidades y fuentes.
 - Separar commits funcionales y cambios de documentación.
 - Mantener los datos personales fuera del repositorio.

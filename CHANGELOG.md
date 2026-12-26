@@ -18,3 +18,20 @@ Todos los cambios relevantes del proyecto se documentarán aquí.
 - La API espacial de U2 Mod Loader no se integra en esta versión.
 - El ZIP original contenía una clave fija en código y un `.pyc`; ambos quedaron fuera de los archivos importados.
 - La identidad pública permite cargar la extensión desempaquetada con un ID estable. Para distribuir una extensión firmada se necesita una clave privada compatible, que no está en el repositorio.
+
+
+## [0.6.7-alpha] — 2026-12-26
+
+### Security
+- Valida Host exacto en las solicitudes GET del servicio para bloquear hosts externos y DNS rebinding.
+- Restringe todos los GET de datos al origen del dashboard local.
+- Restringe /api/health al dashboard local o al origen de la extensión.
+- Elimina el backup por GET; ahora es POST y exige Host y origen del dashboard.
+
+### Fixed
+- El inicio oculto intenta py -3 y recurre a python si el lanzador no está disponible.
+- Añade pruebas HTTP de aislamiento de origen, Host, acceso GET y backup POST.
+
+### Notes
+- No cambia el esquema SQLite, filtros, segmentación ni captura de telemetría.
+- No se ejecutó contra la base real del usuario.
