@@ -14,9 +14,9 @@ async function refreshServiceStatus() {
     status.textContent = health.paired
       ? 'Servicio conectado. La extensión puede transmitir telemetría.'
       : 'Servicio conectado. Iniciá el emparejamiento para habilitar la captura.';
-  } catch {
+  } catch (error) {
     document.getElementById('version').textContent = 'Servicio: 127.0.0.1:8765';
-    status.textContent = 'No se pudo conectar al servicio local.';
+    status.textContent = 'No se pudo conectar al servicio local: ' + String(error);
   }
 }
 

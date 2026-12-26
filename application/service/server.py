@@ -796,6 +796,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400,{"error":str(exc)[:300]})
     def do_OPTIONS(self):
         path=urlparse(self.path).path
+        # The popup performs a cross-origin GET to the minimal health endpoint.
+        # Chromium may preflight it when enforcing Private Network Access.
+        if (
+            path == "/api/health"
+            and self._trusted_host()
+            and self._trusted_extension()
+            and self.headers.get("Access-Control-Request-Method") == "GET"
+        ):
+            requested_headers = {
+                name.strip().lower()
+                for name in self.headers.get("Access-Control-Request-Headers", "").split(",")
+                if name.strip()
+            }
+            if requested_headers:
+                return self._json(403,{"error":"request headers not allowed"})
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", EXTENSION_ORIGIN)
+            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            self.send_header("Access-Control-Max-Age", "300")
+            if self.headers.get("Access-Control-Request-Private-Network") == "true":
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Vary", "Origin")
+            self.end_headers()
+            return
         if (
             path not in ("/api/pair", "/api/ingest", "/api/route")
             or not self._trusted_host()

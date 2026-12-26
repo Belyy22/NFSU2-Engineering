@@ -105,6 +105,25 @@ class LocalApiSecurityTests(unittest.TestCase):
             self.request("/api/health", origin=server.EXTENSION_ORIGIN)[0], 200
         )
 
+    def test_extension_health_preflight_allows_private_network_get(self):
+        status, _ = self.request(
+            "/api/health", method="OPTIONS",
+            origin=server.EXTENSION_ORIGIN,
+            extra_headers={
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Private-Network": "true",
+            },
+        )
+        self.assertEqual(status, 204)
+
+    def test_health_preflight_rejects_untrusted_origins(self):
+        status, _ = self.request(
+            "/api/health", method="OPTIONS",
+            origin="https://attacker.example",
+            extra_headers={"Access-Control-Request-Method": "GET"},
+        )
+        self.assertEqual(status, 403)
+
     def test_backup_is_post_only_and_local_dashboard_only(self):
         with patch.object(server.STORE, "backup_now", return_value="temporary-backup"):
             self.assertEqual(self.request("/api/backup", origin=self.local_origin)[0], 404)
