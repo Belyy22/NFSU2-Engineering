@@ -26,6 +26,10 @@ server = importlib.util.module_from_spec(_spec)
 assert _spec and _spec.loader
 _spec.loader.exec_module(server)
 
+# The other test module configures logging against its own temporary directory.
+# Silence HTTP access logs here so its teardown cannot affect this test server.
+server.Handler.log_message = lambda self, fmt, *args: None
+
 
 class LocalApiSecurityTests(unittest.TestCase):
     @classmethod
