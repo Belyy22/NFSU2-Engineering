@@ -117,14 +117,14 @@ class LocalApiSecurityTests(unittest.TestCase):
 
 
 def tearDownModule() -> None:
-    original = _original_localappdata
-    if original is None:
-        os.environ.pop("LOCALAPPDATA", None)
-    else:
-        os.environ["LOCALAPPDATA"] = original
+    # Another test module may have restored the process environment already.
+    if os.environ.get("LOCALAPPDATA") == _test_data.name:
+        if _original_localappdata is None:
+            os.environ.pop("LOCALAPPDATA", None)
+        else:
+            os.environ["LOCALAPPDATA"] = _original_localappdata
     if str(SERVICE_DIR) in sys.path:
         sys.path.remove(str(SERVICE_DIR))
-    logging.shutdown()
     _test_data.cleanup()
 
 
