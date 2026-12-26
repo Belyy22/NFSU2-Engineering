@@ -236,6 +236,19 @@ class Store:
                 if not s.get("car") or not (s.get("state") or {}).get("world") or (s.get("state") or {}).get("menu"): continue
                 sample_at=self._num(s.get("_receivedAt"),now)
                 info=s.get("_carInfo") or batch_info
+                if not isinstance(info,dict):
+                    info={}
+                sample_key=s.get("carKey")
+                sample_model=s.get("carModel")
+                # Per-sample identity is fresher than cached car-info. If it
+                # disagrees, never attach the previous vehicle's dyno/name to
+                # the new vehicle; create a minimal identity until matching
+                # car-info arrives.
+                if sample_key is not None and str(sample_key):
+                    if str(info.get("carKey") or "") != str(sample_key):
+                        info={"carKey":str(sample_key),"carModel":str(sample_model or "Unknown")}
+                    elif sample_model:
+                        info={**info,"carModel":str(sample_model)}
                 vehicle_id,vkey=self._ensure_vehicle(info,sample_at)
                 config_id,profile,sliders=self._ensure_config(vehicle_id,vkey,info,sample_at)
                 state=self.active.get(vkey)
