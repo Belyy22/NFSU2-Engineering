@@ -2,27 +2,6 @@ const status = document.getElementById('status');
 const pairButton = document.getElementById('pair');
 const pairingCode = document.getElementById('pairingCode');
 
-async function refreshServiceStatus() {
-  try {
-    const response = await fetch('http://127.0.0.1:8765/api/health', {
-      cache: 'no-store'
-    });
-    if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`HTTP ${response.status}: ${detail.slice(0, 240)}`);
-    }
-    const health = await response.json();
-    document.getElementById('version').textContent =
-      `Servicio: 127.0.0.1:8765 · v${health.version}`;
-    status.textContent = health.paired
-      ? 'Servicio conectado. La extensión puede transmitir telemetría.'
-      : 'Servicio conectado. Iniciá el emparejamiento para habilitar la captura.';
-  } catch (error) {
-    document.getElementById('version').textContent = 'Servicio: 127.0.0.1:8765';
-    status.textContent = 'No se pudo conectar al servicio local: ' + String(error);
-  }
-}
-
 pairButton.addEventListener('click', async () => {
   const code = pairingCode.value.trim();
   if (!code) {
@@ -44,8 +23,8 @@ pairButton.addEventListener('click', async () => {
     }
     await chrome.storage.local.set({ bridgeToken: data.token });
     pairingCode.value = '';
-    status.textContent = 'Emparejamiento completado. El token quedó guardado en este perfil.';
-    await refreshServiceStatus();
+    status.textContent = 'Emparejamiento completado. El token quedó guardado en este perfil. El servidor aceptó el código.';
+    document.getElementById('version').textContent = 'Servicio local: emparejamiento confirmado';
   } catch (error) {
     status.textContent = String(error);
   } finally {
@@ -91,4 +70,3 @@ document.getElementById('reconnect').addEventListener('click', () => {
   );
 });
 
-refreshServiceStatus();
