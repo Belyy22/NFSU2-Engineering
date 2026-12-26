@@ -1,0 +1,46 @@
+name: Local app tests
+
+on:
+  push:
+    branches:
+      - main
+      - "fix/**"
+      - "belyy22-nfsu2-source-import"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  windows-tests:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Python tests
+        run: python -m unittest discover -s application/tests -v
+
+      - name: Validate extension manifest
+        run: python -m json.tool application/extension/manifest.json
+
+      - name: Validate synchronized version
+        run: python application/tools/sync_version.py --check
+
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          node --check application/extension/bridge.js
+          node --check application/extension/popup.js
+          node --check application/extension/service-worker.js
+          node --check application/service/dashboard/app.js
