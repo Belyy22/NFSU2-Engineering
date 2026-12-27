@@ -1,13 +1,18 @@
 from __future__ import annotations
 
-import unittest
 import sys
+import unittest
 from pathlib import Path
 
 SERVICE_DIR = Path(__file__).resolve().parents[1] / "service"
 sys.path.insert(0, str(SERVICE_DIR))
 
-from analysis_engine import (\n    control_signature, speed_partition, summarize_interactions,\n    segment_interaction_windows,\n)
+from analysis_engine import (
+    control_signature,
+    speed_partition,
+    summarize_interactions,
+    segment_interaction_windows,
+)
 
 
 class SpeedPartitionTests(unittest.TestCase):
@@ -57,7 +62,7 @@ class InteractionSummaryTests(unittest.TestCase):
         self.assertEqual(group["sample_count"], 3)
         self.assertEqual(group["independent_episode_count"], 2)
         self.assertTrue(group["contains_high_slip_or_yaw"])
-        self.assertEqual(group["avg_abs_slip_angle_deg"], (78 + 82 + 70) / 3)
+        self.assertAlmostEqual(group["avg_abs_slip_angle_deg"], (78 + 82 + 70) / 3)
 
     def test_speed_and_control_contexts_are_not_mixed(self):
         samples = [
@@ -70,6 +75,36 @@ class InteractionSummaryTests(unittest.TestCase):
         self.assertEqual(result["analyzed_sample_count"], 3)
         self.assertEqual(result["missing_speed_sample_count"], 1)
         self.assertEqual(result["group_count"], 3)
+
+    def test_countersteer_is_measured_inside_one_window(self):
+        samples = [
+            {"episode_id": 5, "received_at": 1.0, "speed_kmh": 150,
+             "steer": 0.7, "throttle": 0.6, "yaw_rate_dps": 100,
+             "slip_angle_deg": 65, "surface": "asphalt", "input_device": "keyboard"},
+            {"episode_id": 5, "received_at": 1.1, "speed_kmh": 151,
+             "steer": -0.6, "throttle": 0.6, "yaw_rate_dps": 110,
+             "slip_angle_deg": 72, "surface": "asphalt", "input_device": "keyboard"},
+        ]
+        windows = segment_interaction_windows(samples, 300)
+        self.assertEqual(len(windows), 1)
+        self.assertEqual(windows[0]["steering_direction_reversals"], 1)
+        self.assertEqual(windows[0]["steering_start_direction"], "right")
+        self.assertEqual(windows[0]["steering_end_direction"], "left")
+        self.assertTrue(windows[0]["high_slip_or_yaw_observed"])
+
+    def test_temporal_window_tracks_slip_growth_and_speed_outcome(self):
+        samples = [
+            {"episode_id": 6, "received_at": 2.0, "speed_kmh": 150,
+             "steer": 0.7, "throttle": 0.6, "yaw_rate_dps": 80,
+             "slip_angle_deg": 20},
+            {"episode_id": 6, "received_at": 2.1, "speed_kmh": 145,
+             "steer": 0.7, "throttle": 0.6, "yaw_rate_dps": 95,
+             "slip_angle_deg": 45},
+        ]
+        windows = segment_interaction_windows(samples, 300)
+        self.assertEqual(len(windows), 1)
+        self.assertEqual(windows[0]["slip_delta_deg"], 25)
+        self.assertEqual(windows[0]["speed_delta_kmh"], -5)
 
 
 if __name__ == "__main__":
