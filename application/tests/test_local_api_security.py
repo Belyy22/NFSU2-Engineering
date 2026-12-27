@@ -241,8 +241,9 @@ class LocalApiSecurityTests(unittest.TestCase):
                      0.0, 0.0, 0.0, 34.0, slip, 105.0, 1.2, 0.2, 0.4,
                      "asphalt", "keyboard", 1, "valid"),
                 )
-        report = server.STORE.interaction_report()
+        report = server.STORE.interaction_report(vehicle_key=vehicle_key)
         self.assertTrue(report["available"])
+        self.assertEqual(report["selected_vehicle_key"], vehicle_key)
         self.assertEqual(report["analyzed_sample_count"], 4)
         self.assertEqual(report["summary"]["group_count"], 2)
         self.assertEqual(
@@ -251,8 +252,33 @@ class LocalApiSecurityTests(unittest.TestCase):
         )
         self.assertTrue(any(row["contains_high_slip_or_yaw"]
                             for row in report["summary"]["groups"]))
-        self.assertEqual(len(report["windows"]), 2)
-        self.assertEqual(report["reference_source"], "maximum_observed_in_database")
+        self.assertEqual(len(report["windows"]), 1)
+        self.assertEqual(report["episode_count"], 2)
+        self.assertEqual(report["window_count"], 1)
+        self.assertEqual(report["reference_source"],
+                         "maximum_observed_in_database_per_build_and_profile")
+        other_config, other_key = self.create_test_config()
+        other_vehicle_id = server.STORE.db.execute(
+            "SELECT id FROM vehicles WHERE vehicle_key=?", (other_key,)
+        ).fetchone()["id"]
+        other_session = server.STORE.db.execute(
+            "INSERT INTO sessions(started_at,vehicle_id,start_config_id,last_seen) VALUES(?,?,?,?)",
+            (now + 10, other_vehicle_id, other_config, now + 10),
+        ).lastrowid
+        with server.STORE.db:
+            server.STORE.db.execute(
+                """INSERT INTO samples(session_id,config_id,received_at,episode_id,speed_kmh,
+                   steer,throttle,surface,input_device,quality_eligible,quality_reason)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (other_session, other_config, now + 10, 303, 80.0, 0.5, 0.5,
+                 "asphalt", "keyboard", 1, "valid"),
+            )
+        all_vehicles = server.STORE.interaction_report(vehicle_key=vehicle_key)
+        self.assertEqual({v["vehicle_key"] for v in all_vehicles["vehicles"]},
+                         {vehicle_key, other_key})
+        other_report = server.STORE.interaction_report(vehicle_key=other_key)
+        self.assertEqual(other_report["analyzed_sample_count"], 1)
+        self.assertEqual(other_report["episode_count"], 1)
 
 
 def tearDownModule() -> None:
