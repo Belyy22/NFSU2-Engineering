@@ -87,6 +87,7 @@ jobs:
           Copy-Item "application/INICIAR-PRUEBAS.bat" $package -Force
           Copy-Item "application/REINICIAR-BASE-PRUEBAS.bat" $package -Force
           Copy-Item "application/PAQUETE-PRUEBAS-0.7.0-ALPHA.md" $package -Force
+          Copy-Item "OBJETIVOS-Y-ACCIONES.txt" $package -Force
 
           @'
           NFSU2 ENGINEERING 0.7.0-ALPHA
