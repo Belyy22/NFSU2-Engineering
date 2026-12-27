@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.0-alpha] — Corrección de mapas y primera trayectoria espacial
+
+### Fixed
+- Mapas y zonas se consolidan por identidad mapa + track; las áreas reportadas por Revived pasan a mostrarse como subdivisiones, evitando tarjetas repetidas por distrito.
+- Los recuentos de episodios y sesiones se calculan como entidades distintas para evitar inflarlos por relaciones uno-a-muchos.
+
+### Added
+- El detalle de cada recorrido expone XYZ, vector de velocidad, vector frontal y edad de asociación desde U2 Mod Loader.
+- El reproductor dibuja la trayectoria observada en XY mundial, en metros y con escala uniforme, y posiciona el marcador según el tiempo real de reproducción.
+- Se muestran velocidad vectorial y cantidad de posiciones válidas junto a la velocidad del feed.
+- La documentación distingue explícitamente la ruta declarada por Revived de la trayectoria observada del vehículo.
+
+### Limitations
+- La vista XY es una traza observada por recorrido; todavía no es un mapa topológico acumulativo ni una predicción de comportamiento.
+- No se altera ni elimina ningún dato SQLite. Las muestras sin posición válida siguen apareciendo en el recorrido, pero no se conectan como coordenadas inventadas.
+
 ## [0.7.0-alpha] — Integración espacial inicial
 
 ### Added
