@@ -174,12 +174,12 @@ class LocalApiSecurityTests(unittest.TestCase):
             server.STORE.save_tuning_baseline(-1)
 
     def test_tuning_baseline_endpoint_requires_local_dashboard_and_explicit_confirmation(self):
-        config_id, _ = self.create_test_config()
+        config_id, vehicle_key = self.create_test_config()
         body = json.dumps({
             "config_id": config_id,
             "confirm": "I_CONFIRM_FACTORY_DEFAULT",
         }).encode("utf-8")
-        status, _ = self.request(
+        status, _payload = self.request(
             "/api/tuning-baseline", method="POST",
             origin="https://attacker.example",
             extra_headers={"Content-Type": "application/json"},
@@ -202,7 +202,7 @@ class LocalApiSecurityTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             payload = json.loads(response.read())
         self.assertEqual(response.status, 200)
-        self.assertEqual(payload["baseline"]["vehicle_key"], _)
+        self.assertEqual(payload["baseline"]["vehicle_key"], vehicle_key)
 
 
 
