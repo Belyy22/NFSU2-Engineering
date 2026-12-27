@@ -137,6 +137,12 @@ def summarize_interactions(samples: Iterable[Mapping[str, Any]],
             "sample_count": len(rows),
             "independent_episode_count": len(episodes),
             "avg_speed_kmh": _mean(speeds),
+            "min_speed_kmh": min(speeds) if speeds else None,
+            "max_speed_kmh": max(speeds) if speeds else None,
+            "below_3_5_kmh_sample_count": sum(1 for value in speeds if value < 3.5),
+            "below_3_5_kmh_fraction": (
+                sum(1 for value in speeds if value < 3.5) / len(speeds) if speeds else None
+            ),
             "avg_abs_yaw_rate_dps": _absolute_mean(rows, "yaw_rate_dps"),
             "avg_abs_slip_angle_deg": _absolute_mean(rows, "slip_angle_deg"),
             "avg_abs_steer_command": _absolute_mean(rows, "steer"),
