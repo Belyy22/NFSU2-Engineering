@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 import unittest
+import sys
+from pathlib import Path
+
+SERVICE_DIR = Path(__file__).resolve().parents[1] / "service"
+sys.path.insert(0, str(SERVICE_DIR))
 
 from analysis_engine import control_signature, speed_partition, summarize_interactions
 
