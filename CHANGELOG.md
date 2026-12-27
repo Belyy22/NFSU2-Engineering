@@ -69,7 +69,7 @@ Todos los cambios relevantes del proyecto se documentarán aquí.
 ## [Motor inicial de microanálisis] — 2026-12-27
 
 ### Added
-- `application/service/analysis_engine.py`: partición de velocidad relativa, firmas de controles combinados y resúmenes observacionales por contexto.
+- `application/service/analysis_engine.py`: partición de velocidad relativa, firmas de controles combinados, resúmenes observacionales y ventanas temporales con evolución de slip/velocidad y reversiones de dirección.
 - Pruebas unitarias para intervalos, controles simultáneos, separación de episodios y retención de derrapes de ángulo/yaw elevados.
 
 ### Status
