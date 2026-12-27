@@ -131,6 +131,8 @@ jobs:
             tenga realmente la configuración original de fábrica.
           '@ | Set-Content -Path (Join-Path $package "LEEME.txt") -Encoding UTF8
 
+          Get-ChildItem -Path $package -Directory -Filter "__pycache__" -Recurse | Remove-Item -Recurse -Force
+          Get-ChildItem -Path $package -Filter "*.pyc" -Recurse | Remove-Item -Force
           Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:RUNNER_TEMP "NFSU2-Engineering-Test-Package.zip") -Force
 
       - name: Upload isolated test package
