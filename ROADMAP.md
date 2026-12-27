@@ -16,6 +16,9 @@ La dirección del producto está fijada en [docs/APP-GOALS.txt](docs/APP-GOALS.t
   - [x] Crear primitivas para bandas relativas del 5%, controles combinados, ventanas temporales, evolución de slip/velocidad y correcciones de dirección.
   - [x] Consultar SQLite sin modificar registros y exponer un endpoint local protegido por el origen del dashboard.
   - [x] Mostrar grupos por configuración, contexto y respuesta en una vista bajo demanda.
+  - [x] Enumerar automáticamente los vehículos históricos en Interacciones, con selección derivada de las identidades guardadas.
+  - [x] Mantener paquetes/perfiles separados y calcular episodios independientes desde todas las muestras consultadas, no desde la ventana visible.
+  - [x] Evitar que cambios de microintervalo o firma de controles fragmenten por sí solos una maniobra; registrar transiciones y marcar fragmentos cortos.
   - [ ] Sustituir la referencia provisional de velocidad máxima observada por una referencia física verificada.
   - [ ] Validar el comportamiento con telemetría real y ajustar la segmentación con evidencia.
 - [ ] Implementar macroanálisis de maniobras.
