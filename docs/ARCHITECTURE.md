@@ -79,3 +79,32 @@ La versión importada sólo inspecciona campos candidatos del feed para diagnós
 - No inferir coordenadas a partir de aceleración o ángulo de dirección.
 - No afirmar causalidad a partir de comparaciones observacionales.
 - Toda nueva propiedad de feed debe registrar ruta, tipo, unidad conocida/desconocida y validación.
+
+
+## Modelo de análisis aprobado
+
+La arquitectura lógica debe mantener tres escalas que comparten muestras originales:
+
+1. **Microanálisis**: respuesta inmediata a controles y combinaciones de controles.
+2. **Macroanálisis**: evolución de maniobras completas.
+3. **Largo plazo**: regiones físicas, tramos, vueltas, carreras y paseos.
+
+La estabilidad no es un filtro general de calidad. Se mide junto con derrape, slip, yaw, correcciones, recuperación y pérdida de control. Las maniobras intencionalmente inestables siguen siendo analizables.
+
+Las comparaciones condicionan por estado inicial, velocidad, controles y contexto pertinente. No deben exigir trayectoria o resultado final idénticos: la diferencia de velocidad, ángulo, trayectoria y recuperación puede ser el efecto del reglaje. Separar entrada del conductor, ángulo real de dirección, orientación, vector de movimiento y respuesta de yaw.
+
+## Modelo de evidencia y predicción
+
+El pipeline debe distinguir:
+- telemetría observada;
+- respuestas asociadas a una configuración;
+- predicción de una propuesta;
+- validación posterior de esa predicción.
+
+El índice de confianza visible pertenece exclusivamente a la predicción: expresa cuánto respaldo existe para esperar que la reacción real se aproxime al resultado estimado. Debe depender de pruebas independientes pertinentes, consistencia, dispersión, cobertura contextual, calidad de señales e historial de validación. No equivale a mejora porcentual ni a número de muestras. No inflar confianza contando frames correlacionados como ensayos independientes.
+
+La interfaz principal presenta conclusiones breves. Las muestras, distribuciones, episodios, procedencia y cálculos se mantienen accesibles en vistas de detalle («Ver más»), sin exigir al jugador leer registros crudos.
+
+## Documento normativo
+
+`docs/APP-GOALS.txt` contiene los objetivos aprobados por el usuario y las reglas para cambios futuros. Debe leerse antes de programar. Ninguna IA o colaborador puede cambiar o retirar esos objetivos sin consentimiento explícito del usuario.
