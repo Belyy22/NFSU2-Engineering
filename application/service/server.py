@@ -730,71 +730,122 @@ class Store:
                 "warning":"Las diferencias son asociaciones observadas, no causalidad demostrada. Solo se comparan episodios con al menos 8 muestras válidas durante 0,6 s; en mundo abierto las condiciones se emparejan por zona y contexto disponible, no por geometría exacta de la curva."}
 
 
-    def interaction_report(self, sample_limit=25000):
-        """Return observational control/response summaries for the latest vehicle.
+    def interaction_report(self, vehicle_key=None, sample_limit=25000):
+        """Analyze every historical vehicle, defaulting to the most recently used.
 
-        The speed reference is the maximum speed actually observed in stored
-        samples for this vehicle/build/profile. It is explicitly provisional:
-        it is not represented as the vehicle's verified maximum speed.
+        The vehicle list comes from stored identities. Build/profile contexts are
+        kept separate internally; no manually maintained profile selector exists.
         """
+        vehicle_rows = self.db.execute("""
+            SELECT v.vehicle_key, v.model, COALESCE(v.display_name,v.model) AS display_name,
+                   MAX(s.received_at) AS last_seen, COUNT(s.id) AS sample_count
+            FROM vehicles v JOIN configs c ON c.vehicle_id=v.id
+            JOIN samples s ON s.config_id=c.id
+            GROUP BY v.id ORDER BY last_seen DESC
+        """).fetchall()
+        vehicles = [dict(row) for row in vehicle_rows]
+        if not vehicles:
+            return {"available": False, "reason": "Todavía no hay vehículos con muestras guardadas.",
+                    "vehicles": [], "selected_vehicle_key": None}
         current = self.current_vehicle()
-        if not current.get("detected"):
-            return {"available": False, "reason": "No hay un vehículo registrado todavía."}
-        vehicle_key = current["vehicle_key"]
-        build_hash = current["build_hash"]
-        profile = current["profile"]
+        selected_key = vehicle_key or (current.get("vehicle_key") if current.get("detected") else None)
+        selected_key = selected_key or vehicles[0]["vehicle_key"]
+        selected = next((item for item in vehicles if item["vehicle_key"] == selected_key), None)
+        if selected is None:
+            return {"available": False, "reason": "Ese vehículo ya no aparece en los registros disponibles.",
+                    "vehicles": vehicles, "selected_vehicle_key": None}
         vehicle_id = self.db.execute(
-            "SELECT id FROM vehicles WHERE vehicle_key=?", (vehicle_key,)
-        ).fetchone()
-        if not vehicle_id:
-            return {"available": False, "reason": "No se encontró la identidad del vehículo."}
-        vehicle_id = vehicle_id["id"]
-        scope = (vehicle_id, build_hash, profile)
-        reference = self.db.execute("""
-            SELECT MAX(s.speed_kmh) AS max_speed, COUNT(*) AS total
-            FROM samples s JOIN configs c ON c.id=s.config_id
-            WHERE c.vehicle_id=? AND c.build_hash=? AND c.profile=?
-              AND s.speed_kmh IS NOT NULL
-        """, scope).fetchone()
-        reference_speed = self._num(reference["max_speed"])
-        if reference_speed is None or reference_speed <= 0:
-            return {"available": False, "reason": "Todavía no hay velocidades válidas para construir bandas."}
-        rows = self.db.execute("""
+            "SELECT id FROM vehicles WHERE vehicle_key=?", (selected_key,)
+        ).fetchone()["id"]
+        scope_rows = self.db.execute("""
+            SELECT c.build_hash, c.profile, MAX(s.speed_kmh) AS max_speed, COUNT(s.id) AS stored_count
+            FROM samples s JOIN configs c ON c.id=s.config_id WHERE c.vehicle_id=?
+            GROUP BY c.build_hash,c.profile ORDER BY MAX(s.received_at) DESC
+        """, (vehicle_id,)).fetchall()
+        sample_rows = self.db.execute("""
             SELECT * FROM (
                 SELECT s.id, s.episode_id, s.received_at, s.speed_kmh,
                        s.steer, s.throttle, s.brake, s.handbrake, s.clutch,
                        s.steer_angle_deg, s.slip_angle_deg, s.yaw_rate_dps,
                        s.lat_g, s.front_slip_lat, s.rear_slip_lat,
-                       s.surface, s.input_device, s.quality_eligible,
-                       s.quality_reason, c.config_hash
+                       s.surface, s.input_device, s.quality_eligible, s.quality_reason,
+                       c.config_hash, c.build_hash, c.profile
                 FROM samples s JOIN configs c ON c.id=s.config_id
-                WHERE c.vehicle_id=? AND c.build_hash=? AND c.profile=?
-                ORDER BY s.received_at DESC LIMIT ?
+                WHERE c.vehicle_id=? ORDER BY s.received_at DESC LIMIT ?
             ) ORDER BY received_at ASC
-        """, (*scope, int(sample_limit))).fetchall()
-        samples = [dict(row) for row in rows]
-        report = summarize_interactions(samples, reference_speed, micro_fraction=1/20)
-        windows = segment_interaction_windows(samples, reference_speed, micro_fraction=1/20)
+        """, (vehicle_id, int(sample_limit))).fetchall()
+        samples = [dict(row) for row in sample_rows]
+        by_scope = {}
+        for sample in samples:
+            key = (sample.get("build_hash") or "legacy-unknown", sample.get("profile") or "unknown")
+            by_scope.setdefault(key, []).append(sample)
+        all_groups, all_windows, scopes = [], [], []
         quality = {}
         for sample in samples:
             reason = sample.get("quality_reason") or "unknown"
             quality[reason] = quality.get(reason, 0) + 1
+        analyzed_count = missing_speed_count = 0
+        for scope_row in scope_rows:
+            build_hash = scope_row["build_hash"] or "legacy-unknown"
+            profile = scope_row["profile"] or "unknown"
+            scope_samples = by_scope.get((build_hash, profile), [])
+            reference_speed = self._num(scope_row["max_speed"])
+            scope_info = {
+                "build_hash": build_hash, "profile": profile,
+                "reference_speed_kmh": reference_speed,
+                "reference_source": "maximum_observed_in_database",
+                "stored_sample_count": int(scope_row["stored_count"] or 0),
+                "analyzed_sample_count": len(scope_samples),
+                "truncated": int(scope_row["stored_count"] or 0) > len(scope_samples),
+            }
+            if reference_speed is None or reference_speed <= 0 or not scope_samples:
+                scopes.append(scope_info)
+                continue
+            summary = summarize_interactions(scope_samples, reference_speed, micro_fraction=1/20)
+            windows = segment_interaction_windows(scope_samples, reference_speed, micro_fraction=1/20)
+            for group in summary["groups"]:
+                group["build_hash"], group["profile"] = build_hash, profile
+                all_groups.append(group)
+            for window in windows:
+                window["build_hash"], window["profile"] = build_hash, profile
+                all_windows.append(window)
+            analyzed_count += summary["analyzed_sample_count"]
+            missing_speed_count += summary["missing_speed_sample_count"]
+            scope_info["group_count"], scope_info["window_count"] = summary["group_count"], len(windows)
+            scopes.append(scope_info)
+        all_groups.sort(key=lambda group: group["sample_count"], reverse=True)
+        all_windows.sort(key=lambda window: window["start_at"] if window["start_at"] is not None else float("-inf"))
+        episode_count = len({row["episode_id"] for row in samples if row.get("episode_id") is not None})
+        stored_count = int(selected["sample_count"] or 0)
         return {
-            "available": True,
-            "vehicle": current.get("display_name") or current.get("model"),
-            "vehicle_key": vehicle_key,
-            "scope_key": f"{vehicle_key}|{build_hash}|{profile}",
-            "profile": profile,
-            "build_hash": build_hash,
-            "reference_speed_kmh": reference_speed,
-            "reference_source": "maximum_observed_in_database",
-            "stored_scope_sample_count": int(reference["total"] or 0),
-            "analyzed_sample_count": len(samples),
-            "truncated": int(reference["total"] or 0) > len(samples),
+            "available": bool(all_groups),
+            "reason": None if all_groups else "Este vehículo todavía no tiene muestras con velocidad válida.",
+            "vehicles": vehicles, "selected_vehicle_key": selected_key,
+            "vehicle": selected["display_name"], "vehicle_model": selected["model"],
+            "vehicle_key": selected_key, "scope_key": selected_key,
+            "scope_count": len(scopes), "scopes": scopes,
+            "reference_speed_kmh": scopes[0]["reference_speed_kmh"] if len(scopes) == 1 else None,
+            "reference_source": "maximum_observed_in_database_per_build_and_profile",
+            "stored_scope_sample_count": stored_count, "analyzed_sample_count": len(samples),
+            "truncated": stored_count > len(samples), "episode_count": episode_count,
+            "window_count": len(all_windows), "displayed_window_count": min(250, len(all_windows)),
             "quality_breakdown": quality,
-            "summary": report,
-            "windows": windows[-250:],
-            "warning": "La velocidad de referencia es la máxima observada en esta base para este vehículo, paquete y perfil; no es su velocidad máxima física verificada. Las agrupaciones son observacionales, no predicciones ni pruebas causales.",
+            "summary": {
+                "method": "observed control combinations grouped by vehicle build/profile, relative speed, surface and input device",
+                "captured_sample_count": len(samples), "analyzed_sample_count": analyzed_count,
+                "missing_speed_sample_count": missing_speed_count,
+                "group_count": len(all_groups), "groups": all_groups,
+                "limitations": [
+                    "These are observational summaries, not causal effects of a tuning parameter.",
+                    "Frames are not independent tests; episode IDs count as distinct evidence units.",
+                    "Build/profile scopes and configurations remain separate.",
+                    "Speed bands and control changes are tracked inside temporal windows, not used to split a maneuver automatically.",
+                    "High slip and yaw are retained and described, not rejected as unstable.",
+                    "Prediction confidence is intentionally not calculated by this module.",
+                ],
+            },
+            "windows": all_windows[-250:],
+            "warning": "La referencia de velocidad es el máximo observado en cada paquete/perfil de este vehículo; no es su velocidad máxima física verificada. Los grupos son observacionales, no predicciones ni pruebas causales.",
         }
 
     def backup_now(self):
@@ -859,7 +910,9 @@ class Handler(BaseHTTPRequestHandler):
             detail=STORE.drive_run_detail(run_id)
             return self._json(200,detail) if detail else self._json(404,{"error":"run not found"})
         if path=="/api/learning": return self._json(200,STORE.learning_report())
-        if path=="/api/interactions": return self._json(200,STORE.interaction_report())
+        if path=="/api/interactions":
+            vehicle_key=(parse_qs(urlparse(self.path).query).get("vehicle_key") or [None])[0]
+            return self._json(200,STORE.interaction_report(vehicle_key=vehicle_key))
         if path=="/api/changes":
             rows=STORE.db.execute("SELECT ch.*,v.model,old.profile old_profile,new.profile new_profile FROM config_changes ch JOIN vehicles v ON v.id=ch.vehicle_id LEFT JOIN configs old ON old.id=ch.old_config_id JOIN configs new ON new.id=ch.new_config_id ORDER BY changed_at DESC LIMIT 100").fetchall()
             out=[]
