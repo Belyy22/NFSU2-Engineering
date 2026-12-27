@@ -77,3 +77,19 @@ Todos los cambios relevantes del proyecto se documentarán aquí.
 - Aún no conectado a SQLite, API ni dashboard.
 - No genera predicciones ni índice de confianza.
 - No modifica la captura, los filtros existentes ni la base de datos local.
+
+
+## [Integración inicial de microanálisis con SQLite y dashboard] — 2026-12-27
+
+### Added
+- Endpoint local `GET /api/interactions`, sujeto a las mismas validaciones de Host y origen del dashboard que el resto de datos privados.
+- Consulta de muestras existentes sin modificar ni eliminar registros; limita la respuesta a las 25.000 muestras más recientes del vehículo, paquete mecánico y perfil actuales.
+- Separación explícita de resultados por hash de configuración, velocidad relativa, combinación de controles, superficie y dispositivo.
+- Vista «Interacciones» bajo demanda con resumen de grupos y ventanas temporales recientes.
+- Bandas micro del 5% de la referencia y bandas amplias en tercios.
+
+### Limitations
+- La velocidad de referencia es la máxima observada en la base, no una velocidad máxima física verificada. Se muestra como provisional.
+- La clasificación del control `steer` conserva el valor reportado por el feed; su escala/significado deben validarse en telemetría real.
+- No se calculan predicciones, porcentajes de mejora ni confianza predictiva.
+- La integración no requiere migraciones SQLite y no altera la instalación estable del usuario.
