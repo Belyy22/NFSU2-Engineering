@@ -92,7 +92,7 @@ def _absolute_mean(rows: list[Mapping[str, Any]], key: str) -> float | None:
 
 def summarize_interactions(samples: Iterable[Mapping[str, Any]],
                            max_speed_reference_kmh: float,
-                           micro_fraction: float = 1 / 60) -> dict[str, Any]:
+                           micro_fraction: float = 1 / 20) -> dict[str, Any]:
     """Aggregate observed responses by speed and combined control signature.
 
     Episode IDs, not individual frames, are the independent evidence units.
@@ -116,12 +116,13 @@ def summarize_interactions(samples: Iterable[Mapping[str, Any]],
             partition["broad_band"], partition["micro_index"], signature,
             sample.get("surface") or "unknown",
             sample.get("input_device") or "unknown",
+            sample.get("config_hash") or "unknown",
         )
         groups[key].append(sample)
 
     results = []
     for key, rows in sorted(groups.items(), key=lambda item: (item[0][0], item[0][1], item[0][2:])):
-        broad, micro_index, signature, surface, input_device = key
+        broad, micro_index, signature, surface, input_device, config_hash = key
         speeds = [v for row in rows if (v := _number(row.get("speed_kmh"))) is not None]
         episodes = {row.get("episode_id") for row in rows if row.get("episode_id") is not None}
         results.append({
@@ -132,6 +133,7 @@ def summarize_interactions(samples: Iterable[Mapping[str, Any]],
             "control_signature": signature,
             "surface": surface,
             "input_device": input_device,
+            "config_hash": config_hash,
             "sample_count": len(rows),
             "independent_episode_count": len(episodes),
             "avg_speed_kmh": _mean(speeds),
@@ -214,6 +216,7 @@ def segment_interaction_windows(samples: Iterable[Mapping[str, Any]],
             window_signature,
             sample.get("surface") or "unknown",
             sample.get("input_device") or "unknown",
+            sample.get("config_hash") or "unknown",
         )
         gap = (timestamp - previous_at) if timestamp is not None and previous_at is not None else 0.0
         if current and (key != current_key or gap < 0 or gap > max_gap_seconds):
@@ -254,6 +257,7 @@ def segment_interaction_windows(samples: Iterable[Mapping[str, Any]],
                 first.get("speed_kmh"), max_speed_reference_kmh, micro_fraction
             )["micro_index"],
             "control_signature": key[2],
+            "config_hash": key[5],
             "steering_start_direction": (
                 "left" if (_number(first.get("steer")) or 0) < -STEER_THRESHOLD
                 else "right" if (_number(first.get("steer")) or 0) > STEER_THRESHOLD
