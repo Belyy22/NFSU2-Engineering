@@ -6,6 +6,7 @@ import logging
 import os
 import sys
 import tempfile
+import time
 import threading
 import unittest
 from pathlib import Path
@@ -136,6 +137,72 @@ class LocalApiSecurityTests(unittest.TestCase):
             )
             self.assertEqual(status, 200)
             self.assertEqual(payload["path"], "temporary-backup")
+
+
+    def create_test_config(self):
+        now = 1_800_000_000.0
+        key = f"baseline-test-{time.time_ns()}"
+        with server.STORE.db:
+            vehicle = server.STORE.db.execute(
+                "INSERT INTO vehicles(vehicle_key,model,first_seen,last_seen) VALUES(?,?,?,?)",
+                (key, "Baseline Test Car", now, now),
+            )
+            config = server.STORE.db.execute(
+                """INSERT INTO configs(config_hash,vehicle_id,profile,sliders_json,dyno_custom,
+                   build_hash,stance_json,created_at,first_seen,last_seen)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (key + "-hash", vehicle.lastrowid, "circuit",
+                 json.dumps({"frontSprings": 0.0, "rearSprings": 0.0}),
+                 0, "test-build", "{}", now, now, now),
+            )
+        return config.lastrowid, key
+
+    def test_tuning_baseline_is_saved_once_per_vehicle_build_and_profile(self):
+        config_id, key = self.create_test_config()
+        baseline = server.STORE.save_tuning_baseline(config_id)
+        self.assertEqual(baseline["vehicle_key"], key)
+        self.assertEqual(baseline["build_hash"], "test-build")
+        self.assertEqual(baseline["profile"], "circuit")
+        self.assertEqual(baseline["sliders"]["frontSprings"], 0.0)
+        with self.assertRaisesRegex(ValueError, "Ya existe un Default"):
+            server.STORE.save_tuning_baseline(config_id)
+        loaded = server.STORE.get_tuning_baseline(key, "test-build", "circuit")
+        self.assertEqual(loaded["id"], baseline["id"])
+
+    def test_tuning_baseline_rejects_unknown_config(self):
+        with self.assertRaisesRegex(ValueError, "no existe"):
+            server.STORE.save_tuning_baseline(-1)
+
+    def test_tuning_baseline_endpoint_requires_local_dashboard_and_explicit_confirmation(self):
+        config_id, _ = self.create_test_config()
+        body = json.dumps({
+            "config_id": config_id,
+            "confirm": "I_CONFIRM_FACTORY_DEFAULT",
+        }).encode("utf-8")
+        status, _ = self.request(
+            "/api/tuning-baseline", method="POST",
+            origin="https://attacker.example",
+            extra_headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 403)
+        request = Request(
+            self.base_url + "/api/tuning-baseline",
+            data=json.dumps({"config_id": config_id}).encode("utf-8"),
+            headers={"Origin": self.local_origin, "Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 400)
+        request = Request(
+            self.base_url + "/api/tuning-baseline", data=body,
+            headers={"Origin": self.local_origin, "Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=3) as response:
+            payload = json.loads(response.read())
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["baseline"]["vehicle_key"], _)
 
 
 
