@@ -1,7 +1,7 @@
 @echo off
 setlocal
 title NFSU2 Engineering - Reiniciar base de pruebas
-set "TEST_ROOT=%TEMP%\NFSU2Engineering-0.7.0-alpha\NFSU2Engineering"
+set "TEST_ROOT=%TEMP%\NFSU2Engineering-Test-Corregido\NFSU2Engineering"
 echo Esto elimina UNICAMENTE la base de pruebas 0.7.0-alpha:
 echo %TEST_ROOT%\engineering.sqlite3
 echo.
