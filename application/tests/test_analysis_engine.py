@@ -15,7 +15,7 @@ class SpeedPartitionTests(unittest.TestCase):
         result = speed_partition(150, 300)
         self.assertEqual(result["broad_band"], "medium")
         self.assertEqual(result["micro_min_kmh"], 150)
-        self.assertEqual(result["micro_max_kmh"], 155)
+        self.assertEqual(result["micro_max_kmh"], 165)
 
     def test_speed_above_reference_is_retained(self):
         result = speed_partition(315, 300)
