@@ -95,8 +95,9 @@ jobs:
           2. Ejecuta INSTALAR-0.7.0-ALPHA.bat.
           3. Selecciona la carpeta de la extension NFSU2 Engineering Local Bridge que esta cargada.
           4. Selecciona la carpeta de U2 Mod Loader que contiene su manifest.json.
-          5. Ejecuta INICIAR-PRUEBAS.bat.
-          6. El panel abre en http://127.0.0.1:8765.
+          5. Abre brave://extensions (o chrome://extensions) y pulsa Recargar en Bridge y U2 Mod Loader.
+          6. Recarga nfsu2.xyz y verifica el complemento con Alt+Shift+M.
+          7. Ejecuta INICIAR-PRUEBAS.bat. El panel abre en http://127.0.0.1:8765.
 
           La base de datos de prueba es independiente y se guarda bajo:
           %TEMP%\NFSU2Engineering-Test-Corregido\NFSU2Engineering
