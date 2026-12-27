@@ -115,7 +115,7 @@ La interfaz principal presenta conclusiones breves. Las muestras, distribuciones
 `application/service/analysis_engine.py` contiene primitivas puras y separadas de la API para:
 - dividir la velocidad en bandas amplias relativas a la velocidad máxima de referencia y microintervalos escalables;
 - representar combinaciones simultáneas de dirección, acelerador, freno, freno de mano y embrague;
-- resumir respuestas observadas por microintervalo, firma de controles, superficie y dispositivo de entrada;
+- resumir respuestas observadas por microintervalo, firma de controles, superficie y dispositivo de entrada;\n- segmentar ventanas temporales cortas, registrar crecimiento del slip, variación de velocidad y reversiones de dirección como posibles correcciones;
 - conservar indicadores de yaw y slip elevados en vez de descartarlos por inestabilidad;
 - contar IDs de episodios distintos como unidades independientes de evidencia, sin tratar cada frame como una prueba.
 
