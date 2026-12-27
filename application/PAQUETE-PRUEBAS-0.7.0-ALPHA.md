@@ -15,7 +15,7 @@ El instalador valida el nombre y la clave de Bridge antes de copiar archivos. La
 
 La base de datos de esta version queda aislada en:
 
-\`%TEMP%\\NFSU2Engineering-0.7.0-alpha\\NFSU2Engineering\\engineering.sqlite3\`
+\`%TEMP%\\NFSU2Engineering-Test-Corregido\\NFSU2Engineering\\engineering.sqlite3\`
 
 No utiliza la base de datos normal de Windows ni la de la instalacion estable. Para reiniciar SOLO los datos de esta prueba, cierra el servicio y ejecuta \`REINICIAR-BASE-PRUEBAS.bat\`. La aplicacion vuelve a crear la base vacia al iniciar.
 
