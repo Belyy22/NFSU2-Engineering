@@ -138,6 +138,14 @@ G. CONFIANZA DE PREDICCIÓN
   cuánto respaldo existe para esperar que el vehículo reaccione como se estima.
 - No es porcentaje de mejora, estabilidad, calidad de conducción ni cantidad
   de muestras.
+- Cada predicción debe definir una métrica objetivo y un rango/margen de
+  resultado aceptable. Un 50% de confianza significa que se espera que cerca
+  de la mitad de casos futuros suficientemente similares caigan dentro del
+  rango predicho; no significa una mejora del 50%.
+- Calibrar la probabilidad contrastando predicciones previas con resultados
+  posteriores no usados para entrenar. Si aún no existe evidencia suficiente
+  para calibrarla, etiquetarla como provisional/estimada y no como probabilidad
+  empíricamente calibrada.
 - Considerar pruebas independientes, consistencia, dispersión, cobertura
   de contextos, calidad de señales, incertidumbre del modelo e historial de
   predicciones contrastadas con resultados reales.
