@@ -546,6 +546,18 @@ class Store:
             except Exception: d["spatial_keys"]=[]
             try: d["feed_probe"]=json.loads(d.pop("feed_probe_json") or "[]")
             except Exception: d["feed_probe"]=[]
+            # U2ML position_m is world XYZ in metres; Mod Loader documents Z-up,
+            # so XY is the ground plane. Keep raw vectors and provenance intact.
+            u2ml=d["spatial"].get("u2ml") if isinstance(d["spatial"],dict) else None
+            pos=u2ml.get("position_m") if isinstance(u2ml,dict) else None
+            vel=u2ml.get("velocity_mps") if isinstance(u2ml,dict) else None
+            forward=u2ml.get("forward") if isinstance(u2ml,dict) else None
+            def vec3(value):
+                return value if isinstance(value,list) and len(value)==3 and all(self._num(v) is not None for v in value) else None
+            d["position_m"]=vec3(pos)
+            d["velocity_mps"]=vec3(vel)
+            d["forward"]=vec3(forward)
+            d["spatial_age_ms"]=self._num(u2ml.get("age_ms")) if isinstance(u2ml,dict) else None
             out.append(d)
         # Aggregate feed fields across the whole run so the user never has to inspect thousands of rows.
         summary={}
@@ -606,21 +618,37 @@ class Store:
         return d
 
     def list_maps(self):
-        rows=self.db.execute("""SELECT COALESCE(e.map,'(mapa no identificado)') map,
-            COALESCE(CAST(e.track AS TEXT),'—') track,COALESCE(e.area,'—') area,
-            r.track_name,r.length_m route_length_m,r.reverse route_reverse,r.closed route_closed,r.points_json,r.sector_fracs_json,
-            GROUP_CONCAT(DISTINCT e.race_kind) race_kinds,COUNT(*) episodes,COUNT(DISTINCT e.session_id) sessions,MAX(e.started_at) last_seen
-            FROM episodes e LEFT JOIN routes r ON r.track_id=CAST(e.track AS TEXT)
-            GROUP BY e.map,e.track,e.area,r.track_name,r.length_m,r.reverse,r.closed,r.points_json,r.sector_fracs_json
+        # Area/district is descriptive metadata, not map or track identity.
+        # Collapse episodes from all reported areas into one map+track card.
+        rows=self.db.execute("""WITH latest_routes AS (
+              SELECT r.* FROM routes r
+              WHERE r.last_seen=(SELECT MAX(r2.last_seen) FROM routes r2 WHERE r2.track_id=r.track_id)
+            )
+            SELECT COALESCE(e.map,'(mapa no identificado)') map,
+              COALESCE(CAST(e.track AS TEXT),'—') track,
+              GROUP_CONCAT(DISTINCT NULLIF(e.area,'')) areas,
+              r.track_name,r.length_m route_length_m,r.reverse route_reverse,r.closed route_closed,
+              r.points_json,r.sector_fracs_json,
+              GROUP_CONCAT(DISTINCT e.race_kind) race_kinds,
+              COUNT(DISTINCT e.id) episodes,COUNT(DISTINCT e.session_id) sessions,
+              MAX(e.started_at) last_seen,
+              (SELECT COUNT(*) FROM samples sm WHERE sm.map IS e.map AND CAST(sm.track AS TEXT)=CAST(e.track AS TEXT)
+                AND sm.spatial_json LIKE '%"u2ml"%') spatial_samples
+            FROM episodes e
+            LEFT JOIN latest_routes r ON r.track_id=CAST(e.track AS TEXT)
+            GROUP BY e.map,e.track,r.track_name,r.length_m,r.reverse,r.closed,r.points_json,r.sector_fracs_json
             UNION ALL
-            SELECT '(mapa no identificado)' map,r.track_id track,'—' area,r.track_name,r.length_m route_length_m,
-            r.reverse route_reverse,r.closed route_closed,r.points_json,r.sector_fracs_json,'' race_kinds,
-            0 episodes,0 sessions,r.last_seen FROM routes r
+            SELECT '(mapa no identificado)' map,r.track_id track,'—' areas,r.track_name,r.length_m route_length_m,
+              r.reverse route_reverse,r.closed route_closed,r.points_json,r.sector_fracs_json,'' race_kinds,
+              0 episodes,0 sessions,r.last_seen,0 spatial_samples
+            FROM latest_routes r
             WHERE NOT EXISTS(SELECT 1 FROM episodes e WHERE CAST(e.track AS TEXT)=r.track_id)
             ORDER BY last_seen DESC LIMIT 200""").fetchall()
         out=[]
         for row in rows:
             d=dict(row)
+            d["area_list"]=sorted({part.strip() for part in str(d.pop("areas") or "").split(",") if part.strip()})
+            d["area_count"]=len(d["area_list"])
             try: d["route_points"]=json.loads(d.pop("points_json") or "[]")
             except Exception: d["route_points"]=[]
             try: d["sector_fractions"]=json.loads(d.pop("sector_fracs_json") or "[]")
