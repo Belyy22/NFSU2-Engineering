@@ -1,5 +1,15 @@
 # Changelog
 
+## En desarrollo — revisión de Interacciones
+
+- La vista enumera los vehículos históricos desde SQLite y permite elegir uno; no introduce un selector manual de perfiles.
+- Los paquetes mecánicos y perfiles detectados permanecen separados dentro del análisis de cada vehículo.
+- El recuento de episodios se calcula sobre todas las muestras consultadas, independientemente de las 250 ventanas visibles.
+- Las ventanas no se fragmentan automáticamente al cruzar un microintervalo de velocidad o cambiar controles. Registran transiciones, bandas de velocidad inicial/final y reversiones de dirección.
+- Los fragmentos de una o dos muestras permanecen visibles y se identifican como tales; no se presentan como maniobras completas.
+- El análisis observacional conserva derrapes y muestras marcadas por calidad; no los elimina.
+
+
 Todos los cambios relevantes del proyecto se documentarán aquí.
 
 ## [0.6.6-alpha] — 2026-12-26
