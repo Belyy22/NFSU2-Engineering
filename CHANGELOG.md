@@ -93,3 +93,7 @@ Todos los cambios relevantes del proyecto se documentarán aquí.
 - La clasificación del control `steer` conserva el valor reportado por el feed; su escala/significado deben validarse en telemetría real.
 - No se calculan predicciones, porcentajes de mejora ni confianza predictiva.
 - La integración no requiere migraciones SQLite y no altera la instalación estable del usuario.
+
+### Tests added
+- SQLite integration test verifies that real stored samples produce interaction groups and temporal windows, that distinct configurations remain separated, and that high-slip observations remain present.
+- API security test now includes `/api/interactions` among the dashboard-only endpoints.
