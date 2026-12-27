@@ -2,7 +2,7 @@
 
 ## Decisión central
 
-Cada combinación de vehículo, paquete mecánico (`build_hash`) y perfil Dyno tiene una configuración **Default** propia. El Default representa los valores originales de fábrica y es una referencia inmutable para los análisis normales.
+Cada combinación de vehículo, paquete mecánico (`build_hash`) y perfil Dyno tiene una configuración **Default** propia. Default representa los valores originales de fábrica y es una referencia inmutable para los análisis normales.
 
 Nunca se debe inferir que la primera configuración observada es de fábrica. Una configuración solo puede guardarse como Default mediante una acción explícita del usuario después de restaurar el vehículo a sus valores originales. Una vez guardada, la aplicación no la sobrescribe automáticamente.
 
@@ -16,44 +16,129 @@ El análisis del estado actual compara Default → Actual. Toda simulación comp
 
 La identidad de referencia incluye vehículo, paquete mecánico y perfil Dyno. No se debe reutilizar un Default entre paquetes o perfiles distintos.
 
-## Presentación
+## Principio de comparación: medir la respuesta, no exigir estabilidad
 
-La vista normal debe ser minimalista. Mostrar únicamente métricas y diferencias numéricas breves, por ejemplo:
+La estabilidad NO es una condición de admisión de datos ni un requisito para comparar interacciones. Es una propiedad que se mide. Un reglaje de drift puede buscar deslizamiento, yaw elevado y ángulos grandes; esos comportamientos son válidos y deben analizarse, no descartarse por ser inestables.
 
-- `+X %` estabilidad
-- `+X %` respuesta de giro
-- `-X %` deslizamiento
-- nivel de confianza
+Las comparaciones deben condicionar las respuestas a las condiciones iniciales y a las órdenes del conductor, no exigir que la trayectoria o el resultado final sean iguales. La velocidad final, el ángulo final, la pérdida de velocidad, la trayectoria resultante y la recuperación pueden ser precisamente los efectos que se quieren comparar.
 
-No mostrar métricas que no puedan calcularse con datos válidos. No convertir la diferencia de un slider en un porcentaje de comportamiento. Los detalles físicos, definiciones, evidencia y limitaciones van detrás de un control desplegable.
+La aplicación debe distinguir:
+- derrape elevado pero controlado;
+- deslizamiento elevado con correcciones crecientes;
+- pérdida de control probable o confirmada;
+- maniobras intencionales de drift, giro o transición;
+- recuperación después de una pérdida de control o contacto.
 
-## Origen de las métricas
+No clasificar un derrape como error solo por su ángulo. Evaluar evolución del ángulo de derrape, yaw, slip de ruedas, órdenes y correcciones del conductor, respuesta a esas correcciones y resultado posterior. Los umbrales y etiquetas deben validarse con telemetría real y no inferirse de un único indicador.
 
-Los porcentajes de comportamiento se calculan desde episodios reales comparables entre Default y Actual/Propuesta. Las comparaciones deben emparejar, como mínimo, vehículo y paquete, perfil, actividad/fase, superficie, mapa/zona/track, humedad, bandas de velocidad y dirección, y dispositivo de entrada cuando esos campos estén disponibles.
+## Tres escalas de análisis
 
-Las métricas deben tener definiciones operativas explícitas. Ejemplos candidatos:
-- Respuesta de giro: yaw por grado de dirección, en contextos comparables.
-- Deslizamiento: slip angle y/o slip lateral de los ejes, según maniobra.
-- Estabilidad: variabilidad y recuperación de la respuesta entre episodios repetidos; no equivale a simplemente tener menos yaw.
-- Aceleración: cambio de velocidad bajo condiciones comparables, sin mezclar marchas, velocidades iniciales ni nitro.
+### 1. Microanálisis: respuesta inmediata
 
-Un resultado sin suficientes episodios comparables se muestra como no disponible. La confianza debe reflejar principalmente número de episodios independientes, dispersión, cobertura de contextos y consistencia del efecto. No se deben contar muestras correlacionadas del mismo episodio como pruebas independientes.
+Analiza cómo responde el vehículo a una interacción concreta y a la secuencia temporal de controles. Considerar dirección ordenada, ángulo real de dirección, acelerador, freno, freno de mano, embrague, marcha, RPM, velocidad, yaw, aceleraciones, slip de neumáticos, suspensión, superficie y condiciones disponibles.
+
+Las combinaciones de controles son importantes: girar acelerando, frenar girando, acelerar con embrague, frenar con embrague, freno motor, contravolante y transiciones. No reducirlas a variables independientes si la interacción combinada cambia la respuesta.
+
+Separar siempre:
+- orden del conductor (por ejemplo, entrada normalizada de dirección);
+- ángulo físico/telemetría de dirección;
+- respuesta de rotación del vehículo (yaw/yaw rate);
+- dirección y velocidad reales de movimiento;
+- ángulo de derrape entre orientación y vector de movimiento.
+
+No comparar directamente grados de volante con grados de rotación del vehículo como si fueran la misma magnitud. Las métricas de respuesta deben considerar velocidad inicial, dispositivo de entrada, magnitud y velocidad de la orden, contexto y retardo temporal.
+
+### 2. Macroanálisis: maniobra
+
+Analiza secuencias completas como entrada, apoyo, apex, salida, frenada, aceleración, drift, transición, corrección y recuperación. Mide duración, velocidad de entrada y salida, velocidad conservada, trayectoria, ángulo de derrape, correcciones, pérdidas de adherencia y resultado.
+
+### 3. Largo plazo: tramo y recorrido completo
+
+Analiza una curva o región física del mapa, un tramo, una vuelta, una carrera o un paseo completo. Compara recorridos con trazadas diferentes sin exigir geometría idéntica. Considera región, sentido de circulación, elevación/pendiente si se puede medir, velocidad de entrada, controles, eventos, colisiones, tiempos y resultados.
+
+Los tres niveles deben derivarse de los mismos registros originales y conservar enlaces a sus muestras, episodios, configuración y recorrido de origen.
+
+## Velocidad y contexto
+
+Usar bandas de velocidad relativas a una velocidad máxima de referencia del vehículo, divididas en categorías amplias (muy baja, baja, media, alta) y subintervalos más finos. La resolución puede ser adaptativa según cantidad y distribución de datos; no fijar intervalos de 50 km/h para todos los vehículos.
+
+Guardar la velocidad máxima de referencia y la versión de la partición usada. Si cambia la referencia, no mezclar silenciosamente intervalos incompatibles.
+
+Para comparar respuestas, condicionar por velocidad y estado al inicio de la interacción y por las órdenes de control. No exigir que la velocidad final coincida: su cambio es un resultado potencial del reglaje. Registrar por separado contexto inicial y evolución posterior.
+
+## Estabilidad, deslizamiento y control
+
+Estabilidad, derrape, adherencia, respuesta de giro y control son dimensiones distintas. No usar "estabilidad" como sinónimo de poco yaw o poco slip.
+
+Medir, cuando existan señales válidas:
+- ángulo de derrape y su evolución;
+- yaw/yaw rate;
+- slip longitudinal y lateral por rueda;
+- aceleración lateral y longitudinal;
+- dirección ordenada, ángulo real y correcciones;
+- retardo y respuesta posterior a una corrección;
+- velocidad y pérdida/conservación de velocidad;
+- recuperación, trompo, contacto o colisión.
+
+Los colores/alertas de intensidad (por ejemplo, verde a rojo) describen magnitud o riesgo de pérdida de control, no una valoración universal de calidad. Un ángulo o deslizamiento alto puede ser deseado en drift.
+
+## Confianza de predicción (definición obligatoria)
+
+El índice de confianza mostrado junto a una predicción mide exclusivamente **cuánta confianza merece la predicción de que el vehículo reaccionará como se estima con la configuración propuesta**. No mide estabilidad del vehículo, calidad general de la sesión, precisión de una lectura individual ni porcentaje de mejora.
+
+Ejemplo: una predicción de `+8,4 % de respuesta de giro` con `50 % de confianza` significa que la estimación es +8,4 %, pero la evidencia disponible solo permite una confianza moderada/baja en que el resultado real se aproxime a esa estimación. No significa que el vehículo vaya a mejorar un 50 %.
+
+La confianza debe considerar:
+- número de pruebas/episodios independientes relevantes;
+- consistencia y dispersión de los resultados;
+- cobertura de velocidades, maniobras y combinaciones de controles pertinentes;
+- similitud entre el contexto de las pruebas y el contexto de aplicación de la predicción;
+- calidad de las señales utilizadas y validez del modelo;
+- incertidumbre e interacciones entre parámetros;
+- validación de predicciones anteriores contra resultados observados.
+
+No contar cada frame de un mismo episodio como prueba independiente. Más muestras correlacionadas no deben inflar artificialmente la confianza. La confianza puede aumentar o disminuir al entrar nueva evidencia. Si falta cobertura, el modelo no está validado o la propuesta queda fuera del dominio observado, mostrar confianza baja o «sin predicción fiable», no inventar un porcentaje.
+
+La cantidad de muestras, episodios, sesiones, dispersión, rangos cubiertos y razones de confianza se consultan en «Ver más». Son evidencia explicativa, no el propio índice de confianza.
+
+## Observación, asociación, predicción y validación
+
+La aplicación debe etiquetar por separado:
+1. **Observado:** lo que ocurrió realmente en los datos.
+2. **Asociado al reglaje:** diferencia estadística observada entre configuraciones en contextos comparables.
+3. **Predicho:** resultado estimado para una propuesta.
+4. **Validado:** predicción contrastada con pruebas posteriores adecuadas.
+
+La conducción natural es observacional: el conductor puede adaptar sus controles a cada reglaje. No atribuir automáticamente toda diferencia al vehículo. Las pruebas controladas con órdenes similares permiten inferencias más fuertes. No afirmar causalidad sin diseño y evidencia suficientes.
 
 ## Simulación
 
 La simulación debe estimar el resultado de Default → Propuesta. No debe comparar con el último reglaje ni sumar cambios anteriores por accidente. Los parámetros que no cambian conservan su valor Default. Las interacciones entre parámetros deben contemplarse cuando haya evidencia; no asumir que los efectos individuales se suman linealmente.
 
-La salida debe distinguir estimación de observación real. Si no hay un modelo físico/empírico validado para un parámetro o combinación, mostrar «sin datos suficientes» en lugar de inventar un porcentaje.
+La salida debe separar resultado estimado y confianza de esa predicción. Si no hay un modelo físico/empírico validado para un parámetro o combinación, mostrar «sin datos suficientes» en lugar de inventar un porcentaje.
 
 ## Recomendación rápida
 
-El usuario selecciona un objetivo (por ejemplo, más estabilidad, más derrape, menos pérdida de tracción, mejor aceleración o recuperación). La recomendación debe mostrar:
+El usuario selecciona un objetivo (por ejemplo, más estabilidad, más derrape, menos pérdida de tracción, mejor aceleración o recuperación). La recomendación muestra:
 - parámetro(s) a cambiar y dirección/valor propuesto;
-- efecto secundario relevante, en una frase breve;
-- confianza.
+- efecto secundario relevante, brevemente;
+- resultado estimado y confianza de la predicción.
 
-El comportamiento objetivo puede darse por entendido a partir de la opción seleccionada; no hace falta repetirlo en texto largo. Las recomendaciones deben basarse en el modelo y la evidencia disponible, y nunca presentarse con confianza alta si la evidencia no lo permite.
+El objetivo seleccionado puede darse por entendido; no hace falta repetirlo en texto largo.
+
+## Caja de cambios
+
+El optimizador de transmisión debe leer y conservar por vehículo los datos de caja y motor disponibles: relaciones, relación final, límites de sliders, curva de torque y potencia, RPM de torque/potencia máximos y corte. El usuario puede definir una velocidad final deseada.
+
+Optimizar relaciones para mantener el motor en una zona útil y maximizar fuerza tractora/aceleración en ruedas, respetando los límites reales del juego. No buscar potencia idéntica en cada marcha. Mostrar caída de RPM al cambiar, velocidades por marcha, restricciones de sliders y compromisos. La velocidad teórica de una marcha no demuestra que el motor pueda alcanzarla: considerar potencia disponible y resistencia, o declarar qué parte no puede estimarse.
+
+## Interfaz y conservación de evidencia
+
+La vista principal debe ser minimalista y orientada a decisiones: configuración, métricas útiles, predicciones, confianza, recomendaciones, recorridos y mapas. Los registros detallados, distribuciones, muestras, episodios, definiciones y procedencia quedan detrás de «Ver más» o vistas de inspección.
+
+La interfaz no debe exponer miles de registros como tarea principal del jugador. Sin embargo, los datos originales y sus vínculos deben conservarse y poder inspeccionarse. No eliminar registros válidos solo porque no sean necesarios en la vista principal.
 
 ## Estado de implementación
 
-La primera etapa añade almacenamiento explícito del Default por vehículo/paquete/perfil, evita sobrescrituras y prepara el banco virtual para usarlo como referencia. Todavía no implementa métricas porcentuales de comportamiento, simulación validada ni recomendaciones rápidas. Esas partes requieren primero definir y validar las métricas con datos de conducción comparables.
+La primera etapa del banco añade almacenamiento explícito del Default por vehículo/paquete/perfil, evita sobrescrituras y prepara el banco virtual para usarlo como referencia. Todavía no implementa métricas porcentuales de comportamiento, modelo predictivo validado, recomendaciones rápidas, mapa completo ni optimizador de caja de cambios. Esas partes requieren etapas de captura, definición de métricas, validación y pruebas.
+
