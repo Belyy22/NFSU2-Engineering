@@ -3,7 +3,7 @@
 <body>
 <header><div class="brand"><div class="eyebrow">NFSU2 REVIVED · LOCAL ENGINEERING</div><h1>Engineering Suite <span id="appVersion" class="version">—</span></h1><p>Telemetría local, análisis experimental y banco de reglajes</p></div><div class="header-actions"><div id="vehicleBadge" class="vehicle-badge"><span class="dot"></span><span id="vehicleName">Esperando vehículo…</span><small id="vehicleProfile">—</small></div><span id="status" class="pill offline">Conectando…</span><button id="refresh">Actualizar</button></div></header>
 <nav class="tabs" aria-label="Secciones">
- <button class="tab active" data-tab="overview">Resumen</button><button class="tab" data-tab="episodes">Episodios</button><button class="tab" data-tab="runs">Recorridos</button><button class="tab" data-tab="learning">Aprendizaje</button><button class="tab" data-tab="current">Reglajes actuales</button><button class="tab" data-tab="bench">Banco de pruebas</button><button class="tab" data-tab="maps">Mapas y zonas</button><button class="tab" data-tab="history">Historial</button>
+ <button class="tab active" data-tab="overview">Resumen</button><button class="tab" data-tab="episodes">Episodios</button><button class="tab" data-tab="runs">Recorridos</button><button class="tab" data-tab="learning">Aprendizaje</button><button class="tab" data-tab="interactions">Interacciones</button><button class="tab" data-tab="current">Reglajes actuales</button><button class="tab" data-tab="bench">Banco de pruebas</button><button class="tab" data-tab="maps">Mapas y zonas</button><button class="tab" data-tab="history">Historial</button>
 </nav>
 <main>
 <section id="tab-overview" class="view active">
@@ -43,6 +43,16 @@
  <p class="hint" id="learnWarning">Las diferencias observadas no demuestran causalidad. La geometría exacta de las curvas y las condiciones de conducción no están completamente descritas por el feed.</p></section>
 </section>
 
+
+<section id="tab-interactions" class="view">
+ <section class="panel"><div class="panel-head"><div><h2>Respuesta a las interacciones</h2><p>Microanálisis observacional de controles combinados y respuesta del vehículo.</p></div><button id="refreshInteractions">Actualizar análisis</button></div>
+ <div class="notice" id="interactionStatus">El análisis se consulta bajo demanda para no recalcular la base completa cada cinco segundos.</div>
+ <div class="meta-grid" id="interactionMeta"></div>
+ <div class="notice warning" id="interactionWarning">La referencia de velocidad se construye con la máxima observada en los registros, no con una velocidad máxima física verificada.</div>
+ <div class="table-wrap"><table><thead><tr><th>Configuración</th><th>Velocidad</th><th>Controles</th><th>Superficie / entrada</th><th>Muestras / episodios</th><th>Yaw medio</th><th>Slip medio</th><th>Slip/yaw alto</th></tr></thead><tbody id="interactionRows"><tr><td colspan="8" class="empty">Presioná Actualizar análisis para consultar la base local.</td></tr></tbody></table></div>
+ </section>
+ <section class="panel"><div class="panel-head"><div><h2>Ventanas temporales recientes</h2><p>Conservan evolución del slip, velocidad y reversiones de dirección. Los derrapes intensos no se descartan.</p></div></div><div id="interactionWindows" class="compact-list"></div></section>
+</section>
 <section id="tab-current" class="view">
  <section class="panel"><div class="panel-head"><div><h2>Reglajes instalados en el juego</h2><p>Organizados por sistema. ECU y Turbo se conservan en los datos registrados, pero no se muestran entre los ajustes habituales.</p></div><span class="tag green">CONFIGURACIÓN REAL</span></div><div id="currentMeta" class="meta-grid"></div><div id="baselineStatus" class="notice">Este vehículo todavía no tiene una referencia Default confirmada para este paquete y perfil.</div><div class="panel-head"><div><h3>Referencia original</h3><p>Solo guardá esta configuración si el vehículo está realmente en sus reglajes de fábrica.</p></div><button id="saveBaseline" class="secondary" disabled>Guardar como Default</button></div><div id="currentSliders" class="slider-grid"><div class="empty">Esperando datos de configuración.</div></div></section>
  <section class="panel"><h2>Identidad de configuración</h2><p class="muted">Una configuración se identifica por vehículo, paquete mecánico, perfil Dyno, sliders y stance. Cambiar cualquiera de esos elementos crea otra identidad.</p><div id="configIdentity" class="identity-box">—</div></section>
