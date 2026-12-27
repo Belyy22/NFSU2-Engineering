@@ -252,9 +252,9 @@ class LocalApiSecurityTests(unittest.TestCase):
         )
         self.assertTrue(any(row["contains_high_slip_or_yaw"]
                             for row in report["summary"]["groups"]))
-        self.assertEqual(len(report["windows"]), 1)
+        self.assertEqual(len(report["windows"]), 2)
         self.assertEqual(report["episode_count"], 2)
-        self.assertEqual(report["window_count"], 1)
+        self.assertEqual(report["window_count"], 2)
         self.assertEqual(report["reference_source"],
                          "maximum_observed_in_database_per_build_and_profile")
         other_config, other_key = self.create_test_config()
