@@ -99,7 +99,7 @@ jobs:
           6. El panel abre en http://127.0.0.1:8765.
 
           La base de datos de prueba es independiente y se guarda bajo:
-          %TEMP%\NFSU2Engineering-0.7.0-alpha\NFSU2Engineering
+          %TEMP%\NFSU2Engineering-Test-Corregido\NFSU2Engineering
 
           Para reiniciar solamente esos datos, cierra el servicio y ejecuta
           REINICIAR-BASE-PRUEBAS.bat.
