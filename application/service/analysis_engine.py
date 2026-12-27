@@ -254,7 +254,7 @@ def segment_interaction_windows(samples: Iterable[Mapping[str, Any]],
         end_signature = signatures[-1] if signatures else "unknown"
         output.append({
             "episode_id": first.get("episode_id"), "sample_count": len(rows),
-            "duration_s": duration, "is_fragment": len(rows) < 3 or duration < 0.2,
+            "duration_s": duration, "is_fragment": len(rows) < 3 or duration < 0.15,
             "start_at": valid_times[0] if valid_times else None,
             "end_at": valid_times[-1] if valid_times else None,
             "speed_band_start": start_partition["broad_band"] if start_partition else None,
