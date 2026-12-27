@@ -42,3 +42,6 @@
 
 /* Microanalysis view */
 #interactionMeta{grid-template-columns:repeat(4,minmax(0,1fr))}#interactionWindows{display:grid;gap:7px}@media(max-width:680px){#interactionMeta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Spatial trajectory playback: world XY with equal axis scale. */
+.spatial-trajectory{display:block;width:100%;height:auto;max-height:360px;margin:0 0 12px;background:radial-gradient(ellipse at 50% 0,#142b45,#08111f 75%);border:1px solid #263b56;border-radius:8px;}
