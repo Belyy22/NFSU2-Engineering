@@ -57,8 +57,16 @@ jobs:
         run: |
           $package = Join-Path $env:RUNNER_TEMP "NFSU2-Engineering-Test-Package"
           New-Item -ItemType Directory -Force -Path (Join-Path $package "service") | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $package "extension") | Out-Null
           Copy-Item "application/service/*" (Join-Path $package "service") -Recurse -Force
+          Copy-Item "application/extension/manifest.json" (Join-Path $package "extension") -Force
           Copy-Item "application/VERSION.txt" $package -Force
+
+          # The server reads the extension manifest only to derive its trusted origin.
+          # The browser extension itself is not installed or replaced by this package.
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "NFSU2Engineering-Package-SmokeTest"
+          $servicePath = Join-Path $package "service"
+          python -c "import sys; sys.path.insert(0, r'$servicePath'); import server; print(server.APP_VERSION)"
 
           @'
           @echo off
