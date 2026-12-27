@@ -113,8 +113,8 @@ jobs:
           5. Abre http://127.0.0.1:8765 en el navegador.
 
           IMPORTANTE:
-          - Este paquete contiene solo el servicio y el dashboard.
-          - No reemplaza ni instala la extension del navegador.
+          - Este paquete contiene el servicio, el dashboard y el manifest de identidad.
+          - El manifest solo permite derivar el origen confiable; no instala ni reemplaza la extensión.
           - Usa la base aislada ubicada bajo %TEMP%.
           - No guarda ni altera la base normal de %LOCALAPPDATA%.
           - No pulses "Guardar Default de fábrica" salvo que el auto
