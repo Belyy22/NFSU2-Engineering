@@ -12,7 +12,7 @@ La dirección del producto está fijada en [docs/APP-GOALS.txt](docs/APP-GOALS.t
 - [x] Aprobar y documentar objetivos de producto, tres escalas de análisis y confianza predictiva.
 - [ ] Validar la instalación estable y conservar la base de datos real del usuario mediante backup antes de cualquier migración.
 - [ ] Integrar U2 Mod Loader y validar posición, vector velocidad y orientación.
-- [ ] Implementar microanálisis por interacción y bandas de velocidad.
+- [ ] Completar e integrar el microanálisis por interacción y bandas de velocidad.\n  - [x] Crear primitivas aisladas para bandas relativas, controles combinados, ventanas temporales, evolución de slip/velocidad y correcciones de dirección.\n  - [ ] Conectar las consultas a SQLite y exponer resultados mediante API.\n  - [ ] Validar el comportamiento con telemetría real y ajustar la segmentación con evidencia.
 - [ ] Implementar macroanálisis de maniobras.
 - [ ] Construir mapa, trazadas y reproducción espacial.
 - [ ] Implementar análisis de regiones, tramos, vueltas, carreras y paseos.
