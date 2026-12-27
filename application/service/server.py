@@ -782,6 +782,8 @@ class Store:
         return {
             "available": True,
             "vehicle": current.get("display_name") or current.get("model"),
+            "vehicle_key": vehicle_key,
+            "scope_key": f"{vehicle_key}|{build_hash}|{profile}",
             "profile": profile,
             "build_hash": build_hash,
             "reference_speed_kmh": reference_speed,
