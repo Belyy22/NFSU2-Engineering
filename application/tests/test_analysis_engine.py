@@ -101,6 +101,35 @@ class InteractionSummaryTests(unittest.TestCase):
         self.assertEqual(windows[0]["steering_end_direction"], "left")
         self.assertTrue(windows[0]["high_slip_or_yaw_observed"])
 
+    def test_window_tracks_speed_bins_and_control_changes_without_splitting_episode(self):
+        samples = [
+            {"episode_id": 77, "received_at": 1.0, "speed_kmh": 150,
+             "steer": 0.7, "throttle": 0.7, "slip_angle_deg": 35},
+            {"episode_id": 77, "received_at": 1.1, "speed_kmh": 170,
+             "steer": -0.6, "throttle": 0.0, "slip_angle_deg": 52},
+            {"episode_id": 77, "received_at": 1.2, "speed_kmh": 185,
+             "steer": -0.5, "brake": 0.4, "slip_angle_deg": 60},
+        ]
+        windows = segment_interaction_windows(samples, 300)
+        self.assertEqual(len(windows), 1)
+        window = windows[0]
+        self.assertEqual(window["sample_count"], 3)
+        self.assertEqual(window["control_signature_start"], "steer-right+throttle")
+        self.assertEqual(window["control_signature_end"], "steer-left+brake")
+        self.assertEqual(window["control_signature_changes"], 2)
+        self.assertEqual(window["steering_direction_reversals"], 1)
+        self.assertEqual(window["micro_index_start"], 10)
+        self.assertEqual(window["micro_index_end"], 12)
+        self.assertFalse(window["is_fragment"])
+
+    def test_one_sample_window_is_marked_as_fragment_not_discarded(self):
+        windows = segment_interaction_windows([
+            {"episode_id": 78, "received_at": 1.0, "speed_kmh": 100}
+        ], 300)
+        self.assertEqual(len(windows), 1)
+        self.assertTrue(windows[0]["is_fragment"])
+        self.assertEqual(windows[0]["sample_count"], 1)
+
     def test_temporal_window_tracks_slip_growth_and_speed_outcome(self):
         samples = [
             {"episode_id": 6, "received_at": 2.0, "speed_kmh": 150,
