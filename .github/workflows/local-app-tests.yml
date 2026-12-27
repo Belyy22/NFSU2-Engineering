@@ -45,3 +45,80 @@ jobs:
           node --check application/extension/popup.js
           node --check application/extension/service-worker.js
           node --check application/service/dashboard/app.js
+
+  isolated-test-package:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Assemble isolated test package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP "NFSU2-Engineering-Test-Package"
+          New-Item -ItemType Directory -Force -Path (Join-Path $package "service") | Out-Null
+          Copy-Item "application/service/*" (Join-Path $package "service") -Recurse -Force
+          Copy-Item "application/VERSION.txt" $package -Force
+
+          @'
+          @echo off
+          setlocal
+          title NFSU2 Engineering - PRUEBAS AISLADAS
+
+          set "LOCALAPPDATA=%TEMP%\NFSU2Engineering-Test-Corregido"
+
+          cd /d "%~dp0service"
+
+          echo ================================================
+          echo NFSU2 ENGINEERING - PRUEBAS AISLADAS
+          echo ================================================
+          echo.
+          echo Base de datos seleccionada:
+          echo %LOCALAPPDATA%\NFSU2Engineering\engineering.sqlite3
+          echo.
+          echo Esta prueba usa la base aislada existente.
+          echo No modifica la instalacion estable.
+          echo Mantene esta ventana abierta mientras uses la app.
+          echo.
+          pause
+          echo.
+          echo Iniciando servicio...
+          py -3 server.py --no-browser
+          if errorlevel 1 (
+            echo.
+            echo Python Launcher fallo. Intentando con python...
+            python server.py --no-browser
+          )
+          echo.
+          echo El servicio termino.
+          pause
+          '@ | Set-Content -Path (Join-Path $package "INICIAR-PRUEBAS.bat") -Encoding ASCII
+
+          @'
+          NFSU2 ENGINEERING - PAQUETE DE PRUEBAS AISLADAS
+
+          1. Extrae toda esta carpeta en cualquier ubicacion.
+          2. Ejecuta INICIAR-PRUEBAS.bat.
+          3. Confirma que la ruta mostrada contiene:
+             NFSU2Engineering-Test-Corregido\NFSU2Engineering\engineering.sqlite3
+          4. Deja abierta la ventana negra.
+          5. Abre http://127.0.0.1:8765 en el navegador.
+
+          IMPORTANTE:
+          - Este paquete contiene solo el servicio y el dashboard.
+          - No reemplaza ni instala la extension del navegador.
+          - Usa la base aislada ubicada bajo %TEMP%.
+          - No guarda ni altera la base normal de %LOCALAPPDATA%.
+          - No pulses "Guardar Default de fábrica" salvo que el auto
+            tenga realmente la configuración original de fábrica.
+          '@ | Set-Content -Path (Join-Path $package "LEEME.txt") -Encoding UTF8
+
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:RUNNER_TEMP "NFSU2-Engineering-Test-Package.zip") -Force
+
+      - name: Upload isolated test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: NFSU2-Engineering-Test-Package
+          path: ${{ runner.temp }}\NFSU2-Engineering-Test-Package.zip
+          if-no-files-found: error
+          retention-days: 7
