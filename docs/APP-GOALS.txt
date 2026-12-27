@@ -1,0 +1,239 @@
+NFSU2 ENGINEERING — OBJETIVOS Y REGLAS DEL PRODUCTO
+Documento normativo: APP-GOALS.txt
+Estado: aprobado por el usuario
+Idioma de referencia: español
+Última actualización: 2026-12-27
+
+======================================================================
+1. PROPÓSITO PRINCIPAL
+======================================================================
+
+Crear una suite local de ingeniería y análisis para NFSU2 Online / Revived
+que capture telemetría, aprenda cómo responde cada vehículo a sus reglajes,
+permita comparar configuraciones, genere predicciones fundamentadas y ayude
+al jugador a encontrar ajustes adecuados para sus objetivos.
+
+La aplicación debe convertir grandes cantidades de telemetría en información
+útil y comprensible, sin perder ni ocultar la posibilidad de inspeccionar los
+datos originales.
+
+La aplicación no debe limitarse a mostrar registros: debe descubrir relaciones,
+comparar respuestas, estudiar recorridos, evaluar cajas de cambios y ayudar a
+tomar decisiones de reglaje.
+
+======================================================================
+2. PRINCIPIOS INALTERABLES
+======================================================================
+
+2.1. La telemetría válida se conserva. La vista principal puede ocultar los
+registros detallados, pero no debe descartarlos por resultar visualmente
+abrumadores.
+
+2.2. Estabilidad no es requisito para admitir una maniobra. La estabilidad,
+el derrape, el deslizamiento y la pérdida de control son fenómenos que se
+miden. Un derrape intencional, un ángulo elevado o una transición agresiva
+pueden ser resultados buscados.
+
+2.3. No exigir trayectorias idénticas para comparar reglajes. Comparar
+respuestas bajo condiciones iniciales, controles y contextos pertinentes.
+Permitir que velocidad final, trayectoria, ángulo y pérdida de velocidad
+difieran: esas diferencias pueden ser el resultado del reglaje.
+
+2.4. No confundir controles del conductor con respuesta del vehículo.
+Separar entrada de dirección, ángulo real de dirección, orientación del coche,
+vector real de movimiento, yaw, slip y ángulo de derrape.
+
+2.5. No confundir observación, asociación, predicción y causalidad. Toda
+conclusión debe indicar qué clase de evidencia la respalda.
+
+2.6. No inventar porcentajes, unidades, límites, coordenadas ni predicciones.
+Si la evidencia no alcanza, indicar que no hay datos suficientes.
+
+2.7. No contar frames correlacionados como pruebas independientes. La
+confianza debe crecer con evidencia independiente, pertinente y consistente,
+no por volumen bruto de muestras.
+
+2.8. Preservar las bases de datos del usuario. Toda migración debe ser
+aditiva cuando sea posible, hacer copia de seguridad antes de cambios de
+riesgo y nunca borrar/sobrescribir la base original sin autorización expresa.
+
+2.9. La aplicación dentro del juego y la integración con U2 Mod Loader son
+de solo lectura respecto de la física y los controles. No modificar el juego.
+
+2.10. No cambiar ni retirar objetivos, principios o funciones aprobadas sin
+consentimiento explícito del usuario. Una IA o desarrollador puede proponer
+cambios, pero no adoptarlos unilateralmente.
+
+======================================================================
+3. SISTEMAS Y FUNCIONES OBJETIVO
+======================================================================
+
+A. CAPTURA Y PERSISTENCIA
+- Capturar telemetría en tiempo real y asociarla con vehículo, configuración,
+  sesión, superficie, condiciones y contexto disponible.
+- Mejorar la captura con señales adicionales verificadas y específicas.
+- Registrar unidades, procedencia, disponibilidad y validación de cada campo.
+- Conservar muestras incluso cuando no sean aptas para una estadística
+  concreta; marcarlas con calidad, contexto y motivo de exclusión por análisis.
+- Conservar historial de configuraciones y sesiones por vehículo.
+- No atribuir muestras a un vehículo equivocado cuando cambia el coche.
+
+B. MICROANÁLISIS — RESPUESTA INMEDIATA
+- Analizar cómo responde el vehículo a cada interacción y secuencia de controles.
+- Considerar dirección, acelerador, freno, freno de mano, embrague, marcha,
+  RPM, velocidad, yaw, aceleraciones, slip de ruedas y suspensión.
+- Analizar combinaciones: giro acelerando, giro frenando, aceleración con
+  embrague, frenada con embrague, freno motor, contravolante y transiciones.
+- Medir respuesta, retardo, evolución, correcciones, adherencia y pérdida o
+  conservación de velocidad.
+- Clasificar por bandas de velocidad relativas al vehículo y subdivisiones
+  más precisas, con referencia de velocidad documentada.
+- Distinguir condiciones iniciales de resultados posteriores.
+
+C. MACROANÁLISIS — MANIOBRAS
+- Analizar maniobras completas: entrada, apoyo, apex, salida, frenada,
+  aceleración, drift, transición, corrección, recuperación, trompo y contacto.
+- Medir evolución temporal y resultado, no solo promedios globales.
+- No descartar maniobras por ser agresivas o inestables.
+- Diferenciar derrape intencional, derrape controlado y pérdida de control
+  según señales combinadas y evolución, no mediante un único umbral.
+
+D. ANÁLISIS DE LARGO PLAZO — TRAMOS Y RECORRIDOS
+- Analizar curvas, regiones físicas, tramos, vueltas, carreras y paseos.
+- Comparar recorridos con líneas distintas sin exigir geometría idéntica.
+- Asociar eventos, tiempos, velocidad, trazada, controles y reglajes.
+- Clasificar sesiones como carrera, paseo, prueba u otra actividad cuando
+  existan señales suficientes. Si la clasificación es inferida, mostrar
+  confianza y permitir corrección del usuario.
+- Comparar rendimiento global y comportamiento por región.
+
+E. MAPA ESPACIAL
+- Integrar la fuente espacial de U2 Mod Loader.
+- Leer posición, vector de velocidad y orientación reales, validando unidades,
+  ejes, coordenadas y comportamiento antes de usarlos.
+- Reconstruir caminos y mapas progresivamente a partir de recorridos.
+- Dibujar trazadas, dirección, velocidad y bandas/nubes de recorridos.
+- Detectar curvas, intersecciones y regiones físicas.
+- Medir pendientes/desniveles solo cuando las coordenadas lo permitan.
+- Localizar colisiones, contactos, derrapes y otros eventos en el recorrido.
+- Permitir inspeccionar el mapa y reproducir un recorrido según sus tiempos
+  y velocidad registrados.
+
+F. BANCO DE REGLAJES Y PREDICCIÓN
+- Mantener Default de fábrica confirmado e inmutable por vehículo, paquete
+  mecánico y perfil pertinente.
+- Mostrar Default, Actual y Propuesta como estados distintos.
+- Comparar Actual contra Default.
+- Simular siempre Default → Propuesta, incluso si la interfaz parte de
+  valores actuales.
+- Medir efectos observados y asociados bajo contextos pertinentes.
+- Generar predicciones solo donde exista modelo y evidencia suficientes.
+- Recomendar cambios concretos según el objetivo elegido por el jugador,
+  indicando efectos secundarios relevantes.
+- Mantener trazabilidad de datos, episodios y pruebas que respaldan cada
+  resultado.
+
+G. CONFIANZA DE PREDICCIÓN
+- El índice de confianza mide exclusivamente la fiabilidad de la predicción:
+  cuánto respaldo existe para esperar que el vehículo reaccione como se estima.
+- No es porcentaje de mejora, estabilidad, calidad de conducción ni cantidad
+  de muestras.
+- Considerar pruebas independientes, consistencia, dispersión, cobertura
+  de contextos, calidad de señales, incertidumbre del modelo e historial de
+  predicciones contrastadas con resultados reales.
+- La confianza puede subir o bajar al entrar evidencia nueva.
+- Mostrar el índice de forma sencilla; detrás de "Ver más" mostrar episodios,
+  sesiones, rangos cubiertos, dispersión y razones que lo justifican.
+- No inflar confianza con muchos frames de un mismo episodio.
+
+H. OPTIMIZADOR DE CAJA DE CAMBIOS
+- Leer y guardar relaciones de todas las marchas, relación final y límites
+  reales de los sliders por vehículo.
+- Leer curva de torque y potencia, RPM máximas y corte cuando estén disponibles.
+- Permitir que el jugador indique la velocidad final deseada.
+- Calcular una caja que aproveche la zona útil del motor y la fuerza tractora
+  en ruedas, respetando restricciones reales del juego.
+- Evaluar caída de RPM entre marchas, velocidad teórica por marcha,
+  aceleración y compromisos.
+- No buscar potencia idéntica por marcha.
+- No prometer que se alcanza una velocidad teórica si no hay potencia para
+  vencer la resistencia correspondiente.
+- Permitir comparar caja actual, Default y propuesta.
+
+I. INTERFAZ Y EXPERIENCIA
+- La vista principal debe ser minimalista, legible y orientada a decisiones.
+- Mostrar configuración actual, métricas útiles, predicciones, confianza,
+  recomendaciones, recorridos y mapas.
+- Ocultar registros extensos detrás de "Ver más", detalles o herramientas
+  de inspección.
+- No obligar al jugador a recordar el momento exacto de una maniobra ni a
+  interpretar miles de valores crudos.
+- Mantener acceso a datos, evidencia, distribuciones y muestras originales.
+
+======================================================================
+4. DEFINICIONES DE ANÁLISIS
+======================================================================
+
+Las tres escalas deben coexistir y compartir registros originales:
+
+1. Microanálisis: respuesta inmediata a controles e interacciones.
+2. Macroanálisis: evolución de una maniobra completa.
+3. Largo plazo: tramo, curva, vuelta, carrera, paseo o recorrido completo.
+
+La comparación debe basarse en condiciones iniciales y órdenes relevantes,
+no en exigir que el resultado final coincida. Las velocidades finales,
+trayectorias y ángulos pueden ser distintos precisamente por efecto del reglaje.
+
+Estabilidad, derrape, adherencia y control son dimensiones distintas.
+El color o nivel de alerta describe intensidad/riesgo, no si un comportamiento
+es universalmente bueno o malo.
+
+======================================================================
+5. REGLAS PARA IMPLEMENTAR CAMBIOS
+======================================================================
+
+- Antes de implementar una mecánica nueva, revisar este documento, CHANGELOG
+  y ARCHITECTURE.
+- Toda mecánica nueva debe tener una entrada en CHANGELOG con versión,
+  descripción, estado y validación.
+- Distinguir claramente: propuesta, en desarrollo, implementada, probada
+  automáticamente y validada con juego/telemetría real.
+- No marcar como implementado algo que solo existe en documentación o UI.
+- No eliminar una función ni cambiar el alcance aprobado sin consentimiento
+  explícito del usuario.
+- Si una decisión técnica requiere cambiar un objetivo, detenerse y pedir
+  aprobación antes de hacerlo.
+- Mantener main protegido según las decisiones del usuario; desarrollar en
+  ramas de trabajo y no fusionar sin aprobación explícita.
+- Nunca subir bases de datos privadas, tokens, claves, cookies ni credenciales.
+- No alterar la base real del usuario sin backup y autorización.
+
+======================================================================
+6. ORDEN GENERAL DE DESARROLLO
+======================================================================
+
+1. Preservación de datos, documentación y pruebas.
+2. Captura fiable y enriquecida de telemetría.
+3. Microanálisis por interacción y bandas de velocidad.
+4. Macroanálisis de maniobras.
+5. Integración espacial del Mod Loader y validación de coordenadas.
+6. Mapa, trayectorias y análisis de regiones.
+7. Comparación de tramos, carreras y paseos.
+8. Optimización de caja de cambios.
+9. Modelos predictivos y recomendaciones de reglajes.
+10. Interfaz minimalista, explicable y con evidencia desplegable.
+
+El orden puede ajustarse por dependencias técnicas, pero no se deben eliminar
+objetivos aprobados sin autorización del usuario.
+
+======================================================================
+7. CONTROL DE ESTE DOCUMENTO
+======================================================================
+
+Este documento es normativo y fue aprobado por el usuario el 2026-12-27.
+Una IA, colaborador o desarrollador puede proponer modificaciones, pero no
+puede cambiar, quitar ni reinterpretar los objetivos como una decisión tomada.
+Toda modificación requiere aprobación explícita del usuario y debe quedar
+registrada en CHANGELOG.
+
+Fin de APP-GOALS.txt
