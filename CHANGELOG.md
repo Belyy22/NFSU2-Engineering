@@ -62,3 +62,5 @@ Todos los cambios relevantes del proyecto se documentarán aquí.
 - Updated `docs/SPATIAL-ROADMAP.md` and `docs/ARCHITECTURE.md` to align map, route analysis and evidence semantics with the approved goals.
 - Reorganized `ROADMAP.md` into dependencies and implementation stages. Pending features remain explicitly marked as not implemented.
 - Documentation-only follow-up; no application code, local database or user data was modified.
+
+- Precisó que una confianza del 50 % debe interpretarse como frecuencia esperada de acierto dentro de un rango/margen de predicción definido, y que debe calibrarse con predicciones previas y resultados posteriores no usados para entrenar. Mientras no haya calibración suficiente, la confianza debe marcarse como provisional.
