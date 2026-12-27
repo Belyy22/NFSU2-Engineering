@@ -64,3 +64,16 @@ Todos los cambios relevantes del proyecto se documentarán aquí.
 - Documentation-only follow-up; no application code, local database or user data was modified.
 
 - Precisó que una confianza del 50 % debe interpretarse como frecuencia esperada de acierto dentro de un rango/margen de predicción definido, y que debe calibrarse con predicciones previas y resultados posteriores no usados para entrenar. Mientras no haya calibración suficiente, la confianza debe marcarse como provisional.
+
+
+## [Motor inicial de microanálisis] — 2026-12-27
+
+### Added
+- `application/service/analysis_engine.py`: partición de velocidad relativa, firmas de controles combinados y resúmenes observacionales por contexto.
+- Pruebas unitarias para intervalos, controles simultáneos, separación de episodios y retención de derrapes de ángulo/yaw elevados.
+
+### Status
+- Implementado como módulo puro y aislado; pendiente de ejecución CI.
+- Aún no conectado a SQLite, API ni dashboard.
+- No genera predicciones ni índice de confianza.
+- No modifica la captura, los filtros existentes ni la base de datos local.
