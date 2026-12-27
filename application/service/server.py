@@ -122,7 +122,7 @@ class Store:
         # Additive-only migrations: preserve all existing sessions, samples and configs.
         migrations = {
             "configs": {"info_json": "TEXT NOT NULL DEFAULT '{}'", "build_hash": "TEXT NOT NULL DEFAULT 'legacy-unknown'", "stance_json": "TEXT NOT NULL DEFAULT '{}'"},
-            "samples": {"quality_eligible": "INTEGER NOT NULL DEFAULT 0", "quality_reason": "TEXT NOT NULL DEFAULT 'legacy-no-quality-filter'", "spatial_json": "TEXT NOT NULL DEFAULT '{}'", "spatial_keys_json": "TEXT NOT NULL DEFAULT '[]'},
+            "samples": {"quality_eligible": "INTEGER NOT NULL DEFAULT 0", "quality_reason": "TEXT NOT NULL DEFAULT 'legacy-no-quality-filter'", "spatial_json": "TEXT NOT NULL DEFAULT '{}'", "spatial_keys_json": "TEXT NOT NULL DEFAULT '[]'"},
             "episodes": {"area": "TEXT", "camera": "TEXT", "race_kind": "TEXT", "input_device": "TEXT"},
             "drive_samples": {"feed_probe_json": "TEXT NOT NULL DEFAULT '[]'"},
         }
