@@ -88,6 +88,8 @@ El índice de confianza mostrado junto a una predicción mide exclusivamente **c
 
 Ejemplo: una predicción de `+8,4 % de respuesta de giro` con `50 % de confianza` significa que la estimación es +8,4 %, pero la evidencia disponible solo permite una confianza moderada/baja en que el resultado real se aproxime a esa estimación. No significa que el vehículo vaya a mejorar un 50 %.
 
+Para que un valor como 50 % tenga significado probabilístico y no sea una etiqueta intuitiva, la predicción debe definir qué significa «acertar»: una métrica objetivo y un margen/rango de resultado aceptable, fijados antes de evaluar las pruebas. Por ejemplo, 50 % significa que, entre casos futuros suficientemente similares, se espera que aproximadamente la mitad caiga dentro del rango predicho. No significa que el efecto sea del 50 % ni que la magnitud estimada se reduzca a la mitad. La calibración debe comprobarse con predicciones anteriores y resultados posteriores que no se hayan usado para entrenar el modelo. Si todavía no hay suficientes predicciones históricas para calibrar esa probabilidad, la interfaz debe identificarla como confianza provisional/estimada, no como probabilidad empíricamente calibrada.
+
 La confianza debe considerar:
 - número de pruebas/episodios independientes relevantes;
 - consistencia y dispersión de los resultados;
