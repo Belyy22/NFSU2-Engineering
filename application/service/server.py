@@ -93,6 +93,16 @@ CREATE TABLE IF NOT EXISTS drive_samples(
  spatial_json TEXT NOT NULL DEFAULT '{}', spatial_keys_json TEXT NOT NULL DEFAULT '[]', feed_probe_json TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX IF NOT EXISTS idx_drive_samples_run ON drive_samples(run_id, recorded_at);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tuning_baselines(
+ id INTEGER PRIMARY KEY,
+ vehicle_key TEXT NOT NULL,
+ build_hash TEXT NOT NULL,
+ profile TEXT NOT NULL,
+ sliders_json TEXT NOT NULL,
+ stance_json TEXT NOT NULL DEFAULT '{}',
+ source_config_id INTEGER REFERENCES configs(id),
+ captured_at REAL NOT NULL,
+ UNIQUE(vehicle_key,build_hash,profile));
 """
 
 class Store:
@@ -440,6 +450,34 @@ class Store:
         configs=self.db.execute("SELECT c.*,v.model FROM configs c JOIN vehicles v ON v.id=c.vehicle_id ORDER BY c.last_seen DESC LIMIT 10").fetchall()
         return {"totals":dict(totals),"active_sessions":active,"last_sample":last,"recent_sessions":[dict(x) for x in recent],"recent_configs":[self._config_row(x) for x in configs],"db_path":str(DB_PATH),"db_bytes":DB_PATH.stat().st_size if DB_PATH.exists() else 0}
 
+    def save_tuning_baseline(self, config_id):
+        row=self.db.execute("""SELECT c.*,v.vehicle_key,v.model,v.display_name
+            FROM configs c JOIN vehicles v ON v.id=c.vehicle_id WHERE c.id=?""",(int(config_id),)).fetchone()
+        if not row:
+            raise ValueError("La configuración seleccionada ya no existe.")
+        existing=self.db.execute("""SELECT id FROM tuning_baselines
+            WHERE vehicle_key=? AND build_hash=? AND profile=?""",
+            (row["vehicle_key"],row["build_hash"],row["profile"])).fetchone()
+        if existing:
+            raise ValueError("Ya existe un Default para este vehículo, paquete y perfil. No se sobrescribió.")
+        self.db.execute("""INSERT INTO tuning_baselines(vehicle_key,build_hash,profile,sliders_json,stance_json,source_config_id,captured_at)
+            VALUES(?,?,?,?,?,?,?)""",
+            (row["vehicle_key"],row["build_hash"],row["profile"],row["sliders_json"],row["stance_json"],row["id"],time.time()))
+        self.db.commit()
+        return self.get_tuning_baseline(row["vehicle_key"],row["build_hash"],row["profile"])
+
+    def get_tuning_baseline(self, vehicle_key, build_hash, profile):
+        row=self.db.execute("""SELECT * FROM tuning_baselines
+            WHERE vehicle_key=? AND build_hash=? AND profile=?""",
+            (vehicle_key,build_hash,profile)).fetchone()
+        if not row: return None
+        d=dict(row)
+        try: d["sliders"]=json.loads(d.pop("sliders_json") or "{}")
+        except Exception: d["sliders"]={}
+        try: d["stance"]=json.loads(d.pop("stance_json") or "{}")
+        except Exception: d["stance"]={}
+        return d
+
     def _config_row(self,row):
         d=dict(row)
         try: d["sliders"]=json.loads(d.pop("sliders_json","{}"))
@@ -557,6 +595,8 @@ class Store:
         d["sliders"] = json.loads(d.pop("sliders_json") or "{}")
         d["car_info"] = json.loads(d.pop("info_json") or "{}")
         d["detected"] = True
+        d["build_hash"] = self.db.execute("SELECT build_hash FROM configs WHERE id=?",(d["config_id"],)).fetchone()[0]
+        d["baseline"] = self.get_tuning_baseline(d["vehicle_key"],d["build_hash"],d["profile"])
         return d
 
     def list_maps(self):
@@ -767,6 +807,22 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(404,{"error":"not found"})
     def do_POST(self):
         path=urlparse(self.path).path
+        if path=="/api/tuning-baseline":
+            if not self._trusted_host() or not self._trusted_local_page():
+                return self._json(403,{"error":"local dashboard required"})
+            try:
+                length=int(self.headers.get("Content-Length","0"))
+                if length<=0 or length>4096: return self._json(413,{"error":"invalid payload size"})
+                body=json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or body.get("confirm")!="I_CONFIRM_FACTORY_DEFAULT":
+                    return self._json(400,{"error":"explicit factory-default confirmation required"})
+                baseline=STORE.save_tuning_baseline(body.get("config_id"))
+                return self._json(200,{"ok":True,"baseline":baseline})
+            except ValueError as exc:
+                return self._json(409,{"error":str(exc)})
+            except Exception as exc:
+                logging.exception("Tuning baseline save failed")
+                return self._json(400,{"error":str(exc)[:200]})
         if path=="/api/backup":
             if not self._trusted_host() or not self._trusted_local_page():
                 return self._json(403,{"error":"local dashboard required"})
