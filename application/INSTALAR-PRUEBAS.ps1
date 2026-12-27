@@ -1,4 +1,9 @@
-param(\n    [string]$BridgeFolder,\n    [string]$U2ModLoaderFolder\n)\n\n$ErrorActionPreference = 'Stop'
+param(
+    [string]$BridgeFolder,
+    [string]$U2ModLoaderFolder
+)
+
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -36,7 +41,10 @@ try {
         throw 'El manifest incluido no corresponde a NFSU2 Engineering Local Bridge.'
     }
 
-    $bridgeFolder = $BridgeFolder\n    if ([string]::IsNullOrWhiteSpace($bridgeFolder)) {\n        $bridgeFolder = Select-Folder 'Selecciona la carpeta REAL de la extension NFSU2 Engineering Local Bridge que esta cargada en Brave/Chrome.' $sourceExtension\n    }
+    $bridgeFolder = $BridgeFolder
+    if ([string]::IsNullOrWhiteSpace($bridgeFolder)) {
+        $bridgeFolder = Select-Folder 'Selecciona la carpeta REAL de la extension NFSU2 Engineering Local Bridge que esta cargada en Brave/Chrome.' $sourceExtension
+    }
     $bridgeManifest = Read-Manifest $bridgeFolder
     if ($bridgeManifest.name -ne 'NFSU2 Engineering Local Bridge') {
         throw 'La carpeta seleccionada no es NFSU2 Engineering Local Bridge.'
@@ -46,7 +54,10 @@ try {
     }
 
     $u2Default = Join-Path $env:USERPROFILE 'Downloads\nfsu2\nfsu2.xyz-modloader-main\nfsu2.xyz-modloader-main'
-    $u2Folder = $U2ModLoaderFolder\n    if ([string]::IsNullOrWhiteSpace($u2Folder)) {\n        $u2Folder = Select-Folder 'Selecciona la carpeta de U2 Mod Loader (la que contiene su manifest.json).' $u2Default\n    }
+    $u2Folder = $U2ModLoaderFolder
+    if ([string]::IsNullOrWhiteSpace($u2Folder)) {
+        $u2Folder = Select-Folder 'Selecciona la carpeta de U2 Mod Loader (la que contiene su manifest.json).' $u2Default
+    }
     $u2ManifestPath = Join-Path $u2Folder 'manifest.json'
     $u2Manifest = Read-Manifest $u2Folder
     if ($u2Manifest.name -ne 'U2 Mod Loader') {
