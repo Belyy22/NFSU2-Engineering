@@ -78,6 +78,16 @@ El campo `profile` sigue representando el reglaje Dyno activo (por ejemplo, Drif
 
 **Estado:** código inicial implementado; requiere instalar el complemento en U2 Mod Loader y validar en el juego que las posiciones cambian coherentemente, que velocidad y orientación coinciden con el vehículo y que la asociación temporal se mantiene dentro del margen. Hasta entonces, las coordenadas son datos observados en bruto, no un mapa validado.
 
+## Implementación de la primera visualización espacial
+
+- La identidad de una tarjeta de mapa se agrupa por mapa + track. El campo area/district se conserva como lista de zonas descriptivas; no debe generar una tarjeta separada.
+- Las estadísticas cuentan episodios y sesiones distintas, no filas multiplicadas por un JOIN.
+- El reproductor de recorridos extrae `u2ml.position_m`, `velocity_mps` y `forward` desde el JSON espacial asociado a cada muestra.
+- La primera trayectoria se dibuja en el plano XY mundial, en metros, manteniendo la misma escala en ambos ejes. Z se conserva y se muestra como elevación dentro de XYZ.
+- El marcador sigue el índice temporal del reproductor. El vector frontal puede mostrarse como orientación del coche; el vector velocidad se conserva como dirección de movimiento distinta.
+- Si faltan dos o más posiciones válidas, la interfaz informa que no hay geometría suficiente; nunca dibuja una ruta sintética.
+- La vista de mapas puede seguir mostrando la ruta declarada por Revived como referencia de circuito, pero debe distinguirla de las trazas observadas del vehículo.
+
 ## Dependencias y validación
 
-La API espacial de U2 Mod Loader debe validarse antes de usar datos: nombres de campos, unidades, orden de ejes, sistema de coordenadas, orientación y sincronización temporal. No inventar posiciones a partir de aceleración, yaw o ángulo de dirección.
+La API espacial de U2 Mod Loader debe validarse antes de usar datos para predicciones: nombres de campos, unidades, orden de ejes, sistema de coordenadas, orientación y sincronización temporal. No inventar posiciones a partir de aceleración, yaw o ángulo de dirección. La primera vista XY es una inspección de coordenadas observadas, no todavía un mapa topológico validado ni una comparación de reglajes.
