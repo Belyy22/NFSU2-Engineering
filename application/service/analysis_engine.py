@@ -1,0 +1,172 @@
+"""Evidence-preserving analysis primitives for NFSU2 Engineering.
+
+This module deliberately does not decide whether a vehicle is stable. It
+summarizes the vehicle response to observed control combinations, including
+high-slip and high-yaw behavior. It does not produce tuning predictions or a
+prediction-confidence score.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from math import isfinite
+from statistics import mean
+from typing import Any, Iterable, Mapping
+
+
+CONTROL_THRESHOLD = 0.15
+STEER_THRESHOLD = 0.08
+
+
+def _number(value: Any) -> float | None:
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if isfinite(result) else None
+
+
+def _mean(values: Iterable[float]) -> float | None:
+    items = list(values)
+    return mean(items) if items else None
+
+
+def speed_partition(speed_kmh: Any, max_speed_reference_kmh: Any,
+                    micro_fraction: float = 1 / 60) -> dict[str, Any] | None:
+    """Return broad and fine speed bands relative to a vehicle reference.
+
+    Broad bands divide the reference maximum into thirds. Fine bins default
+    to 1/60 of the reference (5%); they are not fixed km/h bins and therefore
+    scale with the vehicle. Speeds above the reference are retained and marked.
+    """
+    speed = _number(speed_kmh)
+    reference = _number(max_speed_reference_kmh)
+    fraction = _number(micro_fraction)
+    if speed is None or reference is None or reference <= 0:
+        return None
+    if fraction is None or fraction <= 0 or fraction > 1:
+        raise ValueError("micro_fraction must be greater than 0 and at most 1")
+
+    ratio = max(0.0, speed) / reference
+    broad_index = min(2, int(ratio * 3))
+    broad = ("low", "medium", "high")[broad_index]
+    bin_width = reference * fraction
+    index = int(max(0.0, speed) // bin_width)
+    lower = index * bin_width
+    upper = lower + bin_width
+    return {
+        "reference_max_kmh": reference,
+        "broad_band": broad,
+        "micro_index": index,
+        "micro_min_kmh": round(lower, 3),
+        "micro_max_kmh": round(upper, 3),
+        "above_reference": speed > reference,
+        "partition_fraction": fraction,
+    }
+
+
+def control_signature(sample: Mapping[str, Any]) -> str:
+    """Describe simultaneous driver commands without judging their outcome."""
+    steer = _number(sample.get("steer")) or 0.0
+    throttle = _number(sample.get("throttle")) or 0.0
+    brake = _number(sample.get("brake")) or 0.0
+    handbrake = _number(sample.get("handbrake")) or 0.0
+    clutch = _number(sample.get("clutch")) or 0.0
+
+    controls = []
+    if abs(steer) >= STEER_THRESHOLD:
+        controls.append("steer-left" if steer < 0 else "steer-right")
+    if throttle >= CONTROL_THRESHOLD:
+        controls.append("throttle")
+    if brake >= CONTROL_THRESHOLD:
+        controls.append("brake")
+    if handbrake >= CONTROL_THRESHOLD:
+        controls.append("handbrake")
+    if clutch >= CONTROL_THRESHOLD:
+        controls.append("clutch")
+    return "+".join(controls) if controls else "coast-or-neutral"
+
+
+def _absolute_mean(rows: list[Mapping[str, Any]], key: str) -> float | None:
+    return _mean(abs(v) for row in rows if (v := _number(row.get(key))) is not None)
+
+
+def summarize_interactions(samples: Iterable[Mapping[str, Any]],
+                           max_speed_reference_kmh: float,
+                           micro_fraction: float = 1 / 60) -> dict[str, Any]:
+    """Aggregate observed responses by speed and combined control signature.
+
+    Episode IDs, not individual frames, are the independent evidence units.
+    Samples without an episode ID remain visible but do not count as an
+    independent episode. No stability/slip/yaw threshold excludes a sample.
+    """
+    groups: dict[tuple[Any, ...], list[Mapping[str, Any]]] = defaultdict(list)
+    captured = 0
+    missing_speed = 0
+
+    for sample in samples:
+        captured += 1
+        partition = speed_partition(
+            sample.get("speed_kmh"), max_speed_reference_kmh, micro_fraction
+        )
+        if partition is None:
+            missing_speed += 1
+            continue
+        signature = control_signature(sample)
+        key = (
+            partition["broad_band"], partition["micro_index"], signature,
+            sample.get("surface") or "unknown",
+            sample.get("input_device") or "unknown",
+        )
+        groups[key].append(sample)
+
+    results = []
+    for key, rows in sorted(groups.items(), key=lambda item: (item[0][0], item[0][1], item[0][2:])):
+        broad, micro_index, signature, surface, input_device = key
+        speeds = [v for row in rows if (v := _number(row.get("speed_kmh"))) is not None]
+        episodes = {row.get("episode_id") for row in rows if row.get("episode_id") is not None}
+        results.append({
+            "speed_band": broad,
+            "micro_index": micro_index,
+            "micro_min_kmh": round(micro_index * max_speed_reference_kmh * micro_fraction, 3),
+            "micro_max_kmh": round((micro_index + 1) * max_speed_reference_kmh * micro_fraction, 3),
+            "control_signature": signature,
+            "surface": surface,
+            "input_device": input_device,
+            "sample_count": len(rows),
+            "independent_episode_count": len(episodes),
+            "avg_speed_kmh": _mean(speeds),
+            "avg_abs_yaw_rate_dps": _absolute_mean(rows, "yaw_rate_dps"),
+            "avg_abs_slip_angle_deg": _absolute_mean(rows, "slip_angle_deg"),
+            "avg_abs_steer_command": _absolute_mean(rows, "steer"),
+            "avg_abs_steer_angle_deg": _absolute_mean(rows, "steer_angle_deg"),
+            "avg_abs_lat_g": _absolute_mean(rows, "lat_g"),
+            "avg_abs_front_slip_lat": _absolute_mean(rows, "front_slip_lat"),
+            "avg_abs_rear_slip_lat": _absolute_mean(rows, "rear_slip_lat"),
+            "avg_throttle": _mean(v for row in rows if (v := _number(row.get("throttle"))) is not None),
+            "avg_brake": _mean(v for row in rows if (v := _number(row.get("brake"))) is not None),
+            "avg_handbrake": _mean(v for row in rows if (v := _number(row.get("handbrake"))) is not None),
+            "avg_clutch": _mean(v for row in rows if (v := _number(row.get("clutch"))) is not None),
+            "contains_high_slip_or_yaw": any(
+                (abs(_number(row.get("slip_angle_deg")) or 0) >= 30)
+                or (abs(_number(row.get("yaw_rate_dps")) or 0) >= 90)
+                for row in rows
+            ),
+        })
+
+    return {
+        "method": "observed control combinations grouped by relative speed micro-band, surface and input device",
+        "max_speed_reference_kmh": float(max_speed_reference_kmh),
+        "micro_fraction": micro_fraction,
+        "captured_sample_count": captured,
+        "analyzed_sample_count": captured - missing_speed,
+        "missing_speed_sample_count": missing_speed,
+        "group_count": len(results),
+        "groups": results,
+        "limitations": [
+            "These are observational summaries, not causal effects of a tuning parameter.",
+            "Frames are not independent tests; independent_episode_count counts distinct episode IDs only.",
+            "Steer command and physical steer angle are reported separately.",
+            "High slip and yaw are retained and described, not rejected as unstable.",
+            "Prediction confidence is intentionally not calculated by this module.",
+        ],
+    }
