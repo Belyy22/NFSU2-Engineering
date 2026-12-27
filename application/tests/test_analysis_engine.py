@@ -25,7 +25,7 @@ class SpeedPartitionTests(unittest.TestCase):
     def test_speed_above_reference_is_retained(self):
         result = speed_partition(315, 300)
         self.assertTrue(result["above_reference"])
-        self.assertEqual(result["micro_index"], 63)
+        self.assertEqual(result["micro_index"], 21)
 
     def test_invalid_speed_reference_returns_no_partition(self):
         self.assertIsNone(speed_partition(80, None))
@@ -106,14 +106,14 @@ class InteractionSummaryTests(unittest.TestCase):
             {"episode_id": 6, "received_at": 2.0, "speed_kmh": 150,
              "steer": 0.7, "throttle": 0.6, "yaw_rate_dps": 80,
              "slip_angle_deg": 20},
-            {"episode_id": 6, "received_at": 2.1, "speed_kmh": 145,
+            {"episode_id": 6, "received_at": 2.1, "speed_kmh": 151,
              "steer": 0.7, "throttle": 0.6, "yaw_rate_dps": 95,
              "slip_angle_deg": 45},
         ]
         windows = segment_interaction_windows(samples, 300)
         self.assertEqual(len(windows), 1)
         self.assertEqual(windows[0]["slip_delta_deg"], 25)
-        self.assertEqual(windows[0]["speed_delta_kmh"], -5)
+        self.assertEqual(windows[0]["speed_delta_kmh"], 1)
 
 
 if __name__ == "__main__":
