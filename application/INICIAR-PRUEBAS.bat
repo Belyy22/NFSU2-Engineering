@@ -1,7 +1,7 @@
 @echo off
 setlocal
 title NFSU2 Engineering 0.7.0-alpha - Pruebas
-set "LOCALAPPDATA=%TEMP%\NFSU2Engineering-0.7.0-alpha"
+set "LOCALAPPDATA=%TEMP%\NFSU2Engineering-Test-Corregido"
 cd /d "%~dp0service"
 
 echo ================================================
