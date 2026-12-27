@@ -108,3 +108,17 @@ La interfaz principal presenta conclusiones breves. Las muestras, distribuciones
 ## Documento normativo
 
 `docs/APP-GOALS.txt` contiene los objetivos aprobados por el usuario y las reglas para cambios futuros. Debe leerse antes de programar. Ninguna IA o colaborador puede cambiar o retirar esos objetivos sin consentimiento explícito del usuario.
+
+
+## Motor inicial de microanálisis (implementación en progreso)
+
+`application/service/analysis_engine.py` contiene primitivas puras y separadas de la API para:
+- dividir la velocidad en bandas amplias relativas a la velocidad máxima de referencia y microintervalos escalables;
+- representar combinaciones simultáneas de dirección, acelerador, freno, freno de mano y embrague;
+- resumir respuestas observadas por microintervalo, firma de controles, superficie y dispositivo de entrada;
+- conservar indicadores de yaw y slip elevados en vez de descartarlos por inestabilidad;
+- contar IDs de episodios distintos como unidades independientes de evidencia, sin tratar cada frame como una prueba.
+
+La orden normalizada de dirección (`steer`) y el ángulo físico reportado (`steer_angle_deg`) permanecen separados. El motor no calcula aún ganancia dinámica, retardo de respuesta, controlabilidad, predicciones ni confianza. Esas funciones requieren validar convenciones, secuencias temporales y resultados con telemetría real.
+
+Este primer módulo todavía no está conectado al endpoint ni al dashboard. Su objetivo es validar la semántica y las agrupaciones mediante pruebas unitarias antes de integrar la consulta SQLite y la presentación visual.
