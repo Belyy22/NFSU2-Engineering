@@ -36,7 +36,7 @@ class BridgeDiagnosticsTests(unittest.TestCase):
 
     def test_reinjection_reuses_controller_instead_of_silently_returning(self) -> None:
         bridge = (EXTENSION / "bridge.js").read_text(encoding="utf-8")
-        self.assertIn("existing.version === 2", bridge)
+        self.assertIn("existing.version === 3", bridge)
         self.assertIn("existing.reconnect()", bridge)
 
     def test_capture_sampling_uses_wall_clock_not_game_clock(self) -> None:

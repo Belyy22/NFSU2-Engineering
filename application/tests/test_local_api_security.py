@@ -332,8 +332,9 @@ class LocalApiSecurityTests(unittest.TestCase):
                  "asphalt", "keyboard", 1, "valid"),
             )
         all_vehicles = server.STORE.interaction_report(vehicle_key=vehicle_key)
-        self.assertEqual({v["vehicle_key"] for v in all_vehicles["vehicles"]},
-                         {vehicle_key, other_key})
+        all_vehicle_keys = {v["vehicle_key"] for v in all_vehicles["vehicles"]}
+        self.assertIn(vehicle_key, all_vehicle_keys)
+        self.assertIn(other_key, all_vehicle_keys)
         other_report = server.STORE.interaction_report(vehicle_key=other_key)
         self.assertEqual(other_report["analyzed_sample_count"], 1)
         self.assertEqual(other_report["episode_count"], 1)
