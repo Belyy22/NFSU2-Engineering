@@ -31,6 +31,7 @@ La identidad de desarrollo de la extensión se fija con la clave **pública** de
 - [Campos de telemetría conocidos](docs/FEED-FIELDS.md)
 - [Segmentación, calidad y aprendizaje](docs/LEARNING-AND-QUALITY.md)
 - [Mapa espacial y predicciones](docs/SPATIAL-ROADMAP.md)
+- [Contrato del banco de reglajes y simulación](docs/TUNING-LAB.md)
 - [Guía para continuar con otra IA](docs/AI-HANDOFF.md)
 - [Historial de cambios](CHANGELOG.md)
 
