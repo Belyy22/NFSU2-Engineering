@@ -64,6 +64,15 @@ class InteractionSummaryTests(unittest.TestCase):
         self.assertTrue(group["contains_high_slip_or_yaw"])
         self.assertAlmostEqual(group["avg_abs_slip_angle_deg"], (78 + 82 + 70) / 3)
 
+    def test_different_configurations_are_never_merged(self):
+        samples = [
+            {"episode_id": 1, "speed_kmh": 150, "steer": 0.5, "config_hash": "factory"},
+            {"episode_id": 2, "speed_kmh": 151, "steer": 0.5, "config_hash": "modified"},
+        ]
+        result = summarize_interactions(samples, 300)
+        self.assertEqual(result["group_count"], 2)
+        self.assertEqual({g["config_hash"] for g in result["groups"]}, {"factory", "modified"})
+
     def test_speed_and_control_contexts_are_not_mixed(self):
         samples = [
             {"episode_id": 1, "speed_kmh": 80, "steer": 0.5},
