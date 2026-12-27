@@ -7,7 +7,7 @@ from pathlib import Path
 SERVICE_DIR = Path(__file__).resolve().parents[1] / "service"
 sys.path.insert(0, str(SERVICE_DIR))
 
-from analysis_engine import control_signature, speed_partition, summarize_interactions
+from analysis_engine import (\n    control_signature, speed_partition, summarize_interactions,\n    segment_interaction_windows,\n)
 
 
 class SpeedPartitionTests(unittest.TestCase):
