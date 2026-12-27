@@ -121,4 +121,4 @@ La interfaz principal presenta conclusiones breves. Las muestras, distribuciones
 
 La orden normalizada de dirección (`steer`) y el ángulo físico reportado (`steer_angle_deg`) permanecen separados. El motor no calcula aún ganancia dinámica, retardo de respuesta, controlabilidad, predicciones ni confianza. Esas funciones requieren validar convenciones, secuencias temporales y resultados con telemetría real.
 
-Este primer módulo todavía no está conectado al endpoint ni al dashboard. Su objetivo es validar la semántica y las agrupaciones mediante pruebas unitarias antes de integrar la consulta SQLite y la presentación visual.
+El módulo ya consulta SQLite mediante `/api/interactions` y se presenta bajo demanda en la pestaña «Interacciones». La referencia de velocidad se calcula provisionalmente como el máximo observado en la base para el vehículo, paquete y perfil activos; no se presenta como velocidad máxima física verificada. Los resúmenes separan configuraciones para evitar mezclar respuestas de reglajes distintos. La validación con telemetría real sigue pendiente.
