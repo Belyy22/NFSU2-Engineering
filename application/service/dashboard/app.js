@@ -117,7 +117,7 @@ function renderInteractions(){
  $('interactionWarning').textContent=d.warning;
 }
 async function loadInteractions(){ $('interactionStatus').textContent='Analizando registros locales…';try{const query=interactionVehicleKey?'?vehicle_key='+encodeURIComponent(interactionVehicleKey):'';data.interactions=await get('/api/interactions'+query);interactionVehicleKey=data.interactions.selected_vehicle_key||interactionVehicleKey;renderInteractions()}catch(e){$('interactionStatus').textContent='No se pudo consultar el análisis: '+String(e)}}
-function renderMaps(){$('mapCards').innerHTML=data.maps.length?data.maps.map(m=>`<article class="map-card"><span class="eyebrow">MAPA / ZONA</span><h3>${esc(m.map)}</h3><p>${esc(m.track_name||'Pista sin nombre en el feed')} · ${esc(m.area)} · track ${esc(m.track)}</p>${routeSvg(m.route_points)}<div class="map-stats"><span><b>${fmt(m.episodes,0)}</b> episodios</span><span><b>${fmt(m.sessions,0)}</b> sesiones</span>${m.route_length_m?`<span><b>${fmt(m.route_length_m/1000,2)}</b> km</span>`:''}</div><small>${m.sector_fractions?.length?`${m.sector_fractions.length} fracciones de sector · `:''}${m.route_reverse?'Sentido inverso · ':''}${m.race_kinds?`Modos: ${esc(m.race_kinds)} · `:''}Última actividad: ${date(m.last_seen)}</small></article>`).join(''):'<div class="empty">Todavía no hay datos suficientes para identificar mapas o zonas.</div>'}
+function renderMaps(){$('mapCards').innerHTML=data.maps.length?data.maps.map(m=>{const areas=(m.area_list||[]).map(esc).join(' · ')||'Zona no informada';return `<article class="map-card"><span class="eyebrow">MAPA / TRAZADO</span><h3>${esc(m.map)}</h3><p>${esc(m.track_name||'Pista sin nombre en el feed')} · track ${esc(m.track)}</p>${routeSvg(m.route_points)}<div class="map-stats"><span><b>${fmt(m.episodes,0)}</b> episodios</span><span><b>${fmt(m.sessions,0)}</b> sesiones</span>${m.route_length_m?`<span><b>${fmt(m.route_length_m/1000,2)}</b> km</span>`:''}</div><small><b>Zonas:</b> ${areas} · ${fmt(m.spatial_samples||0,0)} muestras espaciales</small><small>${m.sector_fractions?.length?`${m.sector_fractions.length} fracciones de sector · `:''}${m.route_reverse?'Sentido inverso · ':''}${m.race_kinds?`Modos: ${esc(m.race_kinds)} · `:''}Última actividad: ${date(m.last_seen)}</small></article>`}).join(''):'<div class="empty">Todavía no hay datos suficientes para identificar mapas o zonas.</div>'}
 function renderHistory(){const sliderSummary=s=>Object.entries(s||{}).map(([k,v])=>`${label(k)}: ${Array.isArray(v)?'['+v.map(x=>fmt(x,2)).join(', ')+']':fmt(v,2)}`).join(' · ');const configSummary=c=>[sliderSummary(c.sliders),Object.entries(c.stance||{}).map(([k,v])=>`Stance ${k}: ${fmt(v,3)}`).join(' · ')].filter(Boolean).join(' | ');$('configRows').innerHTML=data.configs.length?data.configs.map(c=>`<tr><td><b>${esc(c.display_name||c.model)}</b><small class="subline">${esc(c.vehicle_key)}</small></td><td><span class="tag">${esc(c.profile)}</span></td><td>${date(c.last_seen)}</td><td class="wrap-cell">${esc(configSummary(c))}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Todavía no hay configuraciones.</td></tr>';
  $('changeRows').innerHTML=data.changes.length?data.changes.map(c=>`<tr><td>${date(c.changed_at)}</td><td>${esc(c.model)}</td><td>${esc(c.new_profile||'—')}</td><td>${(c.changed_keys||[]).map(k=>`<span class="tag">${esc(k)}</span>`).join('')||'Cambio de configuración'}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Todavía no se detectaron cambios.</td></tr>';
  $('sessionRows').innerHTML=data.sessions.length?data.sessions.map(s=>`<tr><td>${date(s.started_at)}</td><td>${esc(s.display_name||s.model)}</td><td>${esc(s.map||'—')} / ${esc(s.area||'—')}</td><td>${esc(s.profile||'—')}</td><td>${fmt(s.sample_count,0)}</td><td><span class="tag">${esc(s.status)}</span></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Todavía no hay sesiones.</td></tr>'}
@@ -130,6 +130,24 @@ function renderRuns(){
  $('runRows').querySelectorAll('[data-run]').forEach(b=>b.addEventListener('click',()=>loadRun(Number(b.dataset.run))));
 }
 function stopRunTimer(){if(runState.timer){clearInterval(runState.timer);runState.timer=null}runState.playing=false;$('runPlay').textContent='Reproducir'}
+function spatialTrajectorySvg(samples,currentIndex){
+ const valid=samples.map((s,i)=>({s,i,p:s.position_m})).filter(x=>Array.isArray(x.p)&&x.p.length===3&&x.p.every(v=>Number.isFinite(Number(v))));
+ if(valid.length<2)return '';
+ const xs=valid.map(x=>Number(x.p[0])),ys=valid.map(x=>Number(x.p[1]));
+ const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ const dx=maxX-minX,dy=maxY-minY,scale=Math.min(900/(dx||1),420/(dy||1));
+ const ox=(1000-dx*scale)/2,oy=(500-dy*scale)/2;
+ const xy=p=>[ox+(Number(p[0])-minX)*scale,500-(oy+(Number(p[1])-minY)*scale)];
+ const path=valid.map(x=>{const q=xy(x.p);return q.map(v=>v.toFixed(2)).join(',')}).join(' ');
+ const current=valid.reduce((best,x)=>Math.abs(x.i-currentIndex)<Math.abs(best.i-currentIndex)?x:best,valid[0]);
+ const q=xy(current.p),f=current.s.forward;
+ let arrow='';
+ if(Array.isArray(f)&&f.length===3&&f.every(v=>Number.isFinite(Number(v)))){
+  const fx=Number(f[0]),fy=Number(f[1]),n=Math.hypot(fx,fy);
+  if(n>.01){const ex=q[0]+fx/n*24,ey=q[1]-fy/n*24;arrow=`<line x1="${q[0]}" y1="${q[1]}" x2="${ex}" y2="${ey}" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>`;}
+ }
+ return `<svg class="spatial-trajectory" viewBox="0 0 1000 500" role="img" aria-label="Trayectoria espacial real en coordenadas XY"><polyline points="${path}" fill="none" stroke="#43c5ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="${q[0]}" cy="${q[1]}" r="8" fill="#fbbf24" stroke="#111827" stroke-width="3"/>${arrow}<text x="18" y="28" fill="#94a3b8" font-size="17">Plano XY · metros · ${valid.length} posiciones</text></svg>`;
+}
 function renderRunFrame(){
  const d=runState.detail;if(!d)return;
  const a=d.samples||[];if(!a.length)return;
@@ -139,13 +157,18 @@ function renderRunFrame(){
  const s=a[idx],maxSpeed=Math.max(1,...a.map(x=>Number(x.speed_kmh)||0));
  const x=total>0?t/total*1000:0;
  const px=total>0? a.map((v,i)=>`${(Number(v.recorded_at)-Number(a[0].recorded_at))/total*1000},${90-(Number(v.speed_kmh)||0)/maxSpeed*76}`).join(' '):'0,90 1000,90';
+ const spatialCount=a.filter(v=>Array.isArray(v.position_m)&&v.position_m.length===3).length;
+ const spatial=Array.isArray(s.position_m)?s.position_m:null;
+ const vector=Array.isArray(s.velocity_mps)?s.velocity_mps:null;
+ const spatialSpeed=vector?Math.hypot(...vector)*3.6:null;
+ const path=spatialTrajectorySvg(a,idx);
  const screen=$('runScreen');
- screen.innerHTML=`<div class="run-live"><div><span>VELOCIDAD</span><strong>${fmt(s.speed_kmh,1)} <small>km/h</small></strong></div><div><span>YAW</span><strong>${fmt(s.yaw_rate_dps,1)} <small>°/s</small></strong></div><div><span>SLIP</span><strong>${fmt(s.slip_angle_deg,1)} <small>°</small></strong></div><div><span>G LATERAL</span><strong>${fmt(s.lat_g,2)} <small>G</small></strong></div></div>
+ screen.innerHTML=`${path||'<div class="notice warning">Este recorrido no contiene suficientes posiciones XYZ válidas para dibujar una trayectoria.</div>'}<div class="run-live"><div><span>VELOCIDAD</span><strong>${fmt(s.speed_kmh,1)} <small>km/h</small></strong></div><div><span>YAW</span><strong>${fmt(s.yaw_rate_dps,1)} <small>°/s</small></strong></div><div><span>SLIP</span><strong>${fmt(s.slip_angle_deg,1)} <small>°</small></strong></div><div><span>G LATERAL</span><strong>${fmt(s.lat_g,2)} <small>G</small></strong></div></div>
  <svg class="run-chart" viewBox="0 0 1000 110" preserveAspectRatio="none" role="img" aria-label="Velocidad registrada durante el recorrido"><polyline points="${px}" fill="none" stroke="#4bb9f2" stroke-width="2.4" vector-effect="non-scaling-stroke"/><line x1="${x}" x2="${x}" y1="5" y2="98" stroke="#fbbf24" stroke-width="2" vector-effect="non-scaling-stroke"/><text x="8" y="12" fill="#94a3b8" font-size="10">0–${fmt(maxSpeed,0)} km/h</text></svg>
  <div class="run-current"><span>MUESTRA ${idx+1} / ${a.length}</span><b>${esc(s.quality_reason||'—')}</b><span>${esc(s.profile||'perfil no identificado')} · ${esc(s.config_hash||'').slice(0,8)}</span></div>`;
  $('runSeek').value=total>0?String(Math.round(t/total*1000)):'0';
  $('runClock').textContent=`${t.toFixed(1)} / ${total.toFixed(1)} s`;
- $('runMetrics').innerHTML=`<div><span>Velocidad actual</span><b>${fmt(s.speed_kmh,1)} km/h</b></div><div><span>Dirección</span><b>${fmt(s.steer_angle_deg,1)}°</b></div><div><span>Calidad</span><b>${s.quality_eligible?'Válida':'Excluida'}</b></div><div><span>Tiempo real del registro</span><b>${date(s.recorded_at)}</b></div>`;
+ $('runMetrics').innerHTML=`<div><span>Velocidad feed</span><b>${fmt(s.speed_kmh,1)} km/h</b></div><div><span>Velocidad vectorial</span><b>${fmt(spatialSpeed,1)} km/h</b></div><div><span>Posición mundial XYZ</span><b>${spatial?spatial.map(v=>fmt(v,2)).join(' / ')+' m':'—'}</b></div><div><span>Posiciones del recorrido</span><b>${fmt(spatialCount,0)} / ${fmt(a.length,0)}</b></div>`;
  if(t>=total)stopRunTimer();
 }
 async function loadRun(id){
