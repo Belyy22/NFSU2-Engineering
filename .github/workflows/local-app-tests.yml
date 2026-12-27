@@ -61,7 +61,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $package "extension") | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $package "u2-modloader-addon") | Out-Null
           Copy-Item "application/service/*" (Join-Path $package "service") -Recurse -Force
-          Copy-Item "application/extension/manifest.json" (Join-Path $package "extension") -Force
+          Copy-Item "application/extension/*" (Join-Path $package "extension") -Recurse -Force
           Copy-Item "application/VERSION.txt" $package -Force
           Copy-Item "application/integrations/u2-modloader/nfsu2-engineering-spatial.js" (Join-Path $package "u2-modloader-addon") -Force
           Copy-Item "application/integrations/u2-modloader/INSTALL.txt" (Join-Path $package "u2-modloader-addon") -Force
@@ -115,11 +115,16 @@ jobs:
              NFSU2Engineering-Test-Corregido\NFSU2Engineering\engineering.sqlite3
           4. Deja abierta la ventana negra.
           5. Abre http://127.0.0.1:8765 en el navegador.
+          6. Actualiza la extensión Bridge copiando los archivos de la carpeta extension
+             del paquete sobre la carpeta desempaquetada que ya tiene cargada Chrome/Brave.
+             No elimines la extensión ni borres sus datos; después pulsa Recargar en chrome://extensions.
+          7. Instala el complemento de U2 Mod Loader siguiendo u2-modloader-addon\\INSTALL.txt y recarga el juego.
 
           IMPORTANTE:
-          - Este paquete contiene el servicio, el dashboard, el manifest de identidad y el complemento espacial para U2 Mod Loader.
+          - Este paquete contiene el servicio, el dashboard, los archivos actualizados de la extensión Bridge y el complemento espacial para U2 Mod Loader.
+          - Copia los archivos de extension sobre la carpeta de la extensión Bridge ya cargada y pulsa Recargar; no la elimines ni borres sus datos.
           - El complemento espacial se instala manualmente siguiendo u2-modloader-addon\\INSTALL.txt.
-          - El manifest de identidad solo permite derivar el origen confiable; no instala ni reemplaza la extensión Bridge.
+          - La clave del manifest mantiene el mismo ID de extensión.
           - Usa la base aislada ubicada bajo %TEMP%.
           - No guarda ni altera la base normal de %LOCALAPPDATA%.
           - No pulses "Guardar Default de fábrica" salvo que el auto
