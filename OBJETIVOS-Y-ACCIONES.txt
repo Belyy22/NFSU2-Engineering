@@ -1,0 +1,31 @@
+NFSU2 ENGINEERING — OBJETIVOS Y REGLAS DE ACCIÓN
+================================================
+
+REGLA OBLIGATORIA DE DISTRIBUCIÓN Y ACTUALIZACIÓN
+-------------------------------------------------
+
+Todas las versiones entregadas deben ser paquetes completos, coherentes y listos para reemplazar íntegramente la instalación anterior.
+
+Procedimiento esperado para el usuario:
+1. Descargar el paquete completo de la nueva versión.
+2. Descomprimirlo.
+3. Reemplazar la carpeta/instalación anterior por la nueva, o sobrescribirla íntegramente cuando la estructura y el destino sean los mismos.
+4. Ejecutar el lanzador incluido y seguir únicamente las instrucciones indispensables que no puedan automatizarse por limitaciones del navegador o del sistema operativo.
+
+Requisitos para cada entrega:
+- Incluir todos los archivos necesarios para que esa versión funcione por sí sola: aplicación, servicio, dashboard, extensiones, complementos, manifiestos, configuración predeterminada, documentación y lanzadores.
+- No exigir que el usuario mezcle archivos de versiones diferentes.
+- No depender de que el usuario recuerde qué archivos individuales debe copiar, editar, mover o conservar.
+- No distribuir parches sueltos como actualización normal. Si por una limitación técnica se necesita un paso manual, explicarlo claramente y reducirlo al mínimo.
+- Mantener una única versión coherente en todos los componentes y reflejarla en VERSION.txt y manifiestos correspondientes.
+- Incluir instrucciones de instalación y actualización dentro del paquete.
+- Antes de reemplazar una instalación, preservar automáticamente los datos del usuario que deban mantenerse, especialmente la base SQLite, configuraciones y credenciales locales cuando corresponda.
+- No borrar ni reiniciar bases de datos automáticamente durante una actualización. Cualquier reinicio de datos debe ser una acción separada, explícita y confirmada.
+- Si una migración de datos es necesaria, realizarla de forma segura y con copia de respaldo previa.
+- Si un componente externo (por ejemplo U2 Mod Loader) requiere integración, entregar su carpeta preparada con los archivos y manifiesto ya integrados siempre que sea técnicamente posible. No trasladar al usuario ediciones manuales evitables.
+- No afirmar que el paquete reemplaza todo si todavía depende de archivos externos no incluidos; declarar esas dependencias y el único paso inevitable.
+
+PRINCIPIO DE TRABAJO
+--------------------
+
+Priorizar menos entregas, más completas y mejor verificadas. Cada actualización debe reducir el trabajo manual del usuario, no aumentarlo. Mantener una distribución limpia, identificable y reproducible. Antes de compartir un paquete, verificar que se puede descomprimir y que contiene todos los componentes esperados.
