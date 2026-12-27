@@ -39,3 +39,6 @@
 #runSpatialNote pre{max-height:220px;overflow:auto;padding:10px;background:#08111e;border:1px solid #26354d;border-radius:7px;font-size:10px;color:#cbd5e1}
 
 .evidence-details{margin-top:12px;border-top:1px solid #26354d;padding-top:9px;color:#94a3b8;font-size:10px}.evidence-details summary{cursor:pointer;color:#93c5fd}.evidence-details[open]{padding-bottom:4px}
+
+/* Microanalysis view */
+#interactionMeta{grid-template-columns:repeat(4,minmax(0,1fr))}#interactionWindows{display:grid;gap:7px}@media(max-width:680px){#interactionMeta{grid-template-columns:repeat(2,minmax(0,1fr))}}
