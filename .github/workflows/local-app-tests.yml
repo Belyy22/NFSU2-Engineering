@@ -32,11 +32,10 @@ jobs:
       - name: Run Python tests
         run: python -m unittest discover -s application/tests -v
 
-      - name: Validate extension manifest
-        run: python -m json.tool application/extension/manifest.json
-
-      - name: Validate synchronized version
-        run: python application/tools/sync_version.py --check
+      - name: Validate extension manifest and version
+        run: |
+          python -m json.tool application/extension/manifest.json
+          python application/tools/sync_version.py --check
 
       - name: Check JavaScript syntax
         shell: pwsh
@@ -47,98 +46,120 @@ jobs:
           node --check application/service/dashboard/app.js
           node --check application/integrations/u2-modloader/nfsu2-engineering-spatial.js
 
+      - name: Check PowerShell installer syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD "application/INSTALAR-PRUEBAS.ps1"),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+
   isolated-test-package:
     runs-on: windows-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Assemble isolated test package
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Assemble one-folder test package
         shell: pwsh
         run: |
-          $package = Join-Path $env:RUNNER_TEMP "NFSU2-Engineering-Test-Package"
+          $package = Join-Path $env:RUNNER_TEMP "NFSU2-Engineering-0.7.0-alpha"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $package "service") | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $package "extension") | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $package "u2-modloader-addon") | Out-Null
+
           Copy-Item "application/service/*" (Join-Path $package "service") -Recurse -Force
           Copy-Item "application/extension/*" (Join-Path $package "extension") -Recurse -Force
-          Copy-Item "application/VERSION.txt" $package -Force
           Copy-Item "application/integrations/u2-modloader/nfsu2-engineering-spatial.js" (Join-Path $package "u2-modloader-addon") -Force
-          Copy-Item "application/integrations/u2-modloader/INSTALL.txt" (Join-Path $package "u2-modloader-addon") -Force
+          Copy-Item "application/VERSION.txt" $package -Force
+          Copy-Item "application/INSTALAR-PRUEBAS.ps1" $package -Force
+          Copy-Item "application/INSTALAR-0.7.0-ALPHA.bat" $package -Force
+          Copy-Item "application/INICIAR-PRUEBAS.bat" $package -Force
+          Copy-Item "application/REINICIAR-BASE-PRUEBAS.bat" $package -Force
+          Copy-Item "application/PAQUETE-PRUEBAS-0.7.0-ALPHA.md" $package -Force
 
-          # The server reads the extension manifest only to derive its trusted origin.
-          # The browser extension itself is not installed or replaced by this package.
+          @'
+          NFSU2 ENGINEERING 0.7.0-ALPHA
+
+          1. Extrae esta carpeta completa en una ubicacion fija.
+          2. Ejecuta INSTALAR-0.7.0-ALPHA.bat.
+          3. Selecciona la carpeta de la extension NFSU2 Engineering Local Bridge que esta cargada.
+          4. Selecciona la carpeta de U2 Mod Loader que contiene su manifest.json.
+          5. Ejecuta INICIAR-PRUEBAS.bat.
+          6. El panel abre en http://127.0.0.1:8765.
+
+          La base de datos de prueba es independiente y se guarda bajo:
+          %TEMP%\NFSU2Engineering-0.7.0-alpha\NFSU2Engineering
+
+          Para reiniciar solamente esos datos, cierra el servicio y ejecuta
+          REINICIAR-BASE-PRUEBAS.bat.
+
+          No desinstales extensiones ni borres sus datos del navegador.
+          Consulta PAQUETE-PRUEBAS-0.7.0-ALPHA.md para los detalles.
+          '@ | Set-Content -Path (Join-Path $package "LEEME.txt") -Encoding UTF8
+
+          # Validate the service from the exact folder structure shipped to the user.
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "NFSU2Engineering-Package-SmokeTest"
           $servicePath = Join-Path $package "service"
           python -c "import sys; sys.path.insert(0, r'$servicePath'); import server; print(server.APP_VERSION)"
 
-          @'
-          @echo off
-          setlocal
-          title NFSU2 Engineering - PRUEBAS AISLADAS
+          # Exercise the unified installer against temporary fixture extensions.
+          $bridgeFixture = Join-Path $env:RUNNER_TEMP "NFSU2-Bridge-Fixture"
+          $u2Fixture = Join-Path $env:RUNNER_TEMP "U2ML-Fixture"
+          New-Item -ItemType Directory -Force -Path $bridgeFixture | Out-Null
+          New-Item -ItemType Directory -Force -Path $u2Fixture | Out-Null
+          Copy-Item (Join-Path $package "extension/*") $bridgeFixture -Recurse -Force
 
-          set "LOCALAPPDATA=%TEMP%\NFSU2Engineering-Test-Corregido"
-
-          cd /d "%~dp0service"
-
-          echo ================================================
-          echo NFSU2 ENGINEERING - PRUEBAS AISLADAS
-          echo ================================================
-          echo.
-          echo Base de datos seleccionada:
-          echo %LOCALAPPDATA%\NFSU2Engineering\engineering.sqlite3
-          echo.
-          echo Esta prueba usa la base aislada existente.
-          echo No modifica la instalacion estable.
-          echo Mantene esta ventana abierta mientras uses la app.
-          echo.
-          pause
-          echo.
-          echo Iniciando servicio...
-          py -3 server.py --no-browser
-          if errorlevel 1 (
-            echo.
-            echo Python Launcher fallo. Intentando con python...
-            python server.py --no-browser
-          )
-          echo.
-          echo El servicio termino.
-          pause
-          '@ | Set-Content -Path (Join-Path $package "INICIAR-PRUEBAS.bat") -Encoding ASCII
+          $bridgeManifestPath = Join-Path $bridgeFixture "manifest.json"
+          $bridgeManifest = Get-Content $bridgeManifestPath -Raw | ConvertFrom-Json
+          $bridgeManifest.version = "0.6.9"
+          $bridgeManifest.version_name = "0.6.9-alpha"
+          $bridgeManifest | ConvertTo-Json -Depth 100 | Set-Content $bridgeManifestPath -Encoding UTF8
 
           @'
-          NFSU2 ENGINEERING - PAQUETE DE PRUEBAS AISLADAS
+          {
+            "manifest_version": 3,
+            "name": "U2 Mod Loader",
+            "version": "0.7.0",
+            "content_scripts": [
+              {
+                "matches": ["https://nfsu2.xyz/*", "https://*.nfsu2.xyz/*"],
+                "js": ["lib/wasmpatch.js", "loader.js", "mods/topdown.js", "mods/drone.js"],
+                "run_at": "document_start",
+                "world": "MAIN"
+              }
+            ]
+          }
+          '@ | Set-Content (Join-Path $u2Fixture "manifest.json") -Encoding UTF8
 
-          1. Extrae toda esta carpeta en cualquier ubicacion.
-          2. Ejecuta INICIAR-PRUEBAS.bat.
-          3. Confirma que la ruta mostrada contiene:
-             NFSU2Engineering-Test-Corregido\NFSU2Engineering\engineering.sqlite3
-          4. Deja abierta la ventana negra.
-          5. Abre http://127.0.0.1:8765 en el navegador.
-          6. Actualiza la extensión Bridge copiando los archivos de la carpeta extension
-             del paquete sobre la carpeta desempaquetada que ya tiene cargada Chrome/Brave.
-             No elimines la extensión ni borres sus datos; después pulsa Recargar en chrome://extensions.
-          7. Instala el complemento de U2 Mod Loader siguiendo u2-modloader-addon\\INSTALL.txt y recarga el juego.
+          & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $package "INSTALAR-PRUEBAS.ps1") -BridgeFolder $bridgeFixture -U2ModLoaderFolder $u2Fixture
+          if ($LASTEXITCODE -ne 0) { throw "El instalador unificado fallo con codigo $LASTEXITCODE" }
 
-          IMPORTANTE:
-          - Este paquete contiene el servicio, el dashboard, los archivos actualizados de la extensión Bridge y el complemento espacial para U2 Mod Loader.
-          - Copia los archivos de extension sobre la carpeta de la extensión Bridge ya cargada y pulsa Recargar; no la elimines ni borres sus datos.
-          - El complemento espacial se instala manualmente siguiendo u2-modloader-addon\\INSTALL.txt.
-          - La clave del manifest mantiene el mismo ID de extensión.
-          - Usa la base aislada ubicada bajo %TEMP%.
-          - No guarda ni altera la base normal de %LOCALAPPDATA%.
-          - No pulses "Guardar Default de fábrica" salvo que el auto
-            tenga realmente la configuración original de fábrica.
-          '@ | Set-Content -Path (Join-Path $package "LEEME.txt") -Encoding UTF8
+          $updatedBridge = Get-Content $bridgeManifestPath -Raw | ConvertFrom-Json
+          if ($updatedBridge.version -ne "0.7.0") { throw "Bridge no se actualizo a 0.7.0" }
+          $updatedU2 = Get-Content (Join-Path $u2Fixture "manifest.json") -Raw | ConvertFrom-Json
+          if (@($updatedU2.content_scripts[0].js) -notcontains "mods/nfsu2-engineering-spatial.js") { throw "El complemento no quedo registrado en U2 Mod Loader" }
+          if (-not (Test-Path (Join-Path $u2Fixture "mods/nfsu2-engineering-spatial.js"))) { throw "No se copio el complemento espacial" }
+          if (-not (Get-ChildItem $u2Fixture -Filter "manifest.json.backup-0.7.0-alpha-*" -ErrorAction SilentlyContinue)) { throw "No se creo la copia de seguridad del manifest" }
 
           Get-ChildItem -Path $package -Directory -Filter "__pycache__" -Recurse | Remove-Item -Recurse -Force
           Get-ChildItem -Path $package -Filter "*.pyc" -Recurse | Remove-Item -Force
-          Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:RUNNER_TEMP "NFSU2-Engineering-Test-Package.zip") -Force
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath "NFSU2-Engineering-0.7.0-alpha.zip" -Force
 
-      - name: Upload isolated test package
+      - name: Upload unified test package
         uses: actions/upload-artifact@v4
         with:
-          name: NFSU2-Engineering-Test-Package
-          path: ${{ runner.temp }}\NFSU2-Engineering-Test-Package.zip
+          name: NFSU2-Engineering-0.7.0-alpha
+          path: NFSU2-Engineering-0.7.0-alpha.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
