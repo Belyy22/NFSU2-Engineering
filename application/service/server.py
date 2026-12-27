@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from auth import AuthManager, extension_origin
+from analysis_engine import summarize_interactions, segment_interaction_windows
 
 APP_NAME = "NFSU2 Engineering Local"
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -728,6 +729,72 @@ class Store:
                 "method":"one observation per qualified episode; matched by vehicle, mechanical package, Dyno profile, activity, input mode, input device, surface, map, track, area, race type, wetness, speed and steering bands",
                 "warning":"Las diferencias son asociaciones observadas, no causalidad demostrada. Solo se comparan episodios con al menos 8 muestras válidas durante 0,6 s; en mundo abierto las condiciones se emparejan por zona y contexto disponible, no por geometría exacta de la curva."}
 
+
+    def interaction_report(self, sample_limit=25000):
+        """Return observational control/response summaries for the latest vehicle.
+
+        The speed reference is the maximum speed actually observed in stored
+        samples for this vehicle/build/profile. It is explicitly provisional:
+        it is not represented as the vehicle's verified maximum speed.
+        """
+        current = self.current_vehicle()
+        if not current.get("detected"):
+            return {"available": False, "reason": "No hay un vehículo registrado todavía."}
+        vehicle_key = current["vehicle_key"]
+        build_hash = current["build_hash"]
+        profile = current["profile"]
+        vehicle_id = self.db.execute(
+            "SELECT id FROM vehicles WHERE vehicle_key=?", (vehicle_key,)
+        ).fetchone()
+        if not vehicle_id:
+            return {"available": False, "reason": "No se encontró la identidad del vehículo."}
+        vehicle_id = vehicle_id["id"]
+        scope = (vehicle_id, build_hash, profile)
+        reference = self.db.execute("""
+            SELECT MAX(s.speed_kmh) AS max_speed, COUNT(*) AS total
+            FROM samples s JOIN configs c ON c.id=s.config_id
+            WHERE c.vehicle_id=? AND c.build_hash=? AND c.profile=?
+              AND s.speed_kmh IS NOT NULL
+        """, scope).fetchone()
+        reference_speed = self._num(reference["max_speed"])
+        if reference_speed is None or reference_speed <= 0:
+            return {"available": False, "reason": "Todavía no hay velocidades válidas para construir bandas."}
+        rows = self.db.execute("""
+            SELECT * FROM (
+                SELECT s.id, s.episode_id, s.received_at, s.speed_kmh,
+                       s.steer, s.throttle, s.brake, s.handbrake, s.clutch,
+                       s.steer_angle_deg, s.slip_angle_deg, s.yaw_rate_dps,
+                       s.lat_g, s.front_slip_lat, s.rear_slip_lat,
+                       s.surface, s.input_device, s.quality_eligible,
+                       s.quality_reason, c.config_hash
+                FROM samples s JOIN configs c ON c.id=s.config_id
+                WHERE c.vehicle_id=? AND c.build_hash=? AND c.profile=?
+                ORDER BY s.received_at DESC LIMIT ?
+            ) ORDER BY received_at ASC
+        """, (*scope, int(sample_limit))).fetchall()
+        samples = [dict(row) for row in rows]
+        report = summarize_interactions(samples, reference_speed, micro_fraction=1/20)
+        windows = segment_interaction_windows(samples, reference_speed, micro_fraction=1/20)
+        quality = {}
+        for sample in samples:
+            reason = sample.get("quality_reason") or "unknown"
+            quality[reason] = quality.get(reason, 0) + 1
+        return {
+            "available": True,
+            "vehicle": current.get("display_name") or current.get("model"),
+            "profile": profile,
+            "build_hash": build_hash,
+            "reference_speed_kmh": reference_speed,
+            "reference_source": "maximum_observed_in_database",
+            "stored_scope_sample_count": int(reference["total"] or 0),
+            "analyzed_sample_count": len(samples),
+            "truncated": int(reference["total"] or 0) > len(samples),
+            "quality_breakdown": quality,
+            "summary": report,
+            "windows": windows[-250:],
+            "warning": "La velocidad de referencia es la máxima observada en esta base para este vehículo, paquete y perfil; no es su velocidad máxima física verificada. Las agrupaciones son observacionales, no predicciones ni pruebas causales.",
+        }
+
     def backup_now(self):
         stamp=datetime.now().strftime("%Y%m%d-%H%M%S")
         target=BACKUP_DIR/f"manual-{stamp}.sqlite3"
@@ -790,6 +857,7 @@ class Handler(BaseHTTPRequestHandler):
             detail=STORE.drive_run_detail(run_id)
             return self._json(200,detail) if detail else self._json(404,{"error":"run not found"})
         if path=="/api/learning": return self._json(200,STORE.learning_report())
+        if path=="/api/interactions": return self._json(200,STORE.interaction_report())
         if path=="/api/changes":
             rows=STORE.db.execute("SELECT ch.*,v.model,old.profile old_profile,new.profile new_profile FROM config_changes ch JOIN vehicles v ON v.id=ch.vehicle_id LEFT JOIN configs old ON old.id=ch.old_config_id JOIN configs new ON new.id=ch.new_config_id ORDER BY changed_at DESC LIMIT 100").fetchall()
             out=[]
