@@ -1,7 +1,7 @@
 (() => {
   const KEY = '__nfsu2EngineeringBridgeController';
   const existing = window[KEY];
-  if (existing && existing.version === 2) {
+  if (existing && existing.version === 3) {
     existing.reconnect();
     return;
   }
@@ -28,6 +28,12 @@
   let lastBatchReceived = 0;
   let lastBatchStored = null;
   let lastError = null;
+  let spatialSnapshots = [];
+  let spatialReceivedCount = 0;
+  let spatialAttachedCount = 0;
+  let lastSpatialAt = 0;
+  let lastSpatialAgeMs = null;
+  let spatialState = 'waiting-for-u2ml';
   let stopped = false;
 
   const postSubscribe = () => {
@@ -51,6 +57,7 @@
           version: 2, stage, feedReady, rawCarCount, acceptedCount,
           sentCount, pending: pending.length, batchSize,
           lastCarAt, lastBatchAt, lastBatchReceived, lastBatchStored, lastHttpStatus, lastError,
+          spatialReceivedCount, spatialAttachedCount, lastSpatialAt, lastSpatialAgeMs, spatialState,
           updatedAt: now, url: location.href
         }
       });
@@ -72,6 +79,53 @@
       input: c.input, events: c.events, wheels: c.wheels
     };
   }
+  function isVec3(value) {
+    return Array.isArray(value) && value.length === 3 && value.every(v => Number.isFinite(Number(v)));
+  }
+  function acceptSpatial(message) {
+    spatialReceivedCount++;
+    const now = Date.now();
+    const timestampMs = Number(message.timestampMs);
+    lastSpatialAt = Number.isFinite(timestampMs) ? timestampMs : now;
+    const valid = message.valid === true && isVec3(message.position_m) && isVec3(message.velocity_mps);
+    if (!valid) {
+      spatialSnapshots = [];
+      spatialState = message.reason || 'unavailable';
+      return;
+    }
+    const rows = Array.isArray(message.orientation_rows) && message.orientation_rows.length === 3
+      && message.orientation_rows.every(isVec3)
+      ? message.orientation_rows.map(row => row.map(Number)) : null;
+    spatialSnapshots.push({
+      timestamp_ms: timestampMs,
+      position_m: message.position_m.map(Number),
+      velocity_mps: message.velocity_mps.map(Number),
+      orientation_rows: rows,
+      forward: isVec3(message.forward) ? message.forward.map(Number) : null,
+      game_frame: Number.isInteger(message.gameFrame) ? message.gameFrame : null,
+      in_world: message.inWorld === true,
+      driving: message.driving === true,
+      flow: Number.isFinite(Number(message.flow)) ? Number(message.flow) : null,
+      race_state: Number.isFinite(Number(message.raceState)) ? Number(message.raceState) : null,
+      mover_type: Number.isFinite(Number(message.moverType)) ? Number(message.moverType) : null,
+      frame_source: message.frameSource === 'game' ? 'game' : 'screen',
+      coordinate_system: 'world-metres-z-up'
+    });
+    if (spatialSnapshots.length > 48) spatialSnapshots.shift();
+    spatialState = 'available';
+  }
+  function spatialForSample(sampleTimeMs) {
+    if (!spatialSnapshots.length) return null;
+    let nearest = null;
+    let bestAge = Infinity;
+    for (const candidate of spatialSnapshots) {
+      const age = sampleTimeMs - candidate.timestamp_ms;
+      if (Math.abs(age) < Math.abs(bestAge)) { bestAge = age; nearest = candidate; }
+    }
+    if (!nearest || Math.abs(bestAge) > 250) return null;
+    lastSpatialAgeMs = Math.round(bestAge);
+    return { ...nearest, age_ms: Math.round(bestAge), matched_at_ms: sampleTimeMs };
+  }
   function queueSample(c) {
     rawCarCount++;
     lastCarAt = Date.now();
@@ -85,6 +139,7 @@
     const sample = compactCar(c);
     const spatial = {};
     const feedProbe = [];
+    const matchedSpatial = spatialForSample(wallNow);
     const feedKeys = [];
     const spatialName = /(position|(^|[._])(pos|x|y|z)([._]|$)|location|coords?|coordinates|worldpos|worldposition|carpos|carposition|transform|matrix|translation|orientation|rotation|heading|origin|vector|forward|right|up)/i;
     const seen = new Set();
@@ -117,6 +172,11 @@
       }
     }
     for (const [key, value] of Object.entries(c)) inspect(value, key, 0);
+    if (matchedSpatial) {
+      spatial.u2ml = matchedSpatial;
+      feedKeys.push('u2ml.position_m', 'u2ml.velocity_mps', 'u2ml.orientation_rows', 'u2ml.forward');
+      spatialAttachedCount++;
+    }
     sample._spatial = spatial;
     sample._spatialKeys = feedKeys;
     sample._feedProbe = feedProbe;
@@ -160,6 +220,11 @@
   function onMessage(event) {
     if (event.source !== window || event.origin !== pageOrigin || !event.data) return;
     const message = event.data;
+    if (message.nfsu2 === 'engineering-spatial') {
+      acceptSpatial(message);
+      reportStatus();
+      return;
+    }
     if (message.nfsu2 === 'feed-ready') {
       feedReady = true;
       reportStatus();
@@ -199,7 +264,7 @@
     stop();
   }
 
-  const controller = { version: 2, reconnect, stop };
+  const controller = { version: 3, reconnect, stop };
   window[KEY] = controller;
   window.__nfsu2EngineeringBridgeInstalled = true;
   window.addEventListener('message', onMessage, false);

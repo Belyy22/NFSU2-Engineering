@@ -205,6 +205,64 @@ class LocalApiSecurityTests(unittest.TestCase):
         self.assertEqual(payload["baseline"]["vehicle_key"], vehicle_key)
 
 
+    def test_ingest_persists_modloader_spatial_data_on_samples_and_drive_samples(self):
+        now = time.time()
+        car_key = f"spatial-test-{time.time_ns()}"
+        car_info = {
+            "carKey": car_key, "carModel": "240SX", "name": "240SX",
+            "drivetrain": "RWD", "mass": 1200, "power": 250,
+            "dyno": {"setup": "drift", "sliders": {}, "custom": False},
+        }
+        snapshot = {
+            "u2ml": {
+                "timestamp_ms": int(now * 1000), "position_m": [123.5, -42.0, 8.25],
+                "velocity_mps": [25.0, 3.0, 0.0],
+                "orientation_rows": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                "forward": [0, 1, 0], "coordinate_system": "world-metres-z-up",
+                "age_ms": 12,
+            }
+        }
+        sample = {
+            "car": 1, "carKey": car_key, "carModel": "240SX",
+            "_receivedAt": now, "_carInfo": car_info, "_spatial": snapshot,
+            "_spatialKeys": ["u2ml.position_m", "u2ml.velocity_mps"],
+            "state": {"world": True}, "speed": 25.2, "time": 12.5, "frame": 100,
+            "throttle": 0.6, "brake": 0.0, "handbrake": 0.0, "clutch": 0.0,
+            "steer": 0.2, "steerAngle": 0.1, "slipAngle": 0.2,
+            "angVel": [0.0, 0.0, 0.1], "accel": [0.0, 1.0, 0.0],
+            "wheels": {
+                "ground": [True, True, True, True], "surface": ["asphalt"] * 4,
+                "slipLat": [0.0] * 4, "slipLong": [0.0] * 4,
+                "grip": [1.0] * 4, "susp": [0.1] * 4,
+            },
+            "race": {"kind": "drift"}, "map": "Palmont", "area": "Jackson Heights",
+            "input": {"device": "keyboard"}, "drift": {"handling": "drift"},
+        }
+        stored = server.STORE.ingest({"carInfo": car_info, "samples": [sample]})
+        self.assertEqual(stored, 1)
+        row = server.STORE.db.execute(
+            """SELECT s.spatial_json,c.profile,s.map,s.area FROM samples s
+               JOIN configs c ON c.id=s.config_id WHERE c.vehicle_id=(
+                 SELECT id FROM vehicles WHERE vehicle_key=?) ORDER BY s.id DESC LIMIT 1""",
+            (car_key,),
+        ).fetchone()
+        self.assertIsNotNone(row)
+        spatial = json.loads(row["spatial_json"])
+        self.assertEqual(spatial["u2ml"]["position_m"], [123.5, -42.0, 8.25])
+        self.assertEqual(spatial["u2ml"]["velocity_mps"], [25.0, 3.0, 0.0])
+        self.assertEqual(row["profile"], "drift")
+        self.assertEqual(row["area"], "Jackson Heights")
+        drive = server.STORE.db.execute(
+            """SELECT ds.spatial_json FROM drive_samples ds
+               JOIN samples s ON s.id=ds.sample_id
+               WHERE s.id=(SELECT MAX(id) FROM samples WHERE config_id=(
+                 SELECT id FROM configs WHERE vehicle_id=(SELECT id FROM vehicles WHERE vehicle_key=?)))""",
+            (car_key,),
+        ).fetchone()
+        self.assertIsNotNone(drive)
+        self.assertEqual(json.loads(drive["spatial_json"])["u2ml"]["position_m"],
+                         [123.5, -42.0, 8.25])
+
     def test_interaction_report_uses_stored_samples_and_separates_configs(self):
         config_id, vehicle_key = self.create_test_config()
         now = time.time()

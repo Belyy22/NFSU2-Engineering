@@ -57,7 +57,13 @@ function refreshStatus() {
   chrome.runtime.sendMessage({ type: 'NFSU2_GET_BRIDGE_STATUS' }, response => {
     if (chrome.runtime.lastError || !response) return;
     const statuses = (response.statuses || []).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-    status.textContent = describeBridge(statuses[0]);
+    const item = statuses[0];
+    const spatial = item?.spatialAttachedCount > 0
+      ? ` U2 Mod Loader: ${item.spatialAttachedCount} muestras con posición asociada.`
+      : item?.spatialReceivedCount > 0
+        ? ` U2 Mod Loader detectado, pero sin posición sincronizada reciente (${item.spatialState || 'sin datos'}).`
+        : ' U2 Mod Loader: esperando el complemento de captura espacial.';
+    status.textContent = describeBridge(item) + spatial;
   });
 }
 reconnectButton.addEventListener('click', () => {

@@ -54,6 +54,16 @@ class BridgeDiagnosticsTests(unittest.TestCase):
         self.assertIn("lastBatchAt", popup)
         self.assertIn("último lote guardado por servidor", popup)
 
+    def test_modloader_spatial_snapshots_are_received_and_attached_to_samples(self) -> None:
+        bridge = (EXTENSION / "bridge.js").read_text(encoding="utf-8")
+        popup = (EXTENSION / "popup.js").read_text(encoding="utf-8")
+        self.assertIn("engineering-spatial", bridge)
+        self.assertIn("position_m", bridge)
+        self.assertIn("velocity_mps", bridge)
+        self.assertIn("spatialForSample(wallNow)", bridge)
+        self.assertIn("spatialAttachedCount", bridge)
+        self.assertIn("U2 Mod Loader", popup)
+
     def test_server_prefers_per_sample_vehicle_identity(self) -> None:
         server = (APP_ROOT / "service" / "server.py").read_text(encoding="utf-8")
         self.assertIn('sample_key=s.get("carKey")', server)

@@ -56,7 +56,8 @@ CREATE TABLE IF NOT EXISTS samples(
  front_grip REAL, rear_grip REAL, front_susp REAL, rear_susp REAL, ground_count INTEGER,
  surface TEXT, wet REAL, rain REAL, cover REAL, map TEXT, track INTEGER, area TEXT, camera TEXT,
  race_kind TEXT, drift_handling TEXT, input_device TEXT, episode_id INTEGER,
- quality_eligible INTEGER NOT NULL DEFAULT 0, quality_reason TEXT NOT NULL DEFAULT 'legacy-no-quality-filter');
+ quality_eligible INTEGER NOT NULL DEFAULT 0, quality_reason TEXT NOT NULL DEFAULT 'legacy-no-quality-filter',
+ spatial_json TEXT NOT NULL DEFAULT '{}', spatial_keys_json TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX IF NOT EXISTS idx_samples_session ON samples(session_id, received_at);
 CREATE INDEX IF NOT EXISTS idx_samples_config ON samples(config_id, received_at);
 CREATE TABLE IF NOT EXISTS episodes(
@@ -121,7 +122,7 @@ class Store:
         # Additive-only migrations: preserve all existing sessions, samples and configs.
         migrations = {
             "configs": {"info_json": "TEXT NOT NULL DEFAULT '{}'", "build_hash": "TEXT NOT NULL DEFAULT 'legacy-unknown'", "stance_json": "TEXT NOT NULL DEFAULT '{}'"},
-            "samples": {"quality_eligible": "INTEGER NOT NULL DEFAULT 0", "quality_reason": "TEXT NOT NULL DEFAULT 'legacy-no-quality-filter'"},
+            "samples": {"quality_eligible": "INTEGER NOT NULL DEFAULT 0", "quality_reason": "TEXT NOT NULL DEFAULT 'legacy-no-quality-filter'", "spatial_json": "TEXT NOT NULL DEFAULT '{}'", "spatial_keys_json": "TEXT NOT NULL DEFAULT '[]'},
             "episodes": {"area": "TEXT", "camera": "TEXT", "race_kind": "TEXT", "input_device": "TEXT"},
             "drive_samples": {"feed_probe_json": "TEXT NOT NULL DEFAULT '[]'"},
         }
@@ -378,8 +379,15 @@ class Store:
                 yaw_d=math.degrees(self._num(self._arr(ang,2),0))
                 steer_deg=math.degrees(self._num(s.get("steerAngle"),0))
                 slip_deg=math.degrees(self._num(s.get("slipAngle"),0))
-                cur=self.db.execute("""INSERT INTO samples(session_id,config_id,received_at,game_time,frame,activity,input_mode,speed_kmh,rpm,gear,throttle,brake,handbrake,clutch,steer,steer_angle_deg,slip_angle_deg,yaw_rate_dps,pitch_rate_dps,roll_rate_dps,lat_g,lon_g,front_slip_lat,rear_slip_lat,front_slip_long,rear_slip_long,front_grip,rear_grip,front_susp,rear_susp,ground_count,surface,wet,rain,cover,map,track,area,camera,race_kind,drift_handling,input_device,episode_id,quality_eligible,quality_reason) VALUES("""+",".join(["?"]*45)+")",
-                    (state["session_id"],config_id,sample_at,self._num(s.get("time")),s.get("frame"),activity,input_mode,speed,self._num(s.get("rpm")),s.get("gear"),self._num(s.get("throttle")),self._num(s.get("brake")),self._num(s.get("handbrake")),self._num(s.get("clutch")),self._num(s.get("steer")),steer_deg,slip_deg,yaw_d,math.degrees(self._num(self._arr(ang,1),0)),math.degrees(self._num(self._arr(ang,0),0)),lat_g,lon_g,fsl,rsl,fslo,rslo,fgr,rgr,fsu,rsu,sum(1 for x in ground if x),surface_now,self._num(s.get("wet")),self._num(s.get("rain")),self._num(s.get("cover")),s.get("map"),s.get("track"),s.get("area"),s.get("camera"),(s.get("race") or {}).get("kind"),(s.get("drift") or {}).get("handling"),(s.get("input") or {}).get("device"),ep_id,quality_eligible,quality_reason))
+                spatial=s.get("_spatial") if isinstance(s.get("_spatial"),dict) else {}
+                spatial_keys=s.get("_spatialKeys") if isinstance(s.get("_spatialKeys"),list) else list(spatial.keys())
+                spatial_payload=json.dumps(spatial,ensure_ascii=False,separators=(",",":"),default=str)
+                if len(spatial_payload)>16384:
+                    spatial_payload="{}"
+                    spatial_keys=[]
+                spatial_keys_payload=json.dumps([str(key)[:160] for key in spatial_keys[:256]],ensure_ascii=False)
+                cur=self.db.execute("""INSERT INTO samples(session_id,config_id,received_at,game_time,frame,activity,input_mode,speed_kmh,rpm,gear,throttle,brake,handbrake,clutch,steer,steer_angle_deg,slip_angle_deg,yaw_rate_dps,pitch_rate_dps,roll_rate_dps,lat_g,lon_g,front_slip_lat,rear_slip_lat,front_slip_long,rear_slip_long,front_grip,rear_grip,front_susp,rear_susp,ground_count,surface,wet,rain,cover,map,track,area,camera,race_kind,drift_handling,input_device,episode_id,quality_eligible,quality_reason,spatial_json,spatial_keys_json) VALUES("""+",".join(["?"]*47)+")",
+                    (state["session_id"],config_id,sample_at,self._num(s.get("time")),s.get("frame"),activity,input_mode,speed,self._num(s.get("rpm")),s.get("gear"),self._num(s.get("throttle")),self._num(s.get("brake")),self._num(s.get("handbrake")),self._num(s.get("clutch")),self._num(s.get("steer")),steer_deg,slip_deg,yaw_d,math.degrees(self._num(self._arr(ang,1),0)),math.degrees(self._num(self._arr(ang,0),0)),lat_g,lon_g,fsl,rsl,fslo,rslo,fgr,rgr,fsu,rsu,sum(1 for x in ground if x),surface_now,self._num(s.get("wet")),self._num(s.get("rain")),self._num(s.get("cover")),s.get("map"),s.get("track"),s.get("area"),s.get("camera"),(s.get("race") or {}).get("kind"),(s.get("drift") or {}).get("handling"),(s.get("input") or {}).get("device"),ep_id,quality_eligible,quality_reason,spatial_payload,spatial_keys_payload))
                 sample_id=cur.lastrowid
                 # A driving run is a continuous trip. It ends only after the car
                 # has remained below 3.5 km/h for 3.5 real seconds.
@@ -393,16 +401,13 @@ class Store:
                     self.db.execute("""UPDATE drive_runs SET sample_count=sample_count+1,
                         ended_at=?,duration_s=MAX(0,?-started_at) WHERE id=?""",
                         (sample_at,sample_at,state["run_id"]))
-                    spatial=s.get("_spatial") or {}
-                    spatial_keys=s.get("_spatialKeys") or list(spatial.keys())
                     feed_probe=s.get("_feedProbe") or []
                     self.db.execute("""INSERT INTO drive_samples(run_id,sample_id,config_id,recorded_at,game_time,
                         speed_kmh,steer_angle_deg,slip_angle_deg,yaw_rate_dps,lat_g,quality_eligible,
                         quality_reason,spatial_json,spatial_keys_json,feed_probe_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                         (state["run_id"],sample_id,config_id,sample_at,self._num(s.get("time")),speed,steer_deg,
                          slip_deg,yaw_d,lat_g,quality_eligible,quality_reason,
-                         json.dumps(spatial,ensure_ascii=False,separators=(",",":"),default=str),
-                         json.dumps(spatial_keys,ensure_ascii=False),
+                         spatial_payload, spatial_keys_payload,
                          json.dumps(feed_probe,ensure_ascii=False,separators=(",",":"),default=str)))
                 elif state.get("run_id"):
                     if state.get("stopped_since") is None:

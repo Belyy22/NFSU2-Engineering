@@ -1,0 +1,32 @@
+NFSU2 ENGINEERING — COMPLEMENTO ESPACIAL PARA U2 MOD LOADER
+
+Qué hace
+- Lee game.carPos() (metros), game.carVel() (m/s), game.carRows() y game.carForward().
+- Publica instantáneas de solo lectura para NFSU2 Engineering.
+- No modifica memoria, física, controles ni reglajes del juego.
+- La posición usa el sistema mundial del juego (Z hacia arriba).
+
+Instalación
+1. Cierra la pestaña de nfsu2.xyz.
+2. Abre la carpeta donde está instalado U2 Mod Loader (la que contiene manifest.json).
+3. Copia nfsu2-engineering-spatial.js dentro de la carpeta mods.
+4. Abre manifest.json con un editor de texto.
+5. En la lista "js", agrega "mods/nfsu2-engineering-spatial.js" después de "loader.js".
+   No borres ni reemplaces las entradas que ya existen.
+6. Guarda manifest.json.
+7. En chrome://extensions, pulsa Recargar en U2 Mod Loader.
+8. Recarga la pestaña de nfsu2.xyz.
+9. Abre el panel de U2 Mod Loader (Alt+Shift+M) y verifica que aparezca
+   "NFSU2 Engineering: spatial capture" activado.
+
+Después
+- Deja activado el complemento mientras juegas.
+- El popup de NFSU2 Engineering Local debe indicar que hay muestras con posición asociada.
+- Si no aparece, no borres ni alteres la base de datos; revisaremos el diagnóstico.
+
+Importante
+- Este complemento es independiente de NFSU2 Engineering Local Bridge.
+- No reemplaza U2 Mod Loader ni la extensión Bridge.
+- La posición se sincroniza con la muestra Revived más cercana dentro de 250 ms.
+- La edad de cada asociación queda guardada para poder auditarla.
+- No se inventa una ubicación si la fuente espacial no está disponible.
