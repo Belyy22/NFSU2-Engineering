@@ -170,3 +170,104 @@ def summarize_interactions(samples: Iterable[Mapping[str, Any]],
             "Prediction confidence is intentionally not calculated by this module.",
         ],
     }
+
+
+def segment_interaction_windows(samples: Iterable[Mapping[str, Any]],
+                                max_speed_reference_kmh: float,
+                                micro_fraction: float = 1 / 20,
+                                max_gap_seconds: float = 0.35) -> list[dict[str, Any]]:
+    """Build short temporal windows without requiring stable steering or grip.
+
+    A window ends when the control combination, relative speed bin, episode,
+    surface/device context changes, or the sample gap exceeds max_gap_seconds.
+    The result preserves direction changes and response evolution so later
+    models can inspect corrections and slip growth instead of only averages.
+    """
+    ordered = sorted(
+        (sample for sample in samples if isinstance(sample, Mapping)),
+        key=lambda sample: _number(sample.get("received_at")) or 0.0,
+    )
+    windows: list[list[Mapping[str, Any]]] = []
+    current: list[Mapping[str, Any]] = []
+    current_key: tuple[Any, ...] | None = None
+    previous_at: float | None = None
+
+    for sample in ordered:
+        partition = speed_partition(
+            sample.get("speed_kmh"), max_speed_reference_kmh, micro_fraction
+        )
+        if partition is None:
+            if current:
+                windows.append(current)
+                current = []
+            current_key = None
+            previous_at = None
+            continue
+        timestamp = _number(sample.get("received_at"))
+        key = (
+            sample.get("episode_id"),
+            partition["micro_index"],
+            control_signature(sample),
+            sample.get("surface") or "unknown",
+            sample.get("input_device") or "unknown",
+        )
+        gap = (timestamp - previous_at) if timestamp is not None and previous_at is not None else 0.0
+        if current and (key != current_key or gap < 0 or gap > max_gap_seconds):
+            windows.append(current)
+            current = []
+        current.append(sample)
+        current_key = key
+        previous_at = timestamp
+
+    if current:
+        windows.append(current)
+
+    output = []
+    for rows in windows:
+        first, last = rows[0], rows[-1]
+        times = [_number(row.get("received_at")) for row in rows]
+        valid_times = [value for value in times if value is not None]
+        duration = max(0.0, valid_times[-1] - valid_times[0]) if len(valid_times) > 1 else 0.0
+        slips = [_number(row.get("slip_angle_deg")) for row in rows]
+        slips = [value for value in slips if value is not None]
+        steer_values = [_number(row.get("steer")) for row in rows]
+        steer_values = [value for value in steer_values if value is not None]
+        reversals = sum(
+            1 for left, right in zip(steer_values, steer_values[1:])
+            if abs(left) >= STEER_THRESHOLD and abs(right) >= STEER_THRESHOLD
+            and left * right < 0
+        )
+        start_speed = _number(first.get("speed_kmh"))
+        end_speed = _number(last.get("speed_kmh"))
+        output.append({
+            "episode_id": first.get("episode_id"),
+            "sample_count": len(rows),
+            "duration_s": duration,
+            "speed_band": speed_partition(
+                first.get("speed_kmh"), max_speed_reference_kmh, micro_fraction
+            )["broad_band"],
+            "micro_index": speed_partition(
+                first.get("speed_kmh"), max_speed_reference_kmh, micro_fraction
+            )["micro_index"],
+            "control_signature": control_signature(first),
+            "surface": first.get("surface") or "unknown",
+            "input_device": first.get("input_device") or "unknown",
+            "start_speed_kmh": start_speed,
+            "end_speed_kmh": end_speed,
+            "speed_delta_kmh": (
+                end_speed - start_speed
+                if start_speed is not None and end_speed is not None else None
+            ),
+            "avg_abs_yaw_rate_dps": _absolute_mean(rows, "yaw_rate_dps"),
+            "avg_abs_slip_angle_deg": _absolute_mean(rows, "slip_angle_deg"),
+            "slip_start_deg": slips[0] if slips else None,
+            "slip_end_deg": slips[-1] if slips else None,
+            "slip_delta_deg": slips[-1] - slips[0] if len(slips) >= 2 else None,
+            "steering_direction_reversals": reversals,
+            "high_slip_or_yaw_observed": any(
+                abs(_number(row.get("slip_angle_deg")) or 0) >= 30
+                or abs(_number(row.get("yaw_rate_dps")) or 0) >= 90
+                for row in rows
+            ),
+        })
+    return output
