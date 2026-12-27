@@ -55,3 +55,10 @@ Todos los cambios relevantes del proyecto se documentarán aquí.
 
 ### Status
 - Documentación aprobada y registrada. No implica que los módulos descritos ya estén implementados o validados.
+
+### Documentation follow-up
+- Updated `docs/AI-HANDOFF.md` to require reading APP-GOALS first and preserve the approved decisions for future contributors and AIs.
+- Updated `docs/LEARNING-AND-QUALITY.md` with response-based comparability, non-filtered intentional drift, three analysis scales and prediction-only confidence.
+- Updated `docs/SPATIAL-ROADMAP.md` and `docs/ARCHITECTURE.md` to align map, route analysis and evidence semantics with the approved goals.
+- Reorganized `ROADMAP.md` into dependencies and implementation stages. Pending features remain explicitly marked as not implemented.
+- Documentation-only follow-up; no application code, local database or user data was modified.
