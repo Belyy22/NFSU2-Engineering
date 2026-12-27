@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "fix/**"
+      - "feature/**"
       - "belyy22-nfsu2-source-import"
   pull_request:
     branches:
