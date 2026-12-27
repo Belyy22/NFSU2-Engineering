@@ -70,7 +70,7 @@ class LocalApiSecurityTests(unittest.TestCase):
         endpoints = (
             "/api/summary", "/api/sessions", "/api/configs", "/api/episodes",
             "/api/current", "/api/maps", "/api/runs", "/api/run?id=1",
-            "/api/learning", "/api/changes",
+            "/api/learning", "/api/interactions", "/api/changes",
         )
         for endpoint in endpoints:
             with self.subTest(endpoint=endpoint, case="cross-site"):
@@ -204,6 +204,55 @@ class LocalApiSecurityTests(unittest.TestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual(payload["baseline"]["vehicle_key"], vehicle_key)
 
+
+    def test_interaction_report_uses_stored_samples_and_separates_configs(self):
+        config_id, vehicle_key = self.create_test_config()
+        now = time.time()
+        with server.STORE.db:
+            vehicle_id = server.STORE.db.execute(
+                "SELECT id FROM vehicles WHERE vehicle_key=?", (vehicle_key,)
+            ).fetchone()["id"]
+            second_config = server.STORE.db.execute(
+                """INSERT INTO configs(config_hash,vehicle_id,profile,sliders_json,dyno_custom,
+                   build_hash,stance_json,created_at,first_seen,last_seen)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (vehicle_key + "-second", vehicle_id, "circuit",
+                 json.dumps({"frontSprings": 0.2, "rearSprings": 0.0}),
+                 0, "test-build", "{}", now, now, now),
+            ).lastrowid
+            session_id = server.STORE.db.execute(
+                """INSERT INTO sessions(started_at,vehicle_id,start_config_id,last_seen)
+                   VALUES(?,?,?,?)""",
+                (now, vehicle_id, config_id, now),
+            ).lastrowid
+            for i, (cfg, episode, speed, slip) in enumerate((
+                (config_id, 101, 150.0, 72.0),
+                (config_id, 101, 151.0, 78.0),
+                (second_config, 202, 150.0, 18.0),
+                (second_config, 202, 151.0, 20.0),
+            )):
+                server.STORE.db.execute(
+                    """INSERT INTO samples(session_id,config_id,received_at,episode_id,
+                       speed_kmh,steer,throttle,brake,handbrake,clutch,steer_angle_deg,
+                       slip_angle_deg,yaw_rate_dps,lat_g,front_slip_lat,rear_slip_lat,
+                       surface,input_device,quality_eligible,quality_reason)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (session_id, cfg, now + i * 0.1, episode, speed, 0.7, 0.6,
+                     0.0, 0.0, 0.0, 34.0, slip, 105.0, 1.2, 0.2, 0.4,
+                     "asphalt", "keyboard", 1, "valid"),
+                )
+        report = server.STORE.interaction_report()
+        self.assertTrue(report["available"])
+        self.assertEqual(report["analyzed_sample_count"], 4)
+        self.assertEqual(report["summary"]["group_count"], 2)
+        self.assertEqual(
+            {row["config_hash"] for row in report["summary"]["groups"]},
+            {vehicle_key + "-hash", vehicle_key + "-second"},
+        )
+        self.assertTrue(any(row["contains_high_slip_or_yaw"]
+                            for row in report["summary"]["groups"]))
+        self.assertEqual(len(report["windows"]), 2)
+        self.assertEqual(report["reference_source"], "maximum_observed_in_database")
 
 
 def tearDownModule() -> None:
