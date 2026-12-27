@@ -204,10 +204,14 @@ def segment_interaction_windows(samples: Iterable[Mapping[str, Any]],
             previous_at = None
             continue
         timestamp = _number(sample.get("received_at"))
+        signature = control_signature(sample)
+        # Keep a steering reversal inside one window so it can be measured as
+        # a correction; direction remains available in the raw samples.
+        window_signature = signature.replace("steer-left", "steer").replace("steer-right", "steer")
         key = (
             sample.get("episode_id"),
             partition["micro_index"],
-            control_signature(sample),
+            window_signature,
             sample.get("surface") or "unknown",
             sample.get("input_device") or "unknown",
         )
@@ -249,7 +253,17 @@ def segment_interaction_windows(samples: Iterable[Mapping[str, Any]],
             "micro_index": speed_partition(
                 first.get("speed_kmh"), max_speed_reference_kmh, micro_fraction
             )["micro_index"],
-            "control_signature": control_signature(first),
+            "control_signature": key[2],
+            "steering_start_direction": (
+                "left" if (_number(first.get("steer")) or 0) < -STEER_THRESHOLD
+                else "right" if (_number(first.get("steer")) or 0) > STEER_THRESHOLD
+                else "neutral"
+            ),
+            "steering_end_direction": (
+                "left" if (_number(last.get("steer")) or 0) < -STEER_THRESHOLD
+                else "right" if (_number(last.get("steer")) or 0) > STEER_THRESHOLD
+                else "neutral"
+            ),
             "surface": first.get("surface") or "unknown",
             "input_device": first.get("input_device") or "unknown",
             "start_speed_kmh": start_speed,
