@@ -35,7 +35,7 @@ def speed_partition(speed_kmh: Any, max_speed_reference_kmh: Any,
     """Return broad and fine speed bands relative to a vehicle reference.
 
     Broad bands divide the reference maximum into thirds. Fine bins default
-    to 1/60 of the reference (5%); they are not fixed km/h bins and therefore
+    to 1/20 of the reference (5%); they are not fixed km/h bins and therefore
     scale with the vehicle. Speeds above the reference are retained and marked.
     """
     speed = _number(speed_kmh)
