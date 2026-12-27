@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.7.0-alpha] — Integración espacial inicial
+
+### Added
+- Complemento de solo lectura para U2 Mod Loader: captura posición mundial, vector velocidad y orientación mediante la API documentada.
+- Canal `window.postMessage` entre el complemento U2 Mod Loader y el puente local, con emparejamiento temporal de hasta 250 ms.
+- Diagnóstico de instantáneas recibidas y muestras con posición asociada en el popup de la extensión.
+- Persistencia aditiva de JSON espacial y rutas de campos en cada muestra SQLite y en `drive_samples`.
+- Prueba de integración para verificar la persistencia de coordenadas y su separación respecto del reglaje Dyno.
+
+### Semantics
+- `profile` representa el reglaje Dyno activo (Drift, Circuit, etc.); no representa mapa, zona ni actividad.
+- Las coordenadas se conservan como observaciones en bruto hasta validar el movimiento, orientación y sincronización en el juego.
+
+### Validation pending
+- Instalar el complemento en la carpeta de U2 Mod Loader y comprobarlo en conducción real.
+- Validar que posición, vector velocidad y orientación cambian de forma coherente y que la edad de asociación se mantiene dentro del margen.
+
+
 ## En desarrollo — revisión de Interacciones
 
 - La vista enumera los vehículos históricos desde SQLite y permite elegir uno; no introduce un selector manual de perfiles.

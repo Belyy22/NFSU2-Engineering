@@ -64,6 +64,20 @@ El índice de confianza mostrado junto a una predicción mide exclusivamente la 
 
 No presentar predicciones como simulación física exacta ni afirmar causalidad sin experimento adecuado.
 
+## Fuente U2 Mod Loader: integración inicial
+
+El complemento `application/integrations/u2-modloader/nfsu2-engineering-spatial.js` registra un mod de solo lectura mediante `U2ML.register`. Publica instantáneas con:
+- posición mundial `game.carPos()`, en metros;
+- vector de velocidad `game.carVel()`, en m/s;
+- orientación `game.carRows()` y vector frontal `game.carForward()`;
+- estado de mundo/conducción, flujo, estado de carrera y origen del frame.
+
+El puente de Engineering recibe esas instantáneas mediante `window.postMessage`, las empareja con la muestra Revived temporalmente más cercana (máximo 250 ms) y guarda la procedencia y edad de la asociación. El servidor persiste el objeto espacial en cada muestra y en `drive_samples`. Las coordenadas se describen como metros en el mundo con Z hacia arriba, según la API documentada del Mod Loader.
+
+El campo `profile` sigue representando el reglaje Dyno activo (por ejemplo, Drift o Circuit). No identifica mapa, zona ni tipo de actividad. Mapa/zona y tipo de carrera continúan siendo campos independientes del feed; las coordenadas permitirán construir una referencia espacial cuando se validen con recorridos reales.
+
+**Estado:** código inicial implementado; requiere instalar el complemento en U2 Mod Loader y validar en el juego que las posiciones cambian coherentemente, que velocidad y orientación coinciden con el vehículo y que la asociación temporal se mantiene dentro del margen. Hasta entonces, las coordenadas son datos observados en bruto, no un mapa validado.
+
 ## Dependencias y validación
 
 La API espacial de U2 Mod Loader debe validarse antes de usar datos: nombres de campos, unidades, orden de ejes, sistema de coordenadas, orientación y sincronización temporal. No inventar posiciones a partir de aceleración, yaw o ángulo de dirección.

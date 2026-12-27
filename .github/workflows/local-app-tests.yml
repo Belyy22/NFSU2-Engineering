@@ -45,6 +45,7 @@ jobs:
           node --check application/extension/popup.js
           node --check application/extension/service-worker.js
           node --check application/service/dashboard/app.js
+          node --check application/integrations/u2-modloader/nfsu2-engineering-spatial.js
 
   isolated-test-package:
     runs-on: windows-latest
@@ -58,9 +59,12 @@ jobs:
           $package = Join-Path $env:RUNNER_TEMP "NFSU2-Engineering-Test-Package"
           New-Item -ItemType Directory -Force -Path (Join-Path $package "service") | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $package "extension") | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $package "u2-modloader-addon") | Out-Null
           Copy-Item "application/service/*" (Join-Path $package "service") -Recurse -Force
           Copy-Item "application/extension/manifest.json" (Join-Path $package "extension") -Force
           Copy-Item "application/VERSION.txt" $package -Force
+          Copy-Item "application/integrations/u2-modloader/nfsu2-engineering-spatial.js" (Join-Path $package "u2-modloader-addon") -Force
+          Copy-Item "application/integrations/u2-modloader/INSTALL.txt" (Join-Path $package "u2-modloader-addon") -Force
 
           # The server reads the extension manifest only to derive its trusted origin.
           # The browser extension itself is not installed or replaced by this package.
@@ -113,8 +117,9 @@ jobs:
           5. Abre http://127.0.0.1:8765 en el navegador.
 
           IMPORTANTE:
-          - Este paquete contiene el servicio, el dashboard y el manifest de identidad.
-          - El manifest solo permite derivar el origen confiable; no instala ni reemplaza la extensión.
+          - Este paquete contiene el servicio, el dashboard, el manifest de identidad y el complemento espacial para U2 Mod Loader.
+          - El complemento espacial se instala manualmente siguiendo u2-modloader-addon\\INSTALL.txt.
+          - El manifest de identidad solo permite derivar el origen confiable; no instala ni reemplaza la extensión Bridge.
           - Usa la base aislada ubicada bajo %TEMP%.
           - No guarda ni altera la base normal de %LOCALAPPDATA%.
           - No pulses "Guardar Default de fábrica" salvo que el auto

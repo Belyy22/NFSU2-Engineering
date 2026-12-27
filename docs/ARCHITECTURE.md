@@ -54,11 +54,13 @@ Las migraciones deben ser aditivas cuando sea posible, con copia de seguridad pr
 
 Juego → puente de telemetría → servicio local → SQLite → API local → dashboard
 
-Para datos espaciales, se prevé una segunda fuente complementaria:
+Para datos espaciales, existe un complemento independiente de U2 Mod Loader:
 
-U2 Mod Loader → módulo de lectura espacial → puente local → servicio
+U2 Mod Loader (mod de solo lectura) → `window.postMessage` → puente local → servicio → SQLite
 
-La integración debe ser de sólo lectura dentro del juego. No debe modificar física, memoria de juego ni controles.
+El complemento lee posición mundial en metros, velocidad vectorial en m/s y orientación. El puente conserva instantáneas recientes y las asocia a cada muestra Revived por cercanía temporal (hasta 250 ms); registra también la edad de la asociación. El servidor conserva el JSON espacial tanto en `samples` como en `drive_samples`. La integración no modifica memoria, física, controles ni reglajes del juego.
+
+El campo `profile` identifica el reglaje Dyno activo (Drift, Circuit, etc.), no el lugar ni la modalidad de actividad. Mapa, zona, pista y tipo de carrera son dimensiones separadas.
 
 La versión importada sólo inspecciona campos candidatos del feed para diagnóstico. La API espacial de U2 Mod Loader no está integrada todavía.
 

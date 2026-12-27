@@ -11,7 +11,8 @@ La dirección del producto está fijada en [docs/APP-GOALS.txt](docs/APP-GOALS.t
 - [x] Incorporar banco inicial de configuración Default explícita e inmutable por vehículo/paquete/perfil en rama de desarrollo.
 - [x] Aprobar y documentar objetivos de producto, tres escalas de análisis y confianza predictiva.
 - [ ] Validar la instalación estable y conservar la base de datos real del usuario mediante backup antes de cualquier migración.
-- [ ] Integrar U2 Mod Loader y validar posición, vector velocidad y orientación.
+- [x] Implementar el canal de solo lectura U2 Mod Loader → puente local y persistencia espacial por muestra.
+- [ ] Instalar el complemento en el U2 Mod Loader del usuario y validar posición, vector velocidad, orientación y sincronización en el juego.
 - [ ] Completar y validar el microanálisis por interacción y bandas de velocidad.
   - [x] Crear primitivas para bandas relativas del 5%, controles combinados, ventanas temporales, evolución de slip/velocidad y correcciones de dirección.
   - [x] Consultar SQLite sin modificar registros y exponer un endpoint local protegido por el origen del dashboard.
@@ -54,10 +55,13 @@ La rama `feature/default-baseline-tuning-lab` contiene la base de Default explí
 
 La telemetría previa no confirmó coordenadas del vehículo. Los objetos de posición del feed que aparecieron en cero no son coordenadas válidas del automóvil.
 
-El usuario confirmó que U2 Mod Loader está instalado y funciona. Los nombres candidatos de API incluyen:
+El usuario confirmó que U2 Mod Loader está instalado y funciona. El complemento de integración ya usa las APIs documentadas:
 - `game.carPos()` — posición del vehículo.
 - `game.carVel()` — vector de velocidad.
-- `game.carRows()` y/o `game.carForward()` — orientación.
+- `game.carRows()` — matriz de orientación.
+- `game.carForward()` — vector frontal del vehículo.
+
+El campo `profile` identifica el reglaje Dyno activo; no debe usarse para inferir mapa, zona o actividad. La posición espacial se conserva separada del contexto de carrera.
 
 Validar nombres, unidades, orden de ejes, coordenadas y sincronización temporal antes de usar los datos. Mantener separadas orientación y dirección real de movimiento.
 
