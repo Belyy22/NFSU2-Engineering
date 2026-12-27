@@ -39,3 +39,19 @@ Todos los cambios relevantes del proyecto se documentarán aquí.
 ### Validation
 - GitHub Actions en Windows: 14 pruebas aprobadas; manifest JSON, sincronización de versión y sintaxis de los cuatro archivos JavaScript aprobadas.
 - La validación automatizada usa directorios temporales; no prueba todavía la instalación ni la captura en el juego del usuario.
+
+## [Documentación de objetivos y arquitectura de análisis] — 2026-12-27
+
+### Added
+- `docs/APP-GOALS.txt`: objetivos normativos aprobados por el usuario; sus modificaciones requieren consentimiento explícito.
+- Definición de tres escalas de análisis: microanálisis, macroanálisis y largo plazo.
+- Reglas para medir estabilidad, derrape y control sin filtrar maniobras intencionales por inestabilidad.
+- Definición de confianza exclusivamente predictiva, con pruebas independientes, consistencia, cobertura y validación posterior.
+- Objetivos para mapa espacial, análisis de recorridos, optimizador de caja de cambios e interfaz minimalista con evidencia desplegable.
+
+### Changed
+- `docs/TUNING-LAB.md`: reemplaza la estabilidad de entrada como requisito por comparación condicionada a estado inicial y controles; distingue resultados observados, asociaciones, predicciones y validaciones.
+- README: enlaza el documento normativo y resume las escalas y módulos objetivo.
+
+### Status
+- Documentación aprobada y registrada. No implica que los módulos descritos ya estén implementados o validados.
