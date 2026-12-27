@@ -31,7 +31,7 @@ def _mean(values: Iterable[float]) -> float | None:
 
 
 def speed_partition(speed_kmh: Any, max_speed_reference_kmh: Any,
-                    micro_fraction: float = 1 / 60) -> dict[str, Any] | None:
+                    micro_fraction: float = 1 / 20) -> dict[str, Any] | None:
     """Return broad and fine speed bands relative to a vehicle reference.
 
     Broad bands divide the reference maximum into thirds. Fine bins default
