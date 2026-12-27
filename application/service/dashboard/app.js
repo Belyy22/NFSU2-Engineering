@@ -140,13 +140,17 @@ function spatialTrajectorySvg(samples,currentIndex){
  const xy=p=>[ox+(Number(p[0])-minX)*scale,500-(oy+(Number(p[1])-minY)*scale)];
  const path=valid.map(x=>{const q=xy(x.p);return q.map(v=>v.toFixed(2)).join(',')}).join(' ');
  const current=valid.reduce((best,x)=>Math.abs(x.i-currentIndex)<Math.abs(best.i-currentIndex)?x:best,valid[0]);
- const q=xy(current.p),f=current.s.forward;
- let arrow='';
- if(Array.isArray(f)&&f.length===3&&f.every(v=>Number.isFinite(Number(v)))){
+ const q=xy(current.p),f=current.s.forward,v=current.s.velocity_mps;
+ let arrows='';
+ if(Array.isArray(f)&&f.length===3&&f.every(n=>Number.isFinite(Number(n)))){
   const fx=Number(f[0]),fy=Number(f[1]),n=Math.hypot(fx,fy);
-  if(n>.01){const ex=q[0]+fx/n*24,ey=q[1]-fy/n*24;arrow=`<line x1="${q[0]}" y1="${q[1]}" x2="${ex}" y2="${ey}" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>`;}
+  if(n>.01){const ex=q[0]+fx/n*27,ey=q[1]-fy/n*27;arrows+=`<line x1="${q[0]}" y1="${q[1]}" x2="${ex}" y2="${ey}" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>`;}
  }
- return `<svg class="spatial-trajectory" viewBox="0 0 1000 500" role="img" aria-label="Trayectoria espacial real en coordenadas XY"><polyline points="${path}" fill="none" stroke="#43c5ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="${q[0]}" cy="${q[1]}" r="8" fill="#fbbf24" stroke="#111827" stroke-width="3"/>${arrow}<text x="18" y="28" fill="#94a3b8" font-size="17">Plano XY · metros · ${valid.length} posiciones</text></svg>`;
+ if(Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(Number(n)))){
+  const vx=Number(v[0]),vy=Number(v[1]),n=Math.hypot(vx,vy);
+  if(n>.2){const ex=q[0]+vx/n*38,ey=q[1]-vy/n*38;arrows+=`<line x1="${q[0]}" y1="${q[1]}" x2="${ex}" y2="${ey}" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 3"/>`;}
+ }
+ return `<svg class="spatial-trajectory" viewBox="0 0 1000 500" role="img" aria-label="Trayectoria espacial real en coordenadas XY"><polyline points="${path}" fill="none" stroke="#43c5ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="${q[0]}" cy="${q[1]}" r="8" fill="#fbbf24" stroke="#111827" stroke-width="3"/>${arrows}<text x="18" y="28" fill="#94a3b8" font-size="17">Plano XY · metros · ${valid.length} posiciones</text><text x="18" y="54" fill="#fbbf24" font-size="15">— Orientación</text><text x="165" y="54" fill="#34d399" font-size="15">- - Movimiento</text></svg>`;
 }
 function renderRunFrame(){
  const d=runState.detail;if(!d)return;
