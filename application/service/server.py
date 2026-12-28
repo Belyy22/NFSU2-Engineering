@@ -1394,7 +1394,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/assets/"):
             name=Path(path).name; f=STATIC_DIR/name
             if f.exists() and f.is_file():
-                data=f.read_bytes(); self.send_response(200); self.send_header("Content-Type", "text/javascript; charset=utf-8" if f.suffix==".js" else "text/css; charset=utf-8"); self.send_header("Content-Length",str(len(data))); self.end_headers(); self.wfile.write(data); return
+                data=f.read_bytes(); self.send_response(200); self.send_header("Content-Type", "text/javascript; charset=utf-8" if f.suffix==".js" else "image/svg+xml; charset=utf-8" if f.suffix==".svg" else "text/css; charset=utf-8"); self.send_header("Content-Length",str(len(data))); self.end_headers(); self.wfile.write(data); return
         return self._json(404,{"error":"not found"})
     def do_POST(self):
         path=urlparse(self.path).path
