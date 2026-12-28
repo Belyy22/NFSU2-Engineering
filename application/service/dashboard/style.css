@@ -88,3 +88,23 @@
 .learning-detail .panel-head p{max-width:720px;line-height:1.5}
 .learning-coverage-grid .learning-category{min-width:0}
 @media(max-width:680px){.learning-param-card{min-height:108px}}
+
+
+/* Learning cards: expand in place, keeping the detail attached to its parameter. */
+.learning-param-shell{min-width:0;transition:grid-column .25s ease}
+.learning-param-shell.expanded{grid-column:1/-1}
+.learning-param-card{transform:translateZ(0);transition:background .28s ease,border-color .28s ease,box-shadow .35s ease,transform .35s cubic-bezier(.2,.8,.2,1)}
+.learning-param-card.selected{box-shadow:0 10px 28px rgba(0,0,0,.18),inset 0 0 0 1px rgba(112,177,235,.5);transform:scale(1.008)}
+.learning-inline-detail{max-height:0;opacity:0;overflow:hidden;transform:translateY(-7px);transition:max-height .48s cubic-bezier(.22,.75,.25,1),opacity .3s ease,transform .42s cubic-bezier(.22,.75,.25,1)}
+.learning-param-shell.expanded .learning-inline-detail{max-height:900px;opacity:1;transform:translateY(0)}
+.learning-inline-detail-inner{padding-top:10px}
+.learning-inline-detail-card{margin:0;padding:16px;border-color:rgba(91,145,195,.38);background:linear-gradient(145deg,rgba(14,27,45,.98),rgba(9,18,31,.98));box-shadow:0 14px 34px rgba(0,0,0,.16)}
+.learning-detail-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:15px}
+.learning-detail-stats>div{min-width:0;padding:11px 12px;border:1px solid rgba(100,133,170,.2);border-radius:9px;background:rgba(27,46,69,.42)}
+.learning-detail-stats small{display:block;color:#91a5bd;font-size:10px;margin-bottom:5px}
+.learning-detail-stats strong{display:block;color:#e8f2ff;font-size:19px;line-height:1.2;font-variant-numeric:tabular-nums}
+.learning-detail-stats>div:first-child strong{color:#9bd2ff}
+.learning-inline-detail-card .notice{margin-top:14px;font-size:10px;line-height:1.5}
+.learning-inline-detail-card .learning-confidence{padding-top:10px;border-top:1px solid rgba(100,133,170,.18)}
+@media(max-width:680px){.learning-param-shell.expanded{grid-column:1}.learning-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.learning-inline-detail-card{padding:12px}}
+@media(prefers-reduced-motion:reduce){.learning-param-card,.learning-inline-detail,.learning-inline-detail-inner{transition:none!important;transform:none!important}}
