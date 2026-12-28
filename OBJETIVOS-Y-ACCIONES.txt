@@ -97,3 +97,12 @@ REGLAJES, DEFAULT, UNIDADES Y OPTIMIZADOR
 - «Cambiar Default» requiere una lectura fresca de configuración. La referencia anterior se archiva antes de reemplazarse. Para leer correctamente, salir del Dyno al mundo y esperar una muestra nueva; nunca reemplazar usando un dato viejo.
 - El optimizador futuro de caja recibe relación final y construye automáticamente todas las marchas dentro de los límites del juego, usando curva de torque/potencia y RPM. Entrega una caja completa para copiar, no promete escribir directamente al juego sin API verificada.
 - Cada cambio debe mostrar potencia disponible al cambiar justo antes de la zona roja y a 100 RPM del corte, además de las RPM posteriores al cambio. Aclarar potencia de motor vs fuerza/potencia estimada en rueda.
+
+
+## Actualización: expansión de Aprendizaje y lectura de reglajes en Dyno
+
+- Al abrir un parámetro, su propia tarjeta se expande en el mismo lugar y muestra cobertura, tramos observados y pendientes, episodios y configuraciones. No se crea un panel al pie de la pestaña. La transición es suave y respeta reducción de movimiento del sistema.
+- El HUD Smart Shift v4.3.0 escucha el evento `car-info` independientemente de las muestras `car`. El puente local recibía ese evento, pero sólo lo enviaba junto con muestras de mundo; en Dyno no se generan esas muestras, así que el reglaje quedaba sin persistir.
+- El puente ahora envía actualizaciones `car-info` aunque el lote tenga cero muestras. El servidor conserva el estado más reciente en `live_car_info` y lo muestra como configuración actual durante 30 segundos, sin fabricar muestras, sesiones ni episodios.
+- El botón Cambiar Default valida también la marca temporal de la configuración viva. Los cambios de Dyno no se deben mezclar con telemetría de conducción, aprendizaje de maniobras ni mapas.
+- Validar en el juego: modificar varios sliders y relaciones dentro del Dyno; comprobar que la pestaña Reglajes/actual actualiza valores en vivo y que no aumenta el contador de muestras.
