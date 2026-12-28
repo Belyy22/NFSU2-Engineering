@@ -1,3 +1,11 @@
+## [0.7.0-alpha] — Mapas acumulativos desde recorridos libres
+
+### Fixed
+- La pestaña Mapas y zonas ahora obtiene trazas de las posiciones XYZ persistidas en recorridos completos, incluso cuando el jugador circula en mundo abierto sin iniciar una carrera.
+- Los grupos de mapa se construyen también desde `drive_runs`, no únicamente desde episodios o rutas de carrera.
+- Se muestran las posiciones espaciales observadas y se conserva la ruta oficial del juego como referencia cuando no hay suficientes coordenadas reales.
+- Los registros originales de `drive_samples` no se modifican ni se reducen; solo se limita el número de puntos enviado para la vista previa.
+
 ## [0.7.0-alpha] — Reproducción espacial interpolada
 
 ### Fixed
