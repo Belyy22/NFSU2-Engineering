@@ -165,3 +165,22 @@ No se publica un porcentaje de confianza derivado simplemente de muestras o epis
 Los contadores de calidad y captura se conservan en un panel de desarrollador plegado y solo se consultan cuando el usuario lo solicita. La telemetría sigue capturándose de forma continua, pero la API de cobertura se consulta al abrir Aprendizaje o al pulsar actualizar. El informe analítico completo no debe formar parte del ciclo periódico del dashboard.
 
 La carga de mapas también es bajo demanda: el endpoint /api/maps reconstruye información espacial a partir de registros y no debe ejecutarse cada cinco segundos. El usuario puede abrir Mapas y Zonas para solicitar esa vista, sin interrumpir la captura espacial.
+
+
+## Convenciones de nombres, valores del feed y Default
+
+La interfaz debe usar los nombres que aparecen en el juego, conservando además un nombre breve y comprensible. El nombre de juego es una etiqueta de presentación, no una prueba de que el valor numérico del feed use las mismas unidades. Los valores originales recibidos se conservan sin conversión destructiva.
+
+En particular, los campos de altura delantera/trasera todavía no tienen una conversión verificada entre los valores guardados en `dyno.sliders` y los centímetros que muestra el juego. No asumir que un número como -0.15 o 0.92 representa metros o centímetros. Para resolverlo se debe capturar el mismo vehículo/perfil con varios puntos conocidos del slider y comparar el valor crudo del feed con el valor visible del juego; determinar si la relación es lineal, invertida, desplazada o no lineal; validar en valores intermedios y extremos antes de aplicar una función. Hasta entonces, mostrar el dato como valor reportado por el feed, sin unidad física inventada.
+
+El botón «Cambiar Default» requiere una lectura reciente del juego y confirmación explícita. El Default anterior se archiva en `tuning_baseline_history` antes de reemplazarlo. Si no hay una lectura fresca de la configuración, el botón queda deshabilitado y el servicio rechaza una configuración obsoleta. El juego no siempre emite telemetría de vehículo dentro del Dyno; para guardar la referencia, salir al mundo, esperar una lectura nueva y comprobar que el vehículo/perfil detectado es el correcto.
+
+## Requisitos futuros del optimizador de transmisión y nitro
+
+La caja de cambios se optimiza automáticamente a partir de la relación final elegida por el usuario y los límites reales de sliders del juego. El usuario no debería tener que ajustar manualmente cada marcha. El resultado será una caja completa lista para copiar al juego; no se debe prometer escritura directa al juego mientras no exista una API comprobada que permita aplicarla.
+
+El optimizador debe utilizar relaciones reales por marcha, relación final, RPM de corte, curva de torque/potencia, RPM de potencia máxima y límites de slider. Debe respetar los límites reales y no proponer combinaciones imposibles. El objetivo no es que todas las marchas tengan idéntica potencia, sino mantener el motor en la zona útil y maximizar la fuerza tractora/aceleración disponible sin sacrificar innecesariamente la velocidad final deseada.
+
+Para cada transición debe informar la RPM después del cambio y la potencia disponible en dos escenarios de cambio: (a) justo antes de la zona roja/corte operativo y (b) a 100 RPM por debajo del corte. Expresar la potencia como porcentaje de la potencia máxima medida en la curva del motor, y aclarar si el valor es potencia del motor o potencia estimada en rueda. No confundir el porcentaje de potencia en el punto de cambio con la fuerza tractora de la marcha siguiente.
+
+El nitro tendrá un único panel de análisis de trade-off tiempo ↔ potencia. La calibración es corta (aproximadamente diez puntos de muestra); el panel debe resumir duración, aporte de potencia/torque y compromiso, sin multiplicar pestañas o controles innecesarios.
