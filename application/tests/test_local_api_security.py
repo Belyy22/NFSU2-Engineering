@@ -199,6 +199,19 @@ class LocalApiSecurityTests(unittest.TestCase):
         loaded = server.STORE.get_tuning_baseline(key, "test-build", "circuit")
         self.assertEqual(loaded["id"], baseline["id"])
 
+    def test_tuning_baseline_replacement_archives_previous_default(self):
+        config_id, key = self.create_test_config()
+        original = server.STORE.save_tuning_baseline(config_id)
+        replacement_id, _ = self.create_test_config()
+        replacement = server.STORE.save_tuning_baseline(replacement_id, replace_existing=True)
+        self.assertEqual(replacement["id"], original["id"])
+        self.assertEqual(replacement["source_config_id"], replacement_id)
+        archived = server.STORE.db.execute(
+            "SELECT * FROM tuning_baseline_history WHERE vehicle_key=?", (key,)
+        ).fetchall()
+        self.assertEqual(len(archived), 1)
+        self.assertEqual(archived[0]["source_config_id"], config_id)
+
     def test_tuning_baseline_rejects_unknown_config(self):
         with self.assertRaisesRegex(ValueError, "no existe"):
             server.STORE.save_tuning_baseline(-1)
