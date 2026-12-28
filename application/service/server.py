@@ -480,9 +480,6 @@ class Store:
             FROM configs c JOIN vehicles v ON v.id=c.vehicle_id WHERE c.id=?""",(int(config_id),)).fetchone()
         if not row:
             raise ValueError("La configuración seleccionada ya no existe.")
-        latest=self.db.execute("SELECT config_id,received_at FROM samples ORDER BY received_at DESC LIMIT 1").fetchone()
-        if latest and (int(latest["config_id"])!=int(config_id) or time.time()-float(latest["received_at"])>30):
-            raise ValueError("La configuración no es la última lectura activa. Salí del Dyno, volvé al mundo y esperá una lectura reciente antes de guardar el Default.")
         key=(row["vehicle_key"],row["build_hash"],row["profile"])
         existing=self.db.execute("""SELECT * FROM tuning_baselines
             WHERE vehicle_key=? AND build_hash=? AND profile=?""",key).fetchone()
@@ -1259,6 +1256,12 @@ class Handler(BaseHTTPRequestHandler):
                 body=json.loads(self.rfile.read(length))
                 if not isinstance(body,dict) or body.get("confirm")!="I_CONFIRM_FACTORY_DEFAULT":
                     return self._json(400,{"error":"explicit factory-default confirmation required"})
+                if body.get("source_timestamp") is not None:
+                    latest=STORE.db.execute("SELECT config_id,received_at FROM samples ORDER BY received_at DESC LIMIT 1").fetchone()
+                    if (not latest or int(latest["config_id"])!=int(body.get("config_id") or -1)
+                        or abs(float(latest["received_at"])-float(body["source_timestamp"]))>2
+                        or time.time()-float(latest["received_at"])>30):
+                        return self._json(409,{"error":"La lectura ya no es la configuración activa. Salí del Dyno, volvé al mundo y esperá una muestra reciente antes de cambiar el Default."})
                 baseline=STORE.save_tuning_baseline(body.get("config_id"),replace_existing=body.get("replace") is True)
                 return self._json(200,{"ok":True,"baseline":baseline})
             except ValueError as exc:
