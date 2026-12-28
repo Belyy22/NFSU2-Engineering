@@ -618,8 +618,8 @@ class Store:
         return d
 
     def list_maps(self):
-        # Area/district is descriptive metadata, not map or track identity.
-        # Collapse episodes from all reported areas into one map+track card.
+        # Map cards combine race metadata with actual world traces collected
+        # during every drive run, including free-roam runs without a race route.
         rows=self.db.execute("""WITH latest_routes AS (
               SELECT r.* FROM routes r
               WHERE r.last_seen=(SELECT MAX(r2.last_seen) FROM routes r2 WHERE r2.track_id=r.track_id)
@@ -645,16 +645,79 @@ class Store:
             WHERE NOT EXISTS(SELECT 1 FROM episodes e WHERE CAST(e.track AS TEXT)=r.track_id)
             ORDER BY last_seen DESC LIMIT 200""").fetchall()
         out=[]
+        by_key={}
         for row in rows:
             d=dict(row)
             d["area_list"]=sorted({part.strip() for part in str(d.pop("areas") or "").split(",") if part.strip()})
-            d["area_count"]=len(d["area_list"])
             try: d["route_points"]=json.loads(d.pop("points_json") or "[]")
             except Exception: d["route_points"]=[]
             try: d["sector_fractions"]=json.loads(d.pop("sector_fracs_json") or "[]")
             except Exception: d["sector_fractions"]=[]
+            d["observed_points"]=[]
+            d["observed_trace_samples"]=0
+            by_key[(str(d["map"]),str(d["track"]))]=d
             out.append(d)
-        return out
+
+        # Include drive-run groups even when no episode or race route exists.
+        run_groups=self.db.execute("""SELECT COALESCE(r.map,'(mapa no identificado)') map,
+              COALESCE(CAST(r.track AS TEXT),'—') track,
+              GROUP_CONCAT(DISTINCT NULLIF(r.area,'')) areas,
+              MAX(r.started_at) last_seen,COUNT(DISTINCT r.id) run_count,
+              COUNT(DISTINCT r.session_id) sessions,COUNT(ds.sample_id) run_samples,
+              SUM(CASE WHEN ds.spatial_json!='{}' THEN 1 ELSE 0 END) spatial_samples
+            FROM drive_runs r LEFT JOIN drive_samples ds ON ds.run_id=r.id
+            GROUP BY r.map,r.track ORDER BY last_seen DESC LIMIT 200""").fetchall()
+        for group in run_groups:
+            key=(str(group["map"]),str(group["track"]))
+            d=by_key.get(key)
+            if d is None:
+                d={"map":group["map"],"track":group["track"],"area_list":[],
+                   "track_name":None,"route_length_m":None,"route_reverse":0,"route_closed":0,
+                   "race_kinds":"","episodes":0,"sessions":0,"last_seen":group["last_seen"],
+                   "spatial_samples":0,"route_points":[],"sector_fractions":[],
+                   "observed_points":[],"observed_trace_samples":0}
+                by_key[key]=d
+                out.append(d)
+            d["area_list"]=sorted(set(d.get("area_list",[])) |
+                {part.strip() for part in str(group["areas"] or "").split(",") if part.strip()})
+            d["sessions"]=max(int(d.get("sessions") or 0),int(group["sessions"] or 0))
+            d["last_seen"]=max(float(d.get("last_seen") or 0),float(group["last_seen"] or 0))
+            d["spatial_samples"]=max(int(d.get("spatial_samples") or 0),int(group["spatial_samples"] or 0))
+
+            # Read only persisted U2ML world positions. Keep a bounded preview
+            # for the dashboard; full-resolution samples remain in drive_samples.
+            raw=self.db.execute("""SELECT ds.spatial_json FROM drive_samples ds
+                JOIN drive_runs r ON r.id=ds.run_id
+                WHERE COALESCE(r.map,'(mapa no identificado)')=?
+                  AND COALESCE(CAST(r.track AS TEXT),'—')=?
+                  AND ds.spatial_json!='{}'
+                ORDER BY ds.recorded_at ASC""",key).fetchall()
+            points=[]
+            for item in raw:
+                try:
+                    spatial=json.loads(item["spatial_json"] or "{}")
+                    u2ml=spatial.get("u2ml") if isinstance(spatial,dict) else None
+                    pos=u2ml.get("position_m") if isinstance(u2ml,dict) else None
+                    if isinstance(pos,list) and len(pos)==3:
+                        x=self._num(pos[0]); y=self._num(pos[1])
+                        if x is not None and y is not None:
+                            points.append([x,y])
+                except (TypeError,ValueError,json.JSONDecodeError):
+                    continue
+            d["observed_trace_samples"]=len(points)
+            if len(points)>600:
+                stride=(len(points)-1)/599
+                points=[points[round(i*stride)] for i in range(600)]
+            if len(points)>=2:
+                d["observed_points"]=points
+                d["route_points"]=points
+                d["trace_source"]="U2 Mod Loader · posiciones mundiales observadas"
+            elif d.get("route_points"):
+                d["trace_source"]="Trazado de pista declarado por el juego"
+            else:
+                d["trace_source"]="Sin trayectoria espacial suficiente"
+        out.sort(key=lambda item:float(item.get("last_seen") or 0),reverse=True)
+        return out[:200]
 
     def learning_report(self):
         # One qualified episode is one observation. Short fragments are excluded
