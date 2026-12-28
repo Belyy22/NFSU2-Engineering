@@ -47,3 +47,6 @@
 .spatial-trajectory{display:block;width:100%;height:auto;max-height:360px;margin:0 0 12px;background:radial-gradient(ellipse at 50% 0,#142b45,#08111f 75%);border:1px solid #263b56;border-radius:8px;}
 
 .terrain-legend{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.terrain-legend span{display:inline-flex;align-items:center;gap:4px;color:#94a3b8;font-size:9px}.terrain-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
+
+/* Terrain layer and map enlargement. */
+.route-preview{height:150px;overflow:visible}.route-preview circle{stroke:none}.map-preview-wrap{position:relative}.map-expand{position:absolute;right:7px;top:7px;padding:5px 8px;font-size:9px;opacity:.9}.map-card.expanded{grid-column:span 2}.map-card.expanded .route-preview{height:360px}.map-card.expanded .map-expand{background:#17375c}.spatial-trajectory{min-height:420px}.impact-marker path{filter:drop-shadow(0 0 3px #ef4444)}@media(max-width:900px){.map-card.expanded{grid-column:span 2}.map-card.expanded .route-preview{height:300px}}@media(max-width:680px){.map-card.expanded{grid-column:span 1}.map-card.expanded .route-preview{height:260px}}

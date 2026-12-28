@@ -42,7 +42,7 @@ class SpatialMapGroupingTests(unittest.TestCase):
                 area TEXT, started_at REAL
             );
             CREATE TABLE drive_samples(
-                run_id INTEGER, sample_id INTEGER, recorded_at REAL,
+                run_id INTEGER, sample_id INTEGER, recorded_at REAL, impact INTEGER NOT NULL DEFAULT 0,
                 spatial_json TEXT
             );
         """)

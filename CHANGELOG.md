@@ -1,3 +1,9 @@
+## En desarrollo — mejoras visuales de mapas y recorridos
+- Mapas ampliables por tarjeta.
+- Superficies sin bordes y con suavizado gaussiano leve.
+- X roja en posiciones de impactos fuertes dentro del reproductor de Recorridos.
+- Persistencia aditiva de impacto por muestra.
+
 ## En desarrollo — capa acumulativa de superficies del terreno
 - Persistencia aditiva de `wheels.surface` y `wheels.ground` por muestra.
 - Celdas de mapa de 2 m; carretera/asfalto prevalece visualmente y las superficies secundarias se conservan.

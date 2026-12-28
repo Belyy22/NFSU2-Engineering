@@ -39,3 +39,11 @@ CAPA DE SUPERFICIES Y RELIEVE DEL MAPA
 - Atenuar zonas de menor altura relativa, indicando que Z del vehículo es aproximación y no medición directa del suelo.
 - No inventar huellas individuales: separarlas solo al validar orden de arrays y offsets físicos.
 - Migración aditiva que preserve la base histórica.
+
+
+VISUALIZACIÓN Y MARCAS DE IMPACTO
+---------------------------------
+- Agregar control por tarjeta para ampliar/reducir mapas de la lista.
+- Suavizar la capa de superficies quitando bordes, aumentando el radio y aplicando desenfoque leve, preservando diferencias de color.
+- En Recorridos, marcar con X roja las posiciones XYZ de impactos fuertes. No mostrar estas marcas en Mapas y zonas.
+- Persistir la bandera de impacto por muestra con migración aditiva; no reinterpretar registros históricos.

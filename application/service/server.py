@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS drive_samples(
  sample_id INTEGER NOT NULL REFERENCES samples(id) ON DELETE CASCADE,
  config_id INTEGER NOT NULL REFERENCES configs(id), recorded_at REAL NOT NULL, game_time REAL,
  speed_kmh REAL, steer_angle_deg REAL, slip_angle_deg REAL, yaw_rate_dps REAL,
- lat_g REAL, quality_eligible INTEGER NOT NULL, quality_reason TEXT,
+ lat_g REAL, quality_eligible INTEGER NOT NULL, quality_reason TEXT, impact INTEGER NOT NULL DEFAULT 0,
  spatial_json TEXT NOT NULL DEFAULT '{}', spatial_keys_json TEXT NOT NULL DEFAULT '[]', feed_probe_json TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX IF NOT EXISTS idx_drive_samples_run ON drive_samples(run_id, recorded_at);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -124,7 +124,7 @@ class Store:
             "configs": {"info_json": "TEXT NOT NULL DEFAULT '{}'", "build_hash": "TEXT NOT NULL DEFAULT 'legacy-unknown'", "stance_json": "TEXT NOT NULL DEFAULT '{}'"},
             "samples": {"quality_eligible": "INTEGER NOT NULL DEFAULT 0", "quality_reason": "TEXT NOT NULL DEFAULT 'legacy-no-quality-filter'", "spatial_json": "TEXT NOT NULL DEFAULT '{}'", "spatial_keys_json": "TEXT NOT NULL DEFAULT '[]'", "wheel_surface_json": "TEXT NOT NULL DEFAULT '[]'", "wheel_ground_json": "TEXT NOT NULL DEFAULT '[]'"},
             "episodes": {"area": "TEXT", "camera": "TEXT", "race_kind": "TEXT", "input_device": "TEXT"},
-            "drive_samples": {"feed_probe_json": "TEXT NOT NULL DEFAULT '[]'"},
+            "drive_samples": {"feed_probe_json": "TEXT NOT NULL DEFAULT '[]'", "impact": "INTEGER NOT NULL DEFAULT 0"},
         }
         for table, columns in migrations.items():
             present = {row[1] for row in self.db.execute(f"PRAGMA table_info({table})")}
@@ -412,9 +412,9 @@ class Store:
                     feed_probe=s.get("_feedProbe") or []
                     self.db.execute("""INSERT INTO drive_samples(run_id,sample_id,config_id,recorded_at,game_time,
                         speed_kmh,steer_angle_deg,slip_angle_deg,yaw_rate_dps,lat_g,quality_eligible,
-                        quality_reason,spatial_json,spatial_keys_json,feed_probe_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        quality_reason,impact,spatial_json,spatial_keys_json,feed_probe_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                         (state["run_id"],sample_id,config_id,sample_at,self._num(s.get("time")),speed,steer_deg,
-                         slip_deg,yaw_d,lat_g,quality_eligible,quality_reason,
+                         slip_deg,yaw_d,lat_g,quality_eligible,quality_reason,int(hard_impact),
                          spatial_payload, spatial_keys_payload,
                          json.dumps(feed_probe,ensure_ascii=False,separators=(",",":"),default=str)))
                 elif state.get("run_id"):
@@ -541,7 +541,7 @@ class Store:
         if not run: return None
         samples=self.db.execute("""SELECT ds.recorded_at,ds.game_time,ds.speed_kmh,
             ds.steer_angle_deg,ds.slip_angle_deg,ds.yaw_rate_dps,ds.lat_g,
-            ds.quality_eligible,ds.quality_reason,ds.spatial_json,ds.spatial_keys_json,ds.feed_probe_json,
+            ds.quality_eligible,ds.quality_reason,ds.impact,ds.spatial_json,ds.spatial_keys_json,ds.feed_probe_json,
             c.config_hash,c.profile FROM drive_samples ds JOIN configs c ON c.id=ds.config_id
             WHERE ds.run_id=? AND ds.recorded_at<=COALESCE(?,ds.recorded_at)
             ORDER BY ds.recorded_at ASC""",(run_id,run["ended_at"])).fetchall()

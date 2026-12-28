@@ -106,3 +106,11 @@ La API espacial de U2 Mod Loader debe validarse antes de usar datos para predicc
 - La intensidad del color usa una referencia relativa de altura Z del origen del vehículo para atenuar visualmente zonas más bajas. **No es una medición directa de altura del suelo ni de cada contacto de neumático**.
 - Las celdas representan la posición mundial del vehículo asociada a las lecturas de ruedas. No se dibujan cuatro huellas individuales hasta validar el orden físico de los arrays y los offsets de cada rueda.
 - Migración aditiva: los registros históricos reciben listas vacías por defecto; no se reescriben ni eliminan.
+
+
+## Visualización de recorridos y mapas
+
+- Las tarjetas de mapas tienen un control individual para ampliar/reducir su vista.
+- La capa de superficies elimina los bordes oscuros, aumenta el radio de dibujo y aplica un desenfoque gaussiano leve para suavizar la unión de muestras cercanas sin perder las diferencias de materiales.
+- La reproducción de recorridos marca con una X roja las posiciones XYZ de muestras clasificadas como impacto fuerte por los criterios existentes. La marca solo aparece en Recorridos; giros bruscos intencionales no son impactos por sí solos.
+- El servicio guarda una bandera de impacto por muestra mediante migración aditiva. Los registros históricos reciben 0 y no se reinterpretan retroactivamente.
