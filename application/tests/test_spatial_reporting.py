@@ -7,8 +7,10 @@ from pathlib import Path
 
 # Import the service with an isolated temporary data directory; never touch a
 # developer's or user's normal Engineering database during this test.
-_test_data = tempfile.TemporaryDirectory(prefix="nfsu2-map-test-")
-os.environ["LOCALAPPDATA"] = _test_data.name
+_test_data = tempfile.mkdtemp(prefix="nfsu2-map-test-")
+# The imported service keeps its SQLite connection open for the test process;
+# the CI runner is ephemeral, so do not remove this directory at interpreter exit.
+os.environ["LOCALAPPDATA"] = _test_data
 _service = Path(__file__).resolve().parents[1] / "service"
 sys.path.insert(0, str(_service))
 import server
