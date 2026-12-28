@@ -884,6 +884,126 @@ class Store:
                 "warning":"Las diferencias son asociaciones observadas, no causalidad demostrada. Solo se comparan episodios con al menos 8 muestras válidas durante 0,6 s; en mundo abierto las condiciones se emparejan por zona y contexto disponible, no por geometría exacta de la curva."}
 
 
+    def learning_coverage(self, vehicle_key=None, build_hash=None, profile=None):
+        """Return compact per-slider coverage from configurations with qualified episodes.
+
+        Coverage is a descriptive 25-bin scan of the normalized slider range
+        [-1, 1]. It is not prediction confidence and does not imply every
+        possible in-game value has been tested.
+        """
+        current=self.current_vehicle()
+        if not vehicle_key and current.get("detected"):
+            vehicle_key=current.get("vehicle_key")
+        if not build_hash and current.get("detected") and current.get("vehicle_key")==vehicle_key:
+            build_hash=current.get("build_hash")
+        if not profile and current.get("detected") and current.get("vehicle_key")==vehicle_key:
+            profile=current.get("profile")
+
+        where=[]; args=[]
+        if vehicle_key:
+            where.append("v.vehicle_key=?"); args.append(vehicle_key)
+        if build_hash:
+            where.append("c.build_hash=?"); args.append(build_hash)
+        if profile:
+            where.append("c.profile=?"); args.append(profile)
+        where_sql=(" AND "+" AND ".join(where)) if where else ""
+        rows=self.db.execute("""
+          WITH qualified AS (
+            SELECT s.episode_id,s.config_id,COUNT(*) sample_count,
+                   MIN(s.received_at) first_sample,MAX(s.received_at) last_sample
+            FROM samples s
+            WHERE s.quality_eligible=1 AND s.episode_id IS NOT NULL
+              AND s.activity NOT IN ('impact','airborne/contact','stopped')
+            GROUP BY s.episode_id,s.config_id
+            HAVING COUNT(*)>=8 AND MAX(s.received_at)-MIN(s.received_at)>=0.60
+          )
+          SELECT v.vehicle_key,v.model,v.display_name,c.id config_id,c.build_hash,c.profile,
+                 c.sliders_json,COUNT(DISTINCT q.episode_id) episode_count,
+                 MAX(q.last_sample) last_seen
+          FROM qualified q JOIN configs c ON c.id=q.config_id
+          JOIN vehicles v ON v.id=c.vehicle_id
+          WHERE 1=1 """+where_sql+"""
+          GROUP BY c.id
+          ORDER BY last_seen DESC
+          LIMIT 2000
+        """,args).fetchall()
+
+        if not rows:
+            return {"available":False,"reason":"Todavía no hay episodios válidos suficientes para estudiar reglajes en esta configuración.",
+                    "vehicle_key":vehicle_key,"build_hash":build_hash,"profile":profile,"parameters":[]}
+        selected=rows[0]
+        selected_key=(selected["vehicle_key"],selected["build_hash"],selected["profile"])
+        parameters={}
+        total_episodes=0
+        config_count=0
+        for row in rows:
+            if (row["vehicle_key"],row["build_hash"],row["profile"])!=selected_key:
+                continue
+            config_count+=1
+            total_episodes+=int(row["episode_count"] or 0)
+            try: sliders=json.loads(row["sliders_json"] or "{}")
+            except (TypeError,ValueError): sliders={}
+            if not isinstance(sliders,dict): continue
+            for key,value in sliders.items():
+                values=value if isinstance(value,list) else [value]
+                for index,item in enumerate(values):
+                    number=self._num(item)
+                    if number is None or number < -1.0001 or number > 1.0001: continue
+                    param_key=f"{key}.{index}" if isinstance(value,list) else str(key)
+                    entry=parameters.setdefault(param_key,{"key":param_key,"bins":set(),"values":set(),
+                        "episode_count":0,"config_ids":set()})
+                    bin_index=min(24,max(0,int(math.floor((number+1.0)/2.0*25))))
+                    entry["bins"].add(bin_index)
+                    entry["values"].add(round(number,3))
+                    entry["config_ids"].add(int(row["config_id"]))
+                    entry["episode_count"]+=int(row["episode_count"] or 0)
+
+        output=[]
+        for key,entry in parameters.items():
+            observed=sorted(entry["bins"])
+            missing=[i for i in range(25) if i not in entry["bins"]]
+            output.append({
+                "key":key,"observed_bins":len(observed),"total_bins":25,
+                "coverage_percent":round(len(observed)/25*100,1),
+                "observed_values":sorted(entry["values"]),
+                "pending_values":[round(-1.0+(i+.5)*2.0/25,2) for i in missing],
+                "episode_count":entry["episode_count"],
+                "configuration_count":len(entry["config_ids"]),
+                "confidence_percent":None,
+                "confidence_status":"unvalidated"
+            })
+        output.sort(key=lambda item:(item["key"]))
+        return {"available":bool(output),"vehicle_key":selected["vehicle_key"],
+                "vehicle":selected["display_name"] or selected["model"],
+                "build_hash":selected["build_hash"],"profile":selected["profile"],
+                "qualified_episodes":total_episodes,"configurations":config_count,
+                "parameters":output,
+                "coverage_method":"25 reference bins across normalized slider range [-1, 1], based only on configurations with at least one qualified episode",
+                "confidence_note":"No calibrated parameter-specific prediction model is available yet; confidence is intentionally not represented as a percentage."}
+
+    def learning_diagnostics(self):
+        eligible=int(self.db.execute("SELECT COUNT(*) FROM samples WHERE quality_eligible=1").fetchone()[0])
+        excluded=int(self.db.execute("SELECT COUNT(*) FROM samples WHERE quality_eligible=0").fetchone()[0])
+        light=int(self.db.execute("SELECT COUNT(*) FROM samples WHERE quality_reason='light-contact sample'").fetchone()[0])
+        hard=int(self.db.execute("SELECT COUNT(*) FROM samples WHERE quality_reason='hard-impact'").fetchone()[0])
+        recovery=int(self.db.execute("SELECT COUNT(*) FROM samples WHERE quality_reason='post-impact recovery'").fetchone()[0])
+        candidate=int(self.db.execute("SELECT COUNT(DISTINCT episode_id) FROM samples WHERE quality_eligible=1 AND episode_id IS NOT NULL").fetchone()[0])
+        qualified=int(self.db.execute("""
+          SELECT COUNT(*) FROM (
+            SELECT s.episode_id,s.config_id
+            FROM samples s
+            WHERE s.quality_eligible=1 AND s.episode_id IS NOT NULL
+              AND s.activity NOT IN ('impact','airborne/contact','stopped')
+            GROUP BY s.episode_id,s.config_id
+            HAVING COUNT(*)>=8 AND MAX(s.received_at)-MIN(s.received_at)>=0.60
+          )
+        """).fetchone()[0])
+        return {"eligible_samples":eligible,"excluded_samples":excluded,
+                "excluded_percent":round(100*excluded/max(1,eligible+excluded),1),
+                "light_contact_samples":light,"hard_impact_samples":hard,
+                "impact_recovery_samples":recovery,"qualified_episodes":qualified,
+                "short_episodes_excluded":max(0,candidate-qualified)}
+
     def interaction_report(self, vehicle_key=None, sample_limit=25000):
         """Analyze every historical vehicle, defaulting to the most recently used.
 
@@ -1075,6 +1195,14 @@ class Handler(BaseHTTPRequestHandler):
             except Exception: run_id=0
             detail=STORE.drive_run_detail(run_id)
             return self._json(200,detail) if detail else self._json(404,{"error":"run not found"})
+        if path=="/api/learning/coverage":
+            query=parse_qs(urlparse(self.path).query)
+            return self._json(200,STORE.learning_coverage(
+                vehicle_key=(query.get("vehicle_key") or [None])[0],
+                build_hash=(query.get("build_hash") or [None])[0],
+                profile=(query.get("profile") or [None])[0]))
+        if path=="/api/learning/diagnostics":
+            return self._json(200,STORE.learning_diagnostics())
         if path=="/api/learning": return self._json(200,STORE.learning_report())
         if path=="/api/interactions":
             vehicle_key=(parse_qs(urlparse(self.path).query).get("vehicle_key") or [None])[0]
