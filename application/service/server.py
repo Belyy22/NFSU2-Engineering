@@ -1427,6 +1427,7 @@ class Handler(BaseHTTPRequestHandler):
                                s.throttle,s.brake,s.steer_angle_deg,s.slip_angle_deg,s.yaw_rate_dps,
                                s.pitch_rate_dps,s.roll_rate_dps,s.lat_g,s.lon_g,
                                s.front_slip_lat,s.rear_slip_lat,s.front_slip_long,s.rear_slip_long,
+                               s.front_grip,s.rear_grip,s.front_susp,s.rear_susp,s.ground_count,
                                s.surface,s.input_device,s.map,s.quality_eligible,s.quality_reason
                         FROM samples s JOIN configs c ON c.id=s.config_id
                         JOIN vehicles v ON v.id=c.vehicle_id
