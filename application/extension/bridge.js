@@ -1,7 +1,7 @@
 (() => {
   const KEY = '__nfsu2EngineeringBridgeController';
   const existing = window[KEY];
-  if (existing && existing.version === 3) {
+  if (existing && existing.version === 4) {
     existing.reconnect();
     return;
   }
@@ -23,6 +23,7 @@
   let sending = false;
   let batchSize = 20;
   let lastInfoFingerprint = '';
+  let infoPending = false;
   let lastHttpStatus = null;
   let lastBatchAt = 0;
   let lastBatchReceived = 0;
@@ -187,9 +188,10 @@
     if (pending.length > 18000) pending.splice(0, pending.length - 18000);
   }
   async function flush() {
-    if (stopped || sending || pending.length === 0) return;
+    if (stopped || sending || (pending.length === 0 && !infoPending)) return;
     sending = true;
     const samples = pending.splice(0, batchSize);
+    const infoFingerprintAtSend = fingerprint(carInfo);
     try {
       const response = await chrome.runtime.sendMessage({
         type: 'NFSU2_BATCH',
@@ -205,6 +207,7 @@
         pending = samples.concat(pending);
       } else if (response?.ok) {
         sentCount += samples.length;
+        if (infoPending && fingerprint(carInfo) === infoFingerprintAtSend) infoPending = false;
       } else {
         pending = samples.concat(pending);
       }
@@ -239,6 +242,7 @@
       const fp = fingerprint(message);
       if (fp !== lastInfoFingerprint) {
         lastInfoFingerprint = fp;
+        infoPending = true;
         flush();
       }
       reportStatus();
@@ -264,7 +268,7 @@
     stop();
   }
 
-  const controller = { version: 3, reconnect, stop };
+  const controller = { version: 4, reconnect, stop };
   window[KEY] = controller;
   window.__nfsu2EngineeringBridgeInstalled = true;
   window.addEventListener('message', onMessage, false);
