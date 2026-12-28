@@ -67,3 +67,20 @@ COMPARACIÓN DE REGLAJES DEFAULT VS ACTUAL
 - Mostrar valores normalizados Default, Actual y delta; no traducirlos a agarre, estabilidad o rendimiento sin un modelo validado.
 - El banco virtual sigue usando Default como origen de toda propuesta; las propuestas no se aplican al juego.
 - No guardar automáticamente un Default: requiere confirmación explícita de que el vehículo está en valores originales de fábrica.
+
+
+
+APRENDIZAJE: INTERFAZ DE COBERTURA Y PROCESAMIENTO BAJO DEMANDA
+-----------------------------------------------------------------
+- La captura e importación de telemetría continúa funcionando continuamente; no depende de que el usuario abra Aprendizaje o Interacciones.
+- La pestaña Aprendizaje presenta cobertura comprensible por parámetro y por vehículo/paquete/perfil, no tablas de miles de grupos técnicos.
+- La cobertura cuenta tramos de la escala normalizada observados en configuraciones que poseen episodios válidos. La discretización actual de 25 tramos es una aproximación visual; no equivale a enumerar todas las posiciones posibles del slider.
+- No contar fotogramas correlacionados como pruebas independientes. La cobertura se deriva de configuraciones asociadas a episodios que superan los filtros mínimos de calidad y duración.
+- Cada parámetro puede abrirse con clic para consultar valores observados, tramos pendientes y evidencia asociada. La selección permanece hasta cerrar el detalle o abrir otro parámetro.
+- Cobertura y confianza de predicción son conceptos distintos. No mostrar un porcentaje de confianza hasta que exista un modelo específico y una calibración/validación suficiente para ese parámetro. En ausencia de modelo, mostrar «Sin modelo validado».
+- El reglaje actual completo permanece en Banco de pruebas / Reglajes actuales; Aprendizaje no duplica esa información.
+- Los contadores de muestras, episodios y filtros son herramientas de diagnóstico de desarrollador, ocultas bajo demanda. No se calculan ni se consultan en cada actualización periódica.
+- Interacciones y Aprendizaje no deben iniciar búsquedas repetidas al refrescar el dashboard. Las consultas de presentación se realizan al abrir la pestaña o mediante una acción explícita.
+- Mapas y Zonas no deben reconstruirse cada cinco segundos; su procesamiento visual se solicita al abrir esa pestaña o al pedir una actualización. La captura espacial continúa sin interrupciones.
+- Mantener las APIs de diagnóstico técnico para desarrollo, pero no bloquear la captura ni la interfaz normal con cálculos completos innecesarios.
+- Nunca reducir, descartar o borrar telemetría original para conseguir una interfaz más rápida. Optimizar consultas, agregaciones, cachés y momento de ejecución.
