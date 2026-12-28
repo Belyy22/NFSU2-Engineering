@@ -34,6 +34,14 @@ class SpatialMapGroupingTests(unittest.TestCase):
                 id INTEGER PRIMARY KEY, map TEXT, track INTEGER,
                 spatial_json TEXT
             );
+            CREATE TABLE drive_runs(
+                id INTEGER PRIMARY KEY, session_id INTEGER, map TEXT, track INTEGER,
+                area TEXT, started_at REAL
+            );
+            CREATE TABLE drive_samples(
+                run_id INTEGER, sample_id INTEGER, recorded_at REAL,
+                spatial_json TEXT
+            );
         """)
         self.store.db.executemany(
             "INSERT INTO episodes(id,map,track,area,race_kind,session_id,started_at) VALUES(?,?,?,?,?,?,?)",
@@ -53,6 +61,27 @@ class SpatialMapGroupingTests(unittest.TestCase):
 
     def tearDown(self):
         self.store.db.close()
+
+    def test_free_roam_run_creates_map_and_persists_observed_xy_trace(self):
+        self.store.db.execute("INSERT INTO drive_runs(id,session_id,map,track,area,started_at) VALUES(1,20,'bayview',4000,'City Core',200.0)")
+        self.store.db.executemany("INSERT INTO drive_samples(run_id,sample_id,recorded_at,spatial_json) VALUES(1,?,?,?)", [(101,200.0,'{"u2ml":{"position_m":[10,20,3]}}'),(102,201.0,'{"u2ml":{"position_m":[15,25,3]}}'),(103,202.0,'{"u2ml":{"position_m":[20,30,4]}}')])
+        maps=self.store.list_maps()
+        self.assertEqual(len(maps),1)
+        self.assertEqual(maps[0]['map'],'bayview')
+        self.assertEqual(maps[0]['track'],'4000')
+        self.assertEqual(maps[0]['episodes'],0)
+        self.assertEqual(maps[0]['observed_trace_samples'],3)
+        self.assertEqual(maps[0]['route_points'],[[10.0,20.0],[15.0,25.0],[20.0,30.0]])
+        self.assertIn('posiciones mundiales',maps[0]['trace_source'])
+
+    def test_free_roam_map_without_track_can_be_saved(self):
+        self.store.db.execute("INSERT INTO drive_runs(id,session_id,map,track,area,started_at) VALUES(2,21,'airport',NULL,'Airport',300.0)")
+        self.store.db.executemany("INSERT INTO drive_samples(run_id,sample_id,recorded_at,spatial_json) VALUES(2,?,?,?)", [(201,300.0,'{"u2ml":{"position_m":[1,2,0]}}'),(202,301.0,'{"u2ml":{"position_m":[2,3,0]}}')])
+        maps=self.store.list_maps()
+        airport=next(m for m in maps if m['map']=='airport')
+        self.assertEqual(airport['track'],'—')
+        self.assertEqual(airport['route_points'],[[1.0,2.0],[2.0,3.0]])
+        self.assertEqual(airport['episodes'],0)
 
     def test_areas_are_subdivisions_not_duplicate_map_cards(self):
         maps = self.store.list_maps()
