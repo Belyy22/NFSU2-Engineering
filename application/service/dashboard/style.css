@@ -618,8 +618,8 @@ body:after{opacity:.12;filter:blur(30px);mix-blend-mode:screen;background:radial
 .bench-effect-card{position:relative;overflow:hidden;padding:11px 12px;border:1px solid rgba(218,160,75,.17);border-radius:10px;background:linear-gradient(145deg,rgba(32,35,35,.94),rgba(18,21,22,.94));box-shadow:inset 0 1px rgba(255,255,255,.025)}
 .bench-effect-card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(180deg,rgba(236,169,76,.8),rgba(236,169,76,.08))}
 .bench-effect-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
-.bench-effect-title strong{font-size:.88rem;color:var(--text)}
-.bench-effect-category{font-size:.65rem;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);opacity:.8}
+.bench-effect-title strong{font-size:.88rem;color:#e5e7eb}
+.bench-effect-category{font-size:.65rem;letter-spacing:.08em;text-transform:uppercase;color:#e5a84b;opacity:.8}
 .bench-effect-contribution{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:7px 0;border-top:1px solid rgba(255,255,255,.055)}
 .bench-effect-contribution>span{font-size:.76rem;color:var(--muted);max-width:42%}
 .bench-effect-contribution>div{text-align:right;display:grid;gap:2px}
