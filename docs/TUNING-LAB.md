@@ -149,3 +149,19 @@ La primera etapa del banco añade almacenamiento explícito del Default por veh�
 ## Comparación inicial Default → Actual
 
 La vista de reglajes muestra los parámetros normalizados que difieren del Default confirmado, agrupados por sistema y con ambos valores y su delta. Esta diferencia describe configuración, no mejora ni efecto dinámico. El banco virtual mantiene las propuestas separadas y no las aplica al juego. No se generan porcentajes de comportamiento hasta validar métricas y comparaciones de telemetría.
+
+
+## Interfaz de aprendizaje: cobertura visible, diagnóstico bajo demanda
+
+La pestaña Aprendizaje está orientada al usuario y muestra tarjetas por parámetro del vehículo/configuración seleccionados. Cada tarjeta presenta:
+- cobertura de tramos de valores observados;
+- estado de confianza de predicción, que permanece como «sin modelo validado» mientras no exista un modelo específico calibrado;
+- detalle por clic con valores observados, tramos pendientes, episodios aptos y configuraciones que aportaron evidencia.
+
+La cobertura inicial usa 25 tramos de referencia sobre la escala normalizada [-1, 1]. Se cuentan únicamente configuraciones que participaron en al menos un episodio válido (mínimo 8 muestras y 0,6 s). Es una medida descriptiva de cobertura, no una afirmación de que cada valor intermedio esté probado ni de que se conozca su efecto. Los puntos pendientes son representativos de esos tramos, no una lista de posiciones exactas obligatorias del juego.
+
+No se publica un porcentaje de confianza derivado simplemente de muestras o episodios. La confianza debe depender de un modelo predictivo por parámetro y de validación contra resultados posteriores no utilizados para entrenar. Hasta entonces se muestra explícitamente que no hay modelo validado.
+
+Los contadores de calidad y captura se conservan en un panel de desarrollador plegado y solo se consultan cuando el usuario lo solicita. La telemetría sigue capturándose de forma continua, pero la API de cobertura se consulta al abrir Aprendizaje o al pulsar actualizar. El informe analítico completo no debe formar parte del ciclo periódico del dashboard.
+
+La carga de mapas también es bajo demanda: el endpoint /api/maps reconstruye información espacial a partir de registros y no debe ejecutarse cada cinco segundos. El usuario puede abrir Mapas y Zonas para solicitar esa vista, sin interrumpir la captura espacial.
