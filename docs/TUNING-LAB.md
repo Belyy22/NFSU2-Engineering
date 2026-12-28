@@ -144,3 +144,8 @@ La interfaz no debe exponer miles de registros como tarea principal del jugador.
 
 La primera etapa del banco añade almacenamiento explícito del Default por vehículo/paquete/perfil, evita sobrescrituras y prepara el banco virtual para usarlo como referencia. Todavía no implementa métricas porcentuales de comportamiento, modelo predictivo validado, recomendaciones rápidas, mapa completo ni optimizador de caja de cambios. Esas partes requieren etapas de captura, definición de métricas, validación y pruebas.
 
+
+
+## Comparación inicial Default → Actual
+
+La vista de reglajes muestra los parámetros normalizados que difieren del Default confirmado, agrupados por sistema y con ambos valores y su delta. Esta diferencia describe configuración, no mejora ni efecto dinámico. El banco virtual mantiene las propuestas separadas y no las aplica al juego. No se generan porcentajes de comportamiento hasta validar métricas y comparaciones de telemetría.
