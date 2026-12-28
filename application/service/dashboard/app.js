@@ -116,7 +116,7 @@ function renderBenchPredictions(result){
     :item.status==='trend'
      ?`<b>${item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'Sin cambio detectado'}</b>`
      :item.status==='unchanged'?'<b>= Sin cambio en el parámetro</b>':`<b>Sin estimación</b><small>${esc(item.reason||'Evidencia insuficiente.')}</small>`;
-   return `<div class="bench-effect-contribution"><span>${esc(label(item.parameter))}</span><div>${value}<small>Confianza ${esc(item.confidence||'baja')} · ${fmt(item.pair_count||0,0)} pares · ${fmt(item.independent_episode_count||0,0)} episodios</small></div></div>`;
+   return `<div class="bench-effect-contribution"><span>${esc(label(item.parameter))}</span><div>${value}<small>Confianza ${esc(item.confidence||'baja')} · ${fmt(item.pair_count||0,0)} pares · ${fmt(item.independent_episode_count||0,0)} episodios · ${fmt(item.context_count||0,0)} contextos</small></div></div>`;
   }).join('');
   const empty=effect.combined_status==='unavailable'
    ?'<p class="bench-effect-empty">Sin estimación: faltan comparaciones equivalentes.</p>'
