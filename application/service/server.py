@@ -1034,7 +1034,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type","application/json; charset=utf-8"); self.send_header("Content-Length",str(len(raw))); self.send_header("Cache-Control","no-store")
         if self.headers.get("Origin") == EXTENSION_ORIGIN:
             self.send_header("Access-Control-Allow-Origin", EXTENSION_ORIGIN); self.send_header("Vary", "Origin")
-        self.end_headers(); self.wfile.write(raw)
+        try:
+            self.end_headers()
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # A browser tab, fetch request, or local client may close while a
+            # response is being sent. This is not a service failure.
+            return
+        except OSError as exc:
+            # Windows reports an aborted/reset client socket with these
+            # WinError values. Suppress only expected disconnects.
+            if getattr(exc, "winerror", None) in (10053, 10054, 10038):
+                return
+            raise
     def do_GET(self):
         path=urlparse(self.path).path
         # Exact Host validation blocks requests addressed through a rebinding domain.
