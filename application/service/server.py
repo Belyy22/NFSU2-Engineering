@@ -694,7 +694,7 @@ class Store:
 
             # Read only persisted U2ML world positions. Keep a bounded preview
             # for the dashboard; full-resolution samples remain in drive_samples.
-            raw=self.db.execute("""SELECT ds.spatial_json,ds.recorded_at,sm.wheel_surface_json,sm.wheel_ground_json,sm.airborne
+            raw=self.db.execute("""SELECT ds.spatial_json,ds.recorded_at,sm.wheel_surface_json,sm.wheel_ground_json,sm.airborne,sm.activity
                 FROM drive_samples ds JOIN drive_runs r ON r.id=ds.run_id
                 LEFT JOIN samples sm ON sm.id=ds.sample_id
                 WHERE COALESCE(r.map,'(mapa no identificado)')=?
@@ -711,7 +711,7 @@ class Store:
                     if x is None or y is None: continue
                     points.append([x,y])
                     # Explicit airborne telemetry takes precedence over wheel readings.
-                    if bool(item["airborne"]): continue
+                    if bool(item["airborne"]) or item["activity"]=="airborne/contact": continue
                     try: surfaces=json.loads(item["wheel_surface_json"] or "[]")
                     except (TypeError,ValueError): surfaces=[]
                     try: contacts=json.loads(item["wheel_ground_json"] or "[]")
