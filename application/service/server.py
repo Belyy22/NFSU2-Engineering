@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS samples(
  steer REAL, steer_angle_deg REAL, slip_angle_deg REAL, yaw_rate_dps REAL, pitch_rate_dps REAL, roll_rate_dps REAL,
  lat_g REAL, lon_g REAL, front_slip_lat REAL, rear_slip_lat REAL, front_slip_long REAL, rear_slip_long REAL,
  front_grip REAL, rear_grip REAL, front_susp REAL, rear_susp REAL, ground_count INTEGER,
- surface TEXT, wet REAL, rain REAL, cover REAL, map TEXT, track INTEGER, area TEXT, camera TEXT,
+ surface TEXT, wheel_surface_json TEXT NOT NULL DEFAULT '[]', wheel_ground_json TEXT NOT NULL DEFAULT '[]', wet REAL, rain REAL, cover REAL, map TEXT, track INTEGER, area TEXT, camera TEXT,
  race_kind TEXT, drift_handling TEXT, input_device TEXT, episode_id INTEGER,
  quality_eligible INTEGER NOT NULL DEFAULT 0, quality_reason TEXT NOT NULL DEFAULT 'legacy-no-quality-filter',
  spatial_json TEXT NOT NULL DEFAULT '{}', spatial_keys_json TEXT NOT NULL DEFAULT '[]');
@@ -122,7 +122,7 @@ class Store:
         # Additive-only migrations: preserve all existing sessions, samples and configs.
         migrations = {
             "configs": {"info_json": "TEXT NOT NULL DEFAULT '{}'", "build_hash": "TEXT NOT NULL DEFAULT 'legacy-unknown'", "stance_json": "TEXT NOT NULL DEFAULT '{}'"},
-            "samples": {"quality_eligible": "INTEGER NOT NULL DEFAULT 0", "quality_reason": "TEXT NOT NULL DEFAULT 'legacy-no-quality-filter'", "spatial_json": "TEXT NOT NULL DEFAULT '{}'", "spatial_keys_json": "TEXT NOT NULL DEFAULT '[]'"},
+            "samples": {"quality_eligible": "INTEGER NOT NULL DEFAULT 0", "quality_reason": "TEXT NOT NULL DEFAULT 'legacy-no-quality-filter'", "spatial_json": "TEXT NOT NULL DEFAULT '{}'", "spatial_keys_json": "TEXT NOT NULL DEFAULT '[]'", "wheel_surface_json": "TEXT NOT NULL DEFAULT '[]'", "wheel_ground_json": "TEXT NOT NULL DEFAULT '[]'"},
             "episodes": {"area": "TEXT", "camera": "TEXT", "race_kind": "TEXT", "input_device": "TEXT"},
             "drive_samples": {"feed_probe_json": "TEXT NOT NULL DEFAULT '[]'"},
         }
@@ -297,8 +297,16 @@ class Store:
                 impact_dv=self._num(events.get("impactDv"),0) or 0
                 state["last_impact_count"]=impact_count
                 wheels=s.get("wheels") or {}
-                surface_now=str(self._arr(wheels.get("surface") or [],0,"unknown") or "unknown")
-                ground_now=sum(1 for x in (wheels.get("ground") or []) if x)
+                wheel_surfaces=wheels.get("surface") if isinstance(wheels.get("surface"),list) else []
+                wheel_ground=wheels.get("ground") if isinstance(wheels.get("ground"),list) else []
+                wheel_surfaces=[str(x).strip()[:80] if x is not None else "unknown" for x in wheel_surfaces[:8]]
+                wheel_ground=[bool(x) for x in wheel_ground[:8]]
+                known_surfaces=[x for x in wheel_surfaces if x and x.lower() not in ("unknown","none","null","-")]
+                road_surface=next((x for x in known_surfaces if any(k in x.lower() for k in ("road","asphalt","street"))),None)
+                surface_now=road_surface or (known_surfaces[0] if known_surfaces else "unknown")
+                wheel_surface_payload=json.dumps(wheel_surfaces,ensure_ascii=False,separators=(",",":"))
+                wheel_ground_payload=json.dumps(wheel_ground,separators=(",",":"))
+                ground_now=sum(1 for x in wheel_ground if x)
                 speed_now=self._num(s.get("speed"),0)*3.6
                 ang_now=s.get("angVel") or [0,0,0]
                 yaw_now=math.degrees(self._num(self._arr(ang_now,2),0))
@@ -386,8 +394,8 @@ class Store:
                     spatial_payload="{}"
                     spatial_keys=[]
                 spatial_keys_payload=json.dumps([str(key)[:160] for key in spatial_keys[:256]],ensure_ascii=False)
-                cur=self.db.execute("""INSERT INTO samples(session_id,config_id,received_at,game_time,frame,activity,input_mode,speed_kmh,rpm,gear,throttle,brake,handbrake,clutch,steer,steer_angle_deg,slip_angle_deg,yaw_rate_dps,pitch_rate_dps,roll_rate_dps,lat_g,lon_g,front_slip_lat,rear_slip_lat,front_slip_long,rear_slip_long,front_grip,rear_grip,front_susp,rear_susp,ground_count,surface,wet,rain,cover,map,track,area,camera,race_kind,drift_handling,input_device,episode_id,quality_eligible,quality_reason,spatial_json,spatial_keys_json) VALUES("""+",".join(["?"]*47)+")",
-                    (state["session_id"],config_id,sample_at,self._num(s.get("time")),s.get("frame"),activity,input_mode,speed,self._num(s.get("rpm")),s.get("gear"),self._num(s.get("throttle")),self._num(s.get("brake")),self._num(s.get("handbrake")),self._num(s.get("clutch")),self._num(s.get("steer")),steer_deg,slip_deg,yaw_d,math.degrees(self._num(self._arr(ang,1),0)),math.degrees(self._num(self._arr(ang,0),0)),lat_g,lon_g,fsl,rsl,fslo,rslo,fgr,rgr,fsu,rsu,sum(1 for x in ground if x),surface_now,self._num(s.get("wet")),self._num(s.get("rain")),self._num(s.get("cover")),s.get("map"),s.get("track"),s.get("area"),s.get("camera"),(s.get("race") or {}).get("kind"),(s.get("drift") or {}).get("handling"),(s.get("input") or {}).get("device"),ep_id,quality_eligible,quality_reason,spatial_payload,spatial_keys_payload))
+                cur=self.db.execute("""INSERT INTO samples(session_id,config_id,received_at,game_time,frame,activity,input_mode,speed_kmh,rpm,gear,throttle,brake,handbrake,clutch,steer,steer_angle_deg,slip_angle_deg,yaw_rate_dps,pitch_rate_dps,roll_rate_dps,lat_g,lon_g,front_slip_lat,rear_slip_lat,front_slip_long,rear_slip_long,front_grip,rear_grip,front_susp,rear_susp,ground_count,surface,wheel_surface_json,wheel_ground_json,wet,rain,cover,map,track,area,camera,race_kind,drift_handling,input_device,episode_id,quality_eligible,quality_reason,spatial_json,spatial_keys_json) VALUES("""+",".join(["?"]*49)+")",
+                    (state["session_id"],config_id,sample_at,self._num(s.get("time")),s.get("frame"),activity,input_mode,speed,self._num(s.get("rpm")),s.get("gear"),self._num(s.get("throttle")),self._num(s.get("brake")),self._num(s.get("handbrake")),self._num(s.get("clutch")),self._num(s.get("steer")),steer_deg,slip_deg,yaw_d,math.degrees(self._num(self._arr(ang,1),0)),math.degrees(self._num(self._arr(ang,0),0)),lat_g,lon_g,fsl,rsl,fslo,rslo,fgr,rgr,fsu,rsu,sum(1 for x in ground if x),surface_now,wheel_surface_payload,wheel_ground_payload,self._num(s.get("wet")),self._num(s.get("rain")),self._num(s.get("cover")),s.get("map"),s.get("track"),s.get("area"),s.get("camera"),(s.get("race") or {}).get("kind"),(s.get("drift") or {}).get("handling"),(s.get("input") or {}).get("device"),ep_id,quality_eligible,quality_reason,spatial_payload,spatial_keys_payload))
                 sample_id=cur.lastrowid
                 # A driving run is a continuous trip. It ends only after the car
                 # has remained below 3.5 km/h for 3.5 real seconds.
@@ -686,25 +694,68 @@ class Store:
 
             # Read only persisted U2ML world positions. Keep a bounded preview
             # for the dashboard; full-resolution samples remain in drive_samples.
-            raw=self.db.execute("""SELECT ds.spatial_json FROM drive_samples ds
-                JOIN drive_runs r ON r.id=ds.run_id
+            raw=self.db.execute("""SELECT ds.spatial_json,ds.recorded_at,sm.wheel_surface_json,sm.wheel_ground_json
+                FROM drive_samples ds JOIN drive_runs r ON r.id=ds.run_id
+                JOIN samples sm ON sm.id=ds.sample_id
                 WHERE COALESCE(r.map,'(mapa no identificado)')=?
-                  AND COALESCE(CAST(r.track AS TEXT),'—')=?
-                  AND ds.spatial_json!='{}'
+                  AND COALESCE(CAST(r.track AS TEXT),'—')=? AND ds.spatial_json!='{}'
                 ORDER BY ds.recorded_at ASC""",key).fetchall()
-            points=[]
+            points=[]; terrain={}
             for item in raw:
                 try:
                     spatial=json.loads(item["spatial_json"] or "{}")
                     u2ml=spatial.get("u2ml") if isinstance(spatial,dict) else None
                     pos=u2ml.get("position_m") if isinstance(u2ml,dict) else None
-                    if isinstance(pos,list) and len(pos)==3:
-                        x=self._num(pos[0]); y=self._num(pos[1])
-                        if x is not None and y is not None:
-                            points.append([x,y])
-                except (TypeError,ValueError,json.JSONDecodeError):
-                    continue
+                    if not (isinstance(pos,list) and len(pos)==3): continue
+                    x=self._num(pos[0]); y=self._num(pos[1]); z=self._num(pos[2])
+                    if x is None or y is None: continue
+                    points.append([x,y])
+                    try: surfaces=json.loads(item["wheel_surface_json"] or "[]")
+                    except (TypeError,ValueError): surfaces=[]
+                    try: contacts=json.loads(item["wheel_ground_json"] or "[]")
+                    except (TypeError,ValueError): contacts=[]
+                    if not isinstance(surfaces,list) or not surfaces: continue
+                    # Do not invent wheel contact coordinates before validating physical offsets.
+                    cx=math.floor(x/2.0); cy=math.floor(y/2.0)
+                    cell=terrain.setdefault((cx,cy),{"x":(cx+.5)*2.0,"y":(cy+.5)*2.0,"surface_counts":{},"wheel_observations":0,"sample_count":0,"elevation_sum":0.0,"elevation_count":0,"first_seen":item["recorded_at"],"last_seen":item["recorded_at"]})
+                    seen=0
+                    for index,value in enumerate(surfaces[:8]):
+                        surface=str(value or "unknown").strip()[:80]
+                        if surface.lower() in ("","unknown","none","null","-"): continue
+                        if index<len(contacts) and contacts[index] is False: continue
+                        cell["surface_counts"][surface]=cell["surface_counts"].get(surface,0)+1
+                        cell["wheel_observations"]+=1; seen+=1
+                    if seen:
+                        cell["sample_count"]+=1; cell["last_seen"]=item["recorded_at"]
+                        if z is not None: cell["elevation_sum"]+=z; cell["elevation_count"]+=1
+                except (TypeError,ValueError,json.JSONDecodeError): continue
             d["observed_trace_samples"]=len(points)
+            cells=list(terrain.values())
+            heights=[c["elevation_sum"]/c["elevation_count"] for c in cells if c["elevation_count"]]
+            zlo=min(heights) if heights else None; zhi=max(heights) if heights else None
+            for cell in cells:
+                counts=cell["surface_counts"]
+                road=next((name for name in counts if any(k in name.lower() for k in ("road","asphalt","street"))),None)
+                primary=road or (max(counts,key=counts.get) if counts else "unknown")
+                low=primary.lower()
+                if any(k in low for k in ("road","asphalt","street")): kind="road"
+                elif "grass" in low: kind="grass"
+                elif "dirt" in low or "mud" in low: kind="dirt"
+                elif "sand" in low: kind="sand"
+                elif "water" in low: kind="water"
+                elif "concrete" in low: kind="concrete"
+                else: kind="other"
+                cell["surface"]=kind; cell["surface_detail"]=primary
+                cell["elevation_m"]=cell["elevation_sum"]/cell["elevation_count"] if cell["elevation_count"] else None
+                if cell["elevation_m"] is not None and zlo is not None and zhi is not None and zhi-zlo>.05:
+                    cell["elevation_alpha"]=round(.28+.62*((cell["elevation_m"]-zlo)/(zhi-zlo)),3)
+                else: cell["elevation_alpha"]=.72
+                cell.pop("elevation_sum",None); cell.pop("elevation_count",None)
+            d["terrain_cells"]=cells[:5000]; d["terrain_cell_count"]=len(cells)
+            d["terrain_wheel_observations"]=sum(c["wheel_observations"] for c in cells)
+            d["terrain_surface_legend"]={}
+            for cell in cells:
+                k=cell["surface"]; d["terrain_surface_legend"][k]=d["terrain_surface_legend"].get(k,0)+cell["wheel_observations"]
             if len(points)>600:
                 stride=(len(points)-1)/599
                 points=[points[round(i*stride)] for i in range(600)]

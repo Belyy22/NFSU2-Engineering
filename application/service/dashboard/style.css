@@ -45,3 +45,5 @@
 
 /* Spatial trajectory playback: world XY with equal axis scale. */
 .spatial-trajectory{display:block;width:100%;height:auto;max-height:360px;margin:0 0 12px;background:radial-gradient(ellipse at 50% 0,#142b45,#08111f 75%);border:1px solid #263b56;border-radius:8px;}
+
+.terrain-legend{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.terrain-legend span{display:inline-flex;align-items:center;gap:4px;color:#94a3b8;font-size:9px}.terrain-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}

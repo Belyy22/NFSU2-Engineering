@@ -1,3 +1,9 @@
+## En desarrollo — capa acumulativa de superficies del terreno
+- Persistencia aditiva de `wheels.surface` y `wheels.ground` por muestra.
+- Celdas de mapa de 2 m; carretera/asfalto prevalece visualmente y las superficies secundarias se conservan.
+- Atenuación relativa basada en Z observada del vehículo, identificada como aproximación.
+- Sin coordenadas inventadas para huellas individuales de rueda.
+
 ## [0.7.0-alpha] — Mapas acumulativos desde recorridos libres
 
 ### Fixed

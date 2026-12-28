@@ -95,3 +95,14 @@ El campo `profile` sigue representando el reglaje Dyno activo (por ejemplo, Drif
 ## Dependencias y validación
 
 La API espacial de U2 Mod Loader debe validarse antes de usar datos para predicciones: nombres de campos, unidades, orden de ejes, sistema de coordenadas, orientación y sincronización temporal. No inventar posiciones a partir de aceleración, yaw o ángulo de dirección. La primera vista XY es una inspección de coordenadas observadas, no todavía un mapa topológico validado ni una comparación de reglajes.
+
+
+## Capa acumulativa de superficies detectadas por las ruedas
+
+- La extensión conserva las listas originales `wheels.surface` y `wheels.ground`. El servidor las persiste por muestra sin reducirlas a la primera rueda.
+- La clasificación general `surface` da prioridad a carretera/asfalto cuando cualquiera de las ruedas detecta ese tipo; el detalle completo permanece guardado.
+- Mapas y zonas acumula lecturas en celdas espaciales de 2 m vinculadas a la posición mundial U2 Mod Loader. Una nueva pasada actualiza la celda visitada y suma evidencia; las celdas no recorridas permanecen intactas.
+- Si una celda contiene carretera y otras superficies, carretera prevalece en el color principal, sin descartar conteos secundarios.
+- La intensidad del color usa una referencia relativa de altura Z del origen del vehículo para atenuar visualmente zonas más bajas. **No es una medición directa de altura del suelo ni de cada contacto de neumático**.
+- Las celdas representan la posición mundial del vehículo asociada a las lecturas de ruedas. No se dibujan cuatro huellas individuales hasta validar el orden físico de los arrays y los offsets de cada rueda.
+- Migración aditiva: los registros históricos reciben listas vacías por defecto; no se reescriben ni eliminan.

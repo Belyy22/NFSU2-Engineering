@@ -29,3 +29,13 @@ PRINCIPIO DE TRABAJO
 --------------------
 
 Priorizar menos entregas, más completas y mejor verificadas. Cada actualización debe reducir el trabajo manual del usuario, no aumentarlo. Mantener una distribución limpia, identificable y reproducible. Antes de compartir un paquete, verificar que se puede descomprimir y que contiene todos los componentes esperados.
+
+
+CAPA DE SUPERFICIES Y RELIEVE DEL MAPA
+--------------------------------------
+- Conservar por muestra las lecturas originales de superficie y contacto de cada rueda (wheels.surface y wheels.ground).
+- Acumular observaciones en celdas espaciales U2 Mod Loader. Una nueva pasada actualiza solo celdas observadas; no alterar zonas no recorridas.
+- Carretera/asfalto tiene prioridad de color, conservando conteos secundarios.
+- Atenuar zonas de menor altura relativa, indicando que Z del vehículo es aproximación y no medición directa del suelo.
+- No inventar huellas individuales: separarlas solo al validar orden de arrays y offsets físicos.
+- Migración aditiva que preserve la base histórica.
