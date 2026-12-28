@@ -116,6 +116,10 @@ CREATE TABLE IF NOT EXISTS tuning_baselines(
  source_config_id INTEGER REFERENCES configs(id),
  captured_at REAL NOT NULL,
  UNIQUE(vehicle_key,build_hash,profile));
+CREATE TABLE IF NOT EXISTS live_car_info(
+ id INTEGER PRIMARY KEY CHECK(id=1), vehicle_key TEXT NOT NULL,
+ config_id INTEGER NOT NULL REFERENCES configs(id), received_at REAL NOT NULL,
+ info_json TEXT NOT NULL);
 """
 
 class Store:
@@ -254,6 +258,17 @@ class Store:
         if not isinstance(samples,list): return 0
         count=0
         with self.db:
+            # car-info is an independent live feed: it also changes inside the
+            # Dyno, where no in-world sample is accepted. Persist the latest
+            # configuration without fabricating a driving sample or episode.
+            if isinstance(batch_info,dict) and (batch_info.get("carKey") or batch_info.get("carModel")):
+                vehicle_id,vehicle_key=self._ensure_vehicle(batch_info,now)
+                live_config_id,_,_=self._ensure_config(vehicle_id,vehicle_key,batch_info,now)
+                self.db.execute("""INSERT INTO live_car_info(id,vehicle_key,config_id,received_at,info_json)
+                    VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+                    vehicle_key=excluded.vehicle_key,config_id=excluded.config_id,
+                    received_at=excluded.received_at,info_json=excluded.info_json""",
+                    (vehicle_key,live_config_id,now,json.dumps(batch_info,ensure_ascii=False,separators=(",",":"),default=str)))
             for s in samples:
                 if not isinstance(s,dict): continue
                 if not s.get("car") or not (s.get("state") or {}).get("world") or (s.get("state") or {}).get("menu"): continue
@@ -639,11 +654,33 @@ class Store:
             c.id config_id,c.profile,c.sliders_json,c.info_json,c.dyno_custom
             FROM samples sm JOIN configs c ON c.id=sm.config_id
             JOIN vehicles v ON v.id=c.vehicle_id ORDER BY sm.received_at DESC LIMIT 1""").fetchone()
+        live = self.db.execute("""SELECT l.received_at,v.vehicle_key,v.model,v.display_name,v.drivetrain,v.mass,v.power,
+            c.id config_id,c.profile,c.sliders_json,c.info_json,c.dyno_custom,c.build_hash,l.info_json live_info_json
+            FROM live_car_info l JOIN configs c ON c.id=l.config_id
+            JOIN vehicles v ON v.id=c.vehicle_id WHERE l.id=1""").fetchone()
+        # Prefer fresh car-info over the last road sample. This is what makes
+        # Dyno slider changes visible without inventing a sample/session.
+        if live and time.time()-float(live["received_at"]) <= 30 and (not row or float(live["received_at"]) >= float(row["received_at"])):
+            d=dict(live)
+            d["sliders"]=json.loads(d.pop("sliders_json") or "{}")
+            d["car_info"]=json.loads(d.pop("live_info_json") or d.pop("info_json") or "{}")
+            d.pop("info_json",None)
+            d["detected"]=True
+            d["source"]="car-info"
+            if row and row["vehicle_key"] == d["vehicle_key"]:
+                d["speed_kmh"]=row["speed_kmh"]; d["rpm"]=row["rpm"]; d["gear"]=row["gear"]
+                d["throttle"]=row["throttle"]; d["brake"]=row["brake"]
+            else:
+                d["speed_kmh"]=None; d["rpm"]=None; d["gear"]=None
+            d["build_hash"]=live["build_hash"]
+            d["baseline"]=self.get_tuning_baseline(d["vehicle_key"],d["build_hash"],d["profile"])
+            return d
         if not row: return {"detected": False}
         d=dict(row)
         d["sliders"] = json.loads(d.pop("sliders_json") or "{}")
         d["car_info"] = json.loads(d.pop("info_json") or "{}")
         d["detected"] = True
+        d["source"]="sample"
         d["build_hash"] = self.db.execute("SELECT build_hash FROM configs WHERE id=?",(d["config_id"],)).fetchone()[0]
         d["baseline"] = self.get_tuning_baseline(d["vehicle_key"],d["build_hash"],d["profile"])
         return d
@@ -1257,7 +1294,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body,dict) or body.get("confirm")!="I_CONFIRM_FACTORY_DEFAULT":
                     return self._json(400,{"error":"explicit factory-default confirmation required"})
                 if body.get("source_timestamp") is not None:
-                    latest=STORE.db.execute("SELECT config_id,received_at FROM samples ORDER BY received_at DESC LIMIT 1").fetchone()
+                    latest=STORE.db.execute("""SELECT config_id,received_at FROM (
+                        SELECT config_id,received_at FROM samples
+                        UNION ALL SELECT config_id,received_at FROM live_car_info WHERE id=1
+                    ) ORDER BY received_at DESC LIMIT 1""").fetchone()
                     if (not latest or int(latest["config_id"])!=int(body.get("config_id") or -1)
                         or abs(float(latest["received_at"])-float(body["source_timestamp"]))>2
                         or time.time()-float(latest["received_at"])>30):
