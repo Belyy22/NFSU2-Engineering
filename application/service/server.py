@@ -95,6 +95,17 @@ CREATE TABLE IF NOT EXISTS drive_samples(
  spatial_json TEXT NOT NULL DEFAULT '{}', spatial_keys_json TEXT NOT NULL DEFAULT '[]', feed_probe_json TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX IF NOT EXISTS idx_drive_samples_run ON drive_samples(run_id, recorded_at);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tuning_baseline_history(
+ id INTEGER PRIMARY KEY,
+ vehicle_key TEXT NOT NULL,
+ build_hash TEXT NOT NULL,
+ profile TEXT NOT NULL,
+ sliders_json TEXT NOT NULL,
+ stance_json TEXT NOT NULL DEFAULT '{}',
+ source_config_id INTEGER,
+ captured_at REAL NOT NULL,
+ archived_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS tuning_baselines(
  id INTEGER PRIMARY KEY,
  vehicle_key TEXT NOT NULL,
@@ -464,21 +475,36 @@ class Store:
         configs=self.db.execute("SELECT c.*,v.model FROM configs c JOIN vehicles v ON v.id=c.vehicle_id ORDER BY c.last_seen DESC LIMIT 10").fetchall()
         return {"totals":dict(totals),"active_sessions":active,"last_sample":last,"recent_sessions":[dict(x) for x in recent],"recent_configs":[self._config_row(x) for x in configs],"db_path":str(DB_PATH),"db_bytes":DB_PATH.stat().st_size if DB_PATH.exists() else 0}
 
-    def save_tuning_baseline(self, config_id):
+    def save_tuning_baseline(self, config_id, replace_existing=False):
         row=self.db.execute("""SELECT c.*,v.vehicle_key,v.model,v.display_name
             FROM configs c JOIN vehicles v ON v.id=c.vehicle_id WHERE c.id=?""",(int(config_id),)).fetchone()
         if not row:
             raise ValueError("La configuración seleccionada ya no existe.")
-        existing=self.db.execute("""SELECT id FROM tuning_baselines
-            WHERE vehicle_key=? AND build_hash=? AND profile=?""",
-            (row["vehicle_key"],row["build_hash"],row["profile"])).fetchone()
+        latest=self.db.execute("SELECT config_id,received_at FROM samples ORDER BY received_at DESC LIMIT 1").fetchone()
+        if not latest or int(latest["config_id"])!=int(config_id) or time.time()-float(latest["received_at"])>30:
+            raise ValueError("La configuración no es la última lectura activa. Salí del Dyno, volvé al mundo y esperá una lectura reciente antes de guardar el Default.")
+        key=(row["vehicle_key"],row["build_hash"],row["profile"])
+        existing=self.db.execute("""SELECT * FROM tuning_baselines
+            WHERE vehicle_key=? AND build_hash=? AND profile=?""",key).fetchone()
+        now=time.time()
+        if existing and not replace_existing:
+            raise ValueError("Ya existe un Default. Usá «Cambiar Default» si querés reemplazarlo.")
         if existing:
-            raise ValueError("Ya existe un Default para este vehículo, paquete y perfil. No se sobrescribió.")
-        self.db.execute("""INSERT INTO tuning_baselines(vehicle_key,build_hash,profile,sliders_json,stance_json,source_config_id,captured_at)
-            VALUES(?,?,?,?,?,?,?)""",
-            (row["vehicle_key"],row["build_hash"],row["profile"],row["sliders_json"],row["stance_json"],row["id"],time.time()))
+            self.db.execute("""INSERT INTO tuning_baseline_history(
+                vehicle_key,build_hash,profile,sliders_json,stance_json,source_config_id,captured_at,archived_at)
+                VALUES(?,?,?,?,?,?,?,?)""",
+                (existing["vehicle_key"],existing["build_hash"],existing["profile"],
+                 existing["sliders_json"],existing["stance_json"],existing["source_config_id"],
+                 existing["captured_at"],now))
+            self.db.execute("""UPDATE tuning_baselines SET sliders_json=?,stance_json=?,
+                source_config_id=?,captured_at=? WHERE vehicle_key=? AND build_hash=? AND profile=?""",
+                (row["sliders_json"],row["stance_json"],row["id"],now,*key))
+        else:
+            self.db.execute("""INSERT INTO tuning_baselines(vehicle_key,build_hash,profile,sliders_json,stance_json,source_config_id,captured_at)
+                VALUES(?,?,?,?,?,?,?)""",
+                (row["vehicle_key"],row["build_hash"],row["profile"],row["sliders_json"],row["stance_json"],row["id"],now))
         self.db.commit()
-        return self.get_tuning_baseline(row["vehicle_key"],row["build_hash"],row["profile"])
+        return self.get_tuning_baseline(*key)
 
     def get_tuning_baseline(self, vehicle_key, build_hash, profile):
         row=self.db.execute("""SELECT * FROM tuning_baselines
@@ -1233,7 +1259,7 @@ class Handler(BaseHTTPRequestHandler):
                 body=json.loads(self.rfile.read(length))
                 if not isinstance(body,dict) or body.get("confirm")!="I_CONFIRM_FACTORY_DEFAULT":
                     return self._json(400,{"error":"explicit factory-default confirmation required"})
-                baseline=STORE.save_tuning_baseline(body.get("config_id"))
+                baseline=STORE.save_tuning_baseline(body.get("config_id"),replace_existing=body.get("replace") is True)
                 return self._json(200,{"ok":True,"baseline":baseline})
             except ValueError as exc:
                 return self._json(409,{"error":str(exc)})
