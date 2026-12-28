@@ -132,6 +132,16 @@ ESTÉTICA DE APRENDIZAJE — BAHÍA DE TALLER
 - No incorporar todavía visor 3D ni dependencias gráficas. Evaluar primero esta dirección estética en el dashboard real.
 
 
+NAVEGACIÓN POR TARJETAS, ICONOS Y DIAGNÓSTICO DE APRENDIZAJE
+---------------------------------------------------------------
+- La pantalla inicial reemplaza la barra de pestañas por tarjetas grandes con iconos SVG de contorno; el encabezado de la aplicación se conserva. Cada tarjeta abre su módulo y cada módulo ofrece regreso al inicio.
+- Interacciones no se presenta como módulo principal, aunque su motor y API continúan disponibles.
+- Los iconos de aprendizaje y reglajes actuales tienen ilustraciones más grandes: vehículo con red neuronal separada y vehículo en vista técnica con amortiguadores/muelles X-ray. Episodios usa lupa ampliada con vehículo más detallado.
+- El trazo luminoso recorre todos los iconos de forma visible, con pulso cian/ámbar, sin parpadeo brusco y respetando prefers-reduced-motion.
+- La consulta de aprendizaje conserva el filtro estricto por vehículo, paquete y perfil cuando existen datos. Si el paquete/perfil actual aún no tiene episodios aptos, retrocede al historial del mismo vehículo, sin mezclar coches diferentes. El resultado identifica explícitamente ese alcance ampliado.
+- La reproducción de recorridos sustituye visualmente la lista: esta se difumina y se oculta; el botón «Volver a recorridos» restaura la lista y sus filtros sin cambiar de módulo.
+- La tabla de episodios contiene su propio scroll horizontal, sin desplazar la página completa.
+
 INTERFAZ COMPACTA, RECORRIDOS BAJO DEMANDA Y CACHÉ DE MAPAS
 ------------------------------------------------------------
 - Reducir alturas, márgenes y rellenos generales para que el dashboard muestre más información útil sin perder legibilidad.
