@@ -303,8 +303,7 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
         by_parameter = []
         for key in changed:
             result = _effect_for_key(configs, outcomes, baseline, proposal, key, metric)
-            if result.get("status") in ("quantified", "trend", "unchanged"):
-                by_parameter.append({"parameter": key, **result})
+            by_parameter.append({"parameter": key, **result})
         if by_parameter:
             effects.append({"metric": metric, "label": label, "unit": unit, "category": category,
                             "contributions": by_parameter,
