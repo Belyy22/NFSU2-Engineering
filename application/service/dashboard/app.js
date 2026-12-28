@@ -130,7 +130,7 @@ function renderRuns(){
  $('runRows').querySelectorAll('[data-run]').forEach(b=>b.addEventListener('click',()=>loadRun(Number(b.dataset.run))));
 }
 function stopRunTimer(){if(runState.timer){clearInterval(runState.timer);runState.timer=null}runState.playing=false;$('runPlay').textContent='Reproducir'}
-function spatialTrajectorySvg(samples,currentIndex){
+function spatialTrajectorySvg(samples,currentIndex,currentPosition,currentForward,currentVelocity){
  const valid=samples.map((s,i)=>({s,i,p:s.position_m})).filter(x=>Array.isArray(x.p)&&x.p.length===3&&x.p.every(v=>Number.isFinite(Number(v))));
  if(valid.length<2)return '';
  const xs=valid.map(x=>Number(x.p[0])),ys=valid.map(x=>Number(x.p[1]));
@@ -139,8 +139,9 @@ function spatialTrajectorySvg(samples,currentIndex){
  const ox=(1000-dx*scale)/2,oy=(500-dy*scale)/2;
  const xy=p=>[ox+(Number(p[0])-minX)*scale,500-(oy+(Number(p[1])-minY)*scale)];
  const path=valid.map(x=>{const q=xy(x.p);return q.map(v=>v.toFixed(2)).join(',')}).join(' ');
- const current=valid.reduce((best,x)=>Math.abs(x.i-currentIndex)<Math.abs(best.i-currentIndex)?x:best,valid[0]);
- const q=xy(current.p),f=current.s.forward,v=current.s.velocity_mps;
+ const fallback=valid.reduce((best,x)=>Math.abs(x.i-currentIndex)<Math.abs(best.i-currentIndex)?x:best,valid[0]);
+ const position=Array.isArray(currentPosition)&&currentPosition.length===3?currentPosition:fallback.p;
+ const q=xy(position),f=currentForward||fallback.s.forward,v=currentVelocity||fallback.s.velocity_mps;
  let arrows='';
  if(Array.isArray(f)&&f.length===3&&f.every(n=>Number.isFinite(Number(n)))){
   const fx=Number(f[0]),fy=Number(f[1]),n=Math.hypot(fx,fy);
@@ -157,15 +158,27 @@ function renderRunFrame(){
  const a=d.samples||[];if(!a.length)return;
  const total=Math.max(0,(Number(a[a.length-1].recorded_at)-Number(a[0].recorded_at)));
  const t=Math.max(0,Math.min(total,runState.elapsed));
- let idx=0;while(idx<a.length-1 && Number(a[idx+1].recorded_at)-Number(a[0].recorded_at)<=t)idx++;
- const s=a[idx],maxSpeed=Math.max(1,...a.map(x=>Number(x.speed_kmh)||0));
+ const targetTime=Number(a[0].recorded_at)+t;
+ let idx=0;while(idx<a.length-1 && Number(a[idx+1].recorded_at)<=targetTime)idx++;
+ const left=a[idx],right=a[Math.min(idx+1,a.length-1)];
+ const t0=Number(left.recorded_at),t1=Number(right.recorded_at);
+ const fraction=t1>t0?Math.max(0,Math.min(1,(targetTime-t0)/(t1-t0))):0;
+ const lerp=(x,y)=>Number.isFinite(Number(x))&&Number.isFinite(Number(y))?Number(x)+(Number(y)-Number(x))*fraction:(x??y);
+ const lerpVec=(x,y)=>Array.isArray(x)&&x.length===3&&Array.isArray(y)&&y.length===3&&x.every(Number.isFinite)&&y.every(Number.isFinite)?x.map((v,i)=>v+(y[i]-v)*fraction):(Array.isArray(x)?x:Array.isArray(y)?y:null);
+ const normalizeVec=v=>Array.isArray(v)&&v.length===3?(Math.hypot(...v)>1e-9?v.map(n=>n/Math.hypot(...v)):v):null;
+ const s={...left};
+ for(const key of ['speed_kmh','yaw_rate_dps','slip_angle_deg','lat_g'])s[key]=lerp(left[key],right[key]);
+ s.position_m=lerpVec(left.position_m,right.position_m);
+ s.velocity_mps=lerpVec(left.velocity_mps,right.velocity_mps);
+ s.forward=normalizeVec(lerpVec(left.forward,right.forward));
+ const maxSpeed=Math.max(1,...a.map(x=>Number(x.speed_kmh)||0));
  const x=total>0?t/total*1000:0;
  const px=total>0? a.map((v,i)=>`${(Number(v.recorded_at)-Number(a[0].recorded_at))/total*1000},${90-(Number(v.speed_kmh)||0)/maxSpeed*76}`).join(' '):'0,90 1000,90';
  const spatialCount=a.filter(v=>Array.isArray(v.position_m)&&v.position_m.length===3).length;
  const spatial=Array.isArray(s.position_m)?s.position_m:null;
  const vector=Array.isArray(s.velocity_mps)?s.velocity_mps:null;
  const spatialSpeed=vector?Math.hypot(...vector)*3.6:null;
- const path=spatialTrajectorySvg(a,idx);
+ const path=spatialTrajectorySvg(a,idx,spatial,s.forward,vector);
  const screen=$('runScreen');
  screen.innerHTML=`${path||'<div class="notice warning">Este recorrido no contiene suficientes posiciones XYZ válidas para dibujar una trayectoria.</div>'}<div class="run-live"><div><span>VELOCIDAD</span><strong>${fmt(s.speed_kmh,1)} <small>km/h</small></strong></div><div><span>YAW</span><strong>${fmt(s.yaw_rate_dps,1)} <small>°/s</small></strong></div><div><span>SLIP</span><strong>${fmt(s.slip_angle_deg,1)} <small>°</small></strong></div><div><span>G LATERAL</span><strong>${fmt(s.lat_g,2)} <small>G</small></strong></div></div>
  <svg class="run-chart" viewBox="0 0 1000 110" preserveAspectRatio="none" role="img" aria-label="Velocidad registrada durante el recorrido"><polyline points="${px}" fill="none" stroke="#4bb9f2" stroke-width="2.4" vector-effect="non-scaling-stroke"/><line x1="${x}" x2="${x}" y1="5" y2="98" stroke="#fbbf24" stroke-width="2" vector-effect="non-scaling-stroke"/><text x="8" y="12" fill="#94a3b8" font-size="10">0–${fmt(maxSpeed,0)} km/h</text></svg>
@@ -198,7 +211,7 @@ function toggleRunPlayback(){
  if(runState.playing){stopRunTimer();return}
  if(runState.elapsed>=total)runState.elapsed=0;
  runState.playing=true;runState.started=performance.now()-runState.elapsed*1000;$('runPlay').textContent='Pausar';
- runState.timer=setInterval(()=>{runState.elapsed=(performance.now()-runState.started)/1000;renderRunFrame()},40);
+ runState.timer=setInterval(()=>{runState.elapsed=(performance.now()-runState.started)/1000;renderRunFrame()},16);
 }
 
 async function refresh(){try{const [health,summary,configs,episodes,sessions,changes,current,maps,learning,runs]=await Promise.all([get('/api/health'),get('/api/summary'),get('/api/configs'),get('/api/episodes'),get('/api/sessions'),get('/api/changes'),get('/api/current'),get('/api/maps'),get('/api/learning').catch(()=>null),get('/api/runs').catch(()=>[])]);Object.assign(data,{summary,configs,episodes,sessions,changes,current,maps,learning,runs});const knownInteractionVehicles=new Set((data.interactions?.vehicles||[]).map(v=>v.vehicle_key));if(data.interactions&&current?.detected&&!knownInteractionVehicles.has(current.vehicle_key)){data.interactions=null;if($('tab-interactions').classList.contains('active'))loadInteractions()}$('appVersion').textContent=`v${health.version}`;$('appVersionFooter').textContent=`v${health.version}`;if((current?.config_id??null)!==benchConfigId||(current?.baseline?.id??null)!==benchBaselineId){benchConfigId=current?.config_id??null;benchBaselineId=current?.baseline?.id??null;proposed={};selectedParam=null;renderBench()}$('status').textContent='Servicio local conectado';$('status').className='pill online';$('vehicleName').textContent=current.detected?(current.display_name||current.model):'Esperando vehículo';$('vehicleProfile').textContent=current.detected?current.profile:'—';renderOverview();renderCurrent();populateFilters();renderEpisodes();renderMaps();renderHistory();renderLearning();renderRuns();renderInteractions();}catch(e){$('status').textContent='Servicio desconectado';$('status').className='pill offline';console.error(e)}}
