@@ -84,3 +84,16 @@ APRENDIZAJE: INTERFAZ DE COBERTURA Y PROCESAMIENTO BAJO DEMANDA
 - Mapas y Zonas no deben reconstruirse cada cinco segundos; su procesamiento visual se solicita al abrir esa pestaña o al pedir una actualización. La captura espacial continúa sin interrupciones.
 - Mantener las APIs de diagnóstico técnico para desarrollo, pero no bloquear la captura ni la interfaz normal con cálculos completos innecesarios.
 - Nunca reducir, descartar o borrar telemetría original para conseguir una interfaz más rápida. Optimizar consultas, agregaciones, cachés y momento de ejecución.
+
+
+
+REGLAJES, DEFAULT, UNIDADES Y OPTIMIZADOR
+-----------------------------------------
+- En Aprendizaje, cada parámetro se abre mediante clic y muestra detalle. Los nombres visibles deben corresponder a los del juego y mantener una etiqueta breve para lectura rápida.
+- La transmisión en la vista de cobertura se limita a la relación final. Las relaciones individuales de marcha no se presentan como reglajes que el usuario deba explorar manualmente: se optimizarán automáticamente desde el Banco de pruebas.
+- El nitro se presenta como un único panel de compromiso duración ↔ potencia; su calibración prevista es de aproximadamente diez puntos.
+- Los valores de sliders originales del feed se conservan tal cual. No asignar centímetros, metros ni otra unidad a valores normalizados/raw hasta medir y validar la conversión contra los números que muestra el juego.
+- Para mapear alturas y otros parámetros, registrar varios valores visibles en el juego y su correspondiente valor de feed, obtener la función de conversión y validarla en valores intermedios y extremos.
+- «Cambiar Default» requiere una lectura fresca de configuración. La referencia anterior se archiva antes de reemplazarse. Para leer correctamente, salir del Dyno al mundo y esperar una muestra nueva; nunca reemplazar usando un dato viejo.
+- El optimizador futuro de caja recibe relación final y construye automáticamente todas las marchas dentro de los límites del juego, usando curva de torque/potencia y RPM. Entrega una caja completa para copiar, no promete escribir directamente al juego sin API verificada.
+- Cada cambio debe mostrar potencia disponible al cambiar justo antes de la zona roja y a 100 RPM del corte, además de las RPM posteriores al cambio. Aclarar potencia de motor vs fuerza/potencia estimada en rueda.
