@@ -35,7 +35,7 @@ class SpatialMapGroupingTests(unittest.TestCase):
             CREATE TABLE samples(
                 id INTEGER PRIMARY KEY, map TEXT, track INTEGER,
                 spatial_json TEXT, wheel_surface_json TEXT NOT NULL DEFAULT '[]',
-                wheel_ground_json TEXT NOT NULL DEFAULT '[]'
+                wheel_ground_json TEXT NOT NULL DEFAULT '[]', airborne INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE drive_runs(
                 id INTEGER PRIMARY KEY, session_id INTEGER, map TEXT, track INTEGER,
@@ -88,21 +88,25 @@ class SpatialMapGroupingTests(unittest.TestCase):
     def test_map_accumulates_per_wheel_surface_cells_and_prioritizes_road(self):
         self.store.db.execute("INSERT INTO drive_runs(id,session_id,map,track,area,started_at) VALUES(3,30,'surface-test',4000,'City Core',400.0)")
         records=[
-            (301,'["road","grass","grass","dirt"]','[true,true,true,true]','{"u2ml":{"position_m":[4.1,6.2,1.0]}}'),
-            (302,'["grass","road","grass","dirt"]','[true,true,true,true]','{"u2ml":{"position_m":[4.4,6.1,1.1]}}'),
-            (303,'["sand","sand","sand","sand"]','[true,true,true,true]','{"u2ml":{"position_m":[12.2,8.1,0.2]}}'),
+            (301,'["road","grass","grass","dirt"]','[true,false,true,false]','{"u2ml":{"position_m":[4.1,6.2,1.0]}}',0),
+            (302,'["grass","road","grass","dirt"]','[true,true,true,true]','{"u2ml":{"position_m":[4.4,6.1,1.1]}}',0),
+            (303,'["sand","sand","sand","sand"]','[true,true,true,true]','{"u2ml":{"position_m":[12.2,8.1,0.2]}}',0),
+            # An airborne sample must not paint terrain, even if wheel contact is stale.
+            (304,'["road","road","road","road"]','[true,true,true,true]','{"u2ml":{"position_m":[20.2,20.2,8.0]}}',1),
+            (305,'["dirt","dirt","dirt","dirt"]','[false,false,false,false]','{"u2ml":{"position_m":[30.2,30.2,0.0]}}',0),
         ]
-        for sid,surfaces,ground,spatial in records:
-            self.store.db.execute("INSERT INTO samples(id,map,track,spatial_json,wheel_surface_json,wheel_ground_json) VALUES(?,?,?,?,?,?)",(sid,'surface-test',4000,spatial,surfaces,ground))
+        for sid,surfaces,ground,spatial,airborne in records:
+            self.store.db.execute("INSERT INTO samples(id,map,track,spatial_json,wheel_surface_json,wheel_ground_json,airborne) VALUES(?,?,?,?,?,?,?)",(sid,'surface-test',4000,spatial,surfaces,ground,airborne))
             self.store.db.execute("INSERT INTO drive_samples(run_id,sample_id,recorded_at,spatial_json) VALUES(3,?,?,?)",(sid,400.0+sid-301,spatial))
         result=next(m for m in self.store.list_maps() if m['map']=='surface-test')
         self.assertEqual(result['terrain_cell_count'],2)
         road_cell=next(c for c in result['terrain_cells'] if c['surface']=='road')
-        self.assertEqual(road_cell['surface_counts'],{'road':2,'grass':4,'dirt':2})
+        self.assertEqual(road_cell['surface_counts'],{'road':2,'grass':3,'dirt':1})
         self.assertEqual(road_cell['surface_detail'],'road')
         self.assertGreater(road_cell['elevation_alpha'],0.28)
         self.assertEqual(result['terrain_surface_legend']['road'],2)
         self.assertEqual(result['terrain_surface_legend']['sand'],4)
+        self.assertNotIn('dirt', result['terrain_surface_legend'])
 
     def test_areas_are_subdivisions_not_duplicate_map_cards(self):
         maps = self.store.list_maps()
