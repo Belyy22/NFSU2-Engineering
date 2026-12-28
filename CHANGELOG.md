@@ -1,3 +1,15 @@
+## [0.7.0-alpha] — Reproducción espacial interpolada
+
+### Fixed
+- El marcador del vehículo ya no salta entre posiciones de muestra: interpola XYZ entre las dos muestras que encierran el instante reproducido, usando sus marcas temporales reales.
+- La orientación frontal y el vector de velocidad también se interpolan en el mismo instante; se normaliza la orientación para mantener una dirección válida.
+- Los valores instantáneos de velocidad del feed, yaw, slip y G lateral se interpolan con la misma fracción temporal.
+- La trayectoria completa continúa trazándose exclusivamente con posiciones XYZ observadas; la interpolación solo determina la posición visual entre dos observaciones consecutivas y no agrega puntos a la base de datos.
+
+### Notes
+- La reproducción sigue la línea temporal registrada. La distancia visual recorrida por segundo depende de las posiciones reales capturadas durante ese intervalo; no se fuerza una velocidad artificial ni se igualan desplazamientos entre muestras.
+- La frecuencia de actualización visual pasa a 60 Hz aproximados para suavizar el movimiento sin modificar la cadencia ni los registros de captura.
+
 # Changelog
 
 ## [0.7.0-alpha] — Corrección de mapas y primera trayectoria espacial
