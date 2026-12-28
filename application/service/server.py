@@ -660,7 +660,7 @@ class Store:
             JOIN vehicles v ON v.id=c.vehicle_id WHERE l.id=1""").fetchone()
         # Prefer fresh car-info over the last road sample. This is what makes
         # Dyno slider changes visible without inventing a sample/session.
-        if live and time.time()-float(live["received_at"]) <= 30 and (not row or float(live["received_at"]) >= float(row["received_at"])):
+        if live and (not row or float(live["received_at"]) >= float(row["received_at"])):
             d=dict(live)
             d["sliders"]=json.loads(d.pop("sliders_json") or "{}")
             d["car_info"]=json.loads(d.pop("live_info_json") or d.pop("info_json") or "{}")
