@@ -33,7 +33,7 @@ class SpatialMapGroupingTests(unittest.TestCase):
                 first_seen REAL, last_seen REAL
             );
             CREATE TABLE samples(
-                id INTEGER PRIMARY KEY, map TEXT, track INTEGER,
+                id INTEGER PRIMARY KEY, map TEXT, track INTEGER, activity TEXT,
                 spatial_json TEXT, wheel_surface_json TEXT NOT NULL DEFAULT '[]',
                 wheel_ground_json TEXT NOT NULL DEFAULT '[]', airborne INTEGER NOT NULL DEFAULT 0
             );
@@ -98,6 +98,11 @@ class SpatialMapGroupingTests(unittest.TestCase):
         for sid,surfaces,ground,spatial,airborne in records:
             self.store.db.execute("INSERT INTO samples(id,map,track,spatial_json,wheel_surface_json,wheel_ground_json,airborne) VALUES(?,?,?,?,?,?,?)",(sid,'surface-test',4000,spatial,surfaces,ground,airborne))
             self.store.db.execute("INSERT INTO drive_samples(run_id,sample_id,recorded_at,spatial_json) VALUES(3,?,?,?)",(sid,400.0+sid-301,spatial))
+        # Legacy rows did not persist the explicit airborne flag, but their
+        # activity classification still prevents airborne/contact samples painting terrain.
+        legacy_spatial='{"u2ml":{"position_m":[40.2,40.2,9.0]}}'
+        self.store.db.execute("INSERT INTO samples(id,map,track,activity,spatial_json,wheel_surface_json,wheel_ground_json,airborne) VALUES(306,'surface-test',4000,'airborne/contact',?,'[\"road\",\"road\",\"road\",\"road\"]','[true,true,true,true]',0)",(legacy_spatial,))
+        self.store.db.execute("INSERT INTO drive_samples(run_id,sample_id,recorded_at,spatial_json) VALUES(3,306,405.0,?)",(legacy_spatial,))
         result=next(m for m in self.store.list_maps() if m['map']=='surface-test')
         self.assertEqual(result['terrain_cell_count'],2)
         road_cell=next(c for c in result['terrain_cells'] if c['surface']=='road')
@@ -108,6 +113,7 @@ class SpatialMapGroupingTests(unittest.TestCase):
         self.assertEqual(result['terrain_surface_legend']['sand'],4)
         self.assertFalse(any(c['x']==21.0 and c['y']==21.0 for c in result['terrain_cells']))
         self.assertFalse(any(c['x']==31.0 and c['y']==31.0 for c in result['terrain_cells']))
+        self.assertFalse(any(c['x']==41.0 and c['y']==41.0 for c in result['terrain_cells']))
 
     def test_areas_are_subdivisions_not_duplicate_map_cards(self):
         maps = self.store.list_maps()
