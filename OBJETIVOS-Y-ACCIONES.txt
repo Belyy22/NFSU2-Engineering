@@ -106,3 +106,15 @@ REGLAJES, DEFAULT, UNIDADES Y OPTIMIZADOR
 - El puente ahora envía actualizaciones `car-info` aunque el lote tenga cero muestras. El servidor conserva el estado más reciente en `live_car_info` y lo muestra como última configuración actual hasta que llegue otra; la acción Cambiar Default exige que la fuente tenga menos de 30 segundos, sin fabricar muestras, sesiones ni episodios.
 - El botón Cambiar Default valida también la marca temporal de la configuración viva. Los cambios de Dyno no se deben mezclar con telemetría de conducción, aprendizaje de maniobras ni mapas.
 - Validar en el juego: modificar varios sliders y relaciones dentro del Dyno; comprobar que la pestaña Reglajes/actual actualiza valores en vivo y que no aumenta el contador de muestras.
+
+
+
+
+ESTÉTICA DE INTERFAZ — GARAJE NFS WORLD
+--------------------------------------
+- La identidad visual del dashboard toma como referencia el ambiente del garaje de Need for Speed World: oscuro, industrial, usado y habitado; no una interfaz negra/neón genérica.
+- Paleta base carbón y metal, con acentos ámbar cálido, turquesa, oliva/lima apagado y rojo ladrillo reservado para alertas.
+- Usar manchas de luz, desgaste y textura de forma sutil mediante capas CSS ligeras; no depender de imágenes grandes ni fondos pesados que perjudiquen el rendimiento.
+- Animar transiciones de pestañas, tarjetas, controles y paneles con movimientos cortos y discretos. Mantener legibilidad, contraste y respuesta inmediata; respetar prefers-reduced-motion.
+- La pestaña Aprendizaje debe tener el mayor carácter visual, sin alterar el significado de porcentajes, cobertura, episodios o evidencia ni convertirlos en métricas decorativas.
+- Mantener coherencia de colores y estados en el resto del dashboard: botones, sliders, grupos de reglajes, tablas, mapas, avisos y paneles.
