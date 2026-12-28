@@ -725,6 +725,7 @@ class Store:
             data_json TEXT NOT NULL, updated_at REAL NOT NULL)""")
         signature_row=self.db.execute("""SELECT
             (SELECT COALESCE(MAX(id),0) FROM episodes),
+            (SELECT COALESCE(MAX(id),0) FROM drive_runs),
             (SELECT COALESCE(MAX(sample_id),0) FROM drive_samples),
             (SELECT COALESCE(MAX(id),0) FROM routes),
             (SELECT COALESCE(MAX(last_seen),0) FROM routes)""").fetchone()
