@@ -47,3 +47,14 @@ VISUALIZACIÓN Y MARCAS DE IMPACTO
 - Suavizar la capa de superficies quitando bordes, aumentando el radio y aplicando desenfoque leve, preservando diferencias de color.
 - En Recorridos, marcar con X roja las posiciones XYZ de impactos fuertes. No mostrar estas marcas en Mapas y zonas.
 - Persistir la bandera de impacto por muestra con migración aditiva; no reinterpretar registros históricos.
+
+
+
+CORRECCIÓN DE MAPAS Y CONTACTO CON EL SUELO
+--------------------------------------------
+- En «Mapas y Zonas», mostrar exclusivamente la capa de superficies observadas por ruedas; no dibujar una polilínea azul de trayectoria sobre el terreno.
+- No pintar terreno en muestras marcadas explícitamente como airborne.
+- Cada rueda solo aporta su superficie si su correspondiente wheels.ground indica contacto; contacto falso o desconocido no genera observaciones.
+- Si una muestra no tiene ninguna rueda apoyada, no crea ni actualiza celdas de terreno.
+- Mantener intacta la visualización de trayectoria y marcas en «Recorridos».
+- Guardar el indicador airborne por muestra mediante migración aditiva, sin reescribir datos históricos.
