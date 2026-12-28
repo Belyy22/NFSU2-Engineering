@@ -170,8 +170,9 @@ def _config_episode_data(samples: Iterable[Mapping[str, Any]]) -> dict:
         if metrics:
             context = key[2:]
             config_id = key[0]
-            slot = result.setdefault((config_id, context), {"episodes": 0, "metrics": defaultdict(list)})
+            slot = result.setdefault((config_id, context), {"episodes": 0, "episode_ids": set(), "metrics": defaultdict(list)})
             slot["episodes"] += 1
+            slot["episode_ids"].add(key[1])
             for name, value in metrics.items():
                 slot["metrics"][name].append(value)
 
@@ -214,6 +215,7 @@ def _paired_slopes(configs: list[dict], outcomes: dict, key: str, metric: str) -
                     "left_value": av, "right_value": bv,
                     "left_metric": l["metrics"][metric], "right_metric": r["metrics"][metric],
                     "episodes": l["episodes"] + r["episodes"],
+                    "episode_ids": l["episode_ids"] | r["episode_ids"],
                     "context": context,
                 })
     return pairs
@@ -246,7 +248,7 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
     direction_share = sum(1 for value in slopes if value * delta > 0) / len(slopes)
     slope_spread = median([abs(value - slope) for value in slopes])
     relative_spread = slope_spread / max(abs(slope), EPSILON)
-    episode_count = sum(item["episodes"] for item in pairs)
+    episode_count = len({episode_id for item in pairs for episode_id in item["episode_ids"]})
     levels = len({round(value, 5) for item in pairs for value in (item["left_value"], item["right_value"])})
     baseline_metrics = []
     for item in pairs:
