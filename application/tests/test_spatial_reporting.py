@@ -125,6 +125,25 @@ class SpatialMapGroupingTests(unittest.TestCase):
         self.assertEqual(maps[0]["area_list"], ["Airport", "Bayview", "City Core"])
         self.assertEqual(maps[0]["spatial_samples"], 2)
 
+    def test_map_cache_is_reused_and_invalidated_by_new_episode(self):
+        first=self.store.list_maps()
+        cached_before=self.store.db.execute(
+            "SELECT signature,data_json,updated_at FROM maps_cache WHERE id=1"
+        ).fetchone()
+        second=self.store.list_maps()
+        cached_after=self.store.db.execute(
+            "SELECT signature,data_json,updated_at FROM maps_cache WHERE id=1"
+        ).fetchone()
+        self.assertEqual(first,second)
+        self.assertEqual(tuple(cached_before),tuple(cached_after))
+
+        self.store.db.execute(
+            "INSERT INTO episodes(id,map,track,area,race_kind,session_id,started_at) VALUES(4,'bayview',4000,'Harbor','circuit',12,103.0)"
+        )
+        refreshed=self.store.list_maps()
+        self.assertEqual(refreshed[0]["episodes"],4)
+        self.assertIn("Harbor",refreshed[0]["area_list"])
+
 
 if __name__ == "__main__":
     unittest.main()
