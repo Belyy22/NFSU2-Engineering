@@ -157,6 +157,36 @@ class LocalApiSecurityTests(unittest.TestCase):
             )
         return config.lastrowid, key
 
+    def test_json_ignores_expected_client_disconnects(self):
+        handler = object.__new__(server.Handler)
+        handler.headers = {}
+        handler.send_response = lambda _code: None
+        handler.send_header = lambda *_args: None
+        handler.end_headers = lambda: None
+
+        class BrokenWriter:
+            def write(self, _payload):
+                raise ConnectionAbortedError(10053, "client closed connection")
+
+        handler.wfile = BrokenWriter()
+        # A closed browser connection must not bubble up as a request traceback.
+        handler._json(200, {"ok": True})
+
+    def test_json_still_raises_unrelated_socket_errors(self):
+        handler = object.__new__(server.Handler)
+        handler.headers = {}
+        handler.send_response = lambda _code: None
+        handler.send_header = lambda *_args: None
+        handler.end_headers = lambda: None
+
+        class BrokenWriter:
+            def write(self, _payload):
+                raise OSError(5, "unrelated I/O error")
+
+        handler.wfile = BrokenWriter()
+        with self.assertRaises(OSError):
+            handler._json(200, {"ok": True})
+
     def test_tuning_baseline_is_saved_once_per_vehicle_build_and_profile(self):
         config_id, key = self.create_test_config()
         baseline = server.STORE.save_tuning_baseline(config_id)
