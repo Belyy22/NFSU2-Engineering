@@ -118,3 +118,15 @@ ESTÉTICA DE INTERFAZ — GARAJE NFS WORLD
 - Animar transiciones de pestañas, tarjetas, controles y paneles con movimientos cortos y discretos. Mantener legibilidad, contraste y respuesta inmediata; respetar prefers-reduced-motion.
 - La pestaña Aprendizaje debe tener el mayor carácter visual, sin alterar el significado de porcentajes, cobertura, episodios o evidencia ni convertirlos en métricas decorativas.
 - Mantener coherencia de colores y estados en el resto del dashboard: botones, sliders, grupos de reglajes, tablas, mapas, avisos y paneles.
+
+
+
+
+ESTÉTICA DE APRENDIZAJE — BAHÍA DE TALLER
+-----------------------------------------
+- Dar a Aprendizaje una identidad visual más marcada que el resto del dashboard: bahía de taller usada, oscura y retro, inspirada en el ambiente de garaje de Need for Speed World.
+- Usar superficies carbón/metal, manchas de luz ámbar y turquesa, marcas de desgaste y trazos industriales creados con CSS liviano; evitar fondos de imagen pesados.
+- Las categorías deben sentirse como sectores de un taller; las tarjetas como paneles físicos con borde gastado, profundidad y acentos de color.
+- Mantener los porcentajes, cobertura, valores observados y pendientes totalmente legibles y semánticamente intactos. La decoración nunca debe parecer una métrica adicional.
+- Animar la entrada de tarjetas y la expansión de detalles con transiciones breves; respetar prefers-reduced-motion y evitar animaciones continuas que consuman recursos.
+- No incorporar todavía visor 3D ni dependencias gráficas. Evaluar primero esta dirección estética en el dashboard real.
