@@ -51,7 +51,7 @@ function groupForKey(k){
  if(['frontDownforce','rearDownforce'].includes(k))return 'Aerodinámica';
  if(['frontTireGrip','rearTireGrip','brakeBias'].includes(k))return 'Ruedas';
  if(k==='steeringRatio')return 'Dirección';
- if(k==='finalDrive'||/^gears\./.test(k))return 'Transmisión';
+ if(k==='finalDrive')return 'Transmisión';\n if(/^gears\./.test(k))return 'hidden';
  if(['nosDuration','nosTorque'].includes(k))return 'Nitro';
  return 'Otros parámetros';
 }
