@@ -1,0 +1,24 @@
+<svg class="nfsu2-icon" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="lensMetal" x1="30" y1="30" x2="180" y2="180" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#585F69"/><stop offset="45%" stop-color="#282C32"/><stop offset="100%" stop-color="#14161A"/></linearGradient>
+    <radialGradient id="lensAmber" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FF941A" stop-opacity="0.32"/><stop offset="75%" stop-color="#FF6A00" stop-opacity="0.1"/><stop offset="100%" stop-color="#14161A" stop-opacity="0.85"/></radialGradient>
+  </defs>
+  <g class="layer-static">
+    <path d="M158 158L216 216C222 222 222 230 216 236C210 242 202 242 196 236L138 178" fill="#23272D" stroke="#4D545E" stroke-width="3"/>
+    <path d="M168 168L208 208M162 174L202 214" stroke="#121417" stroke-width="3"/>
+    <rect x="144" y="156" width="24" height="14" rx="2" transform="rotate(-45 144 156)" fill="#3C424B" stroke="#7A828E" stroke-width="2"/>
+    <circle cx="108" cy="108" r="78" fill="#14161A" stroke="url(#lensMetal)" stroke-width="12"/><circle cx="108" cy="108" r="84" stroke="#6B7380" stroke-width="1.5"/>
+    <circle cx="108" cy="30" r="3" fill="#9AA2AE"/><circle cx="108" cy="186" r="3" fill="#9AA2AE"/><circle cx="30" cy="108" r="3" fill="#9AA2AE"/><circle cx="186" cy="108" r="3" fill="#9AA2AE"/>
+    <circle cx="108" cy="108" r="68" fill="#17191D"/>
+    <path d="M52 124L60 112L82 96H126L146 110L164 116V128H52V124Z" fill="#2E333B" stroke="#9AA2AE" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M84 99H122L136 110H72L84 99Z" fill="#14161A" stroke="#646C78" stroke-width="1.5"/><path d="M154 112L166 102H158L150 112" fill="#3B4048" stroke="#9AA2AE" stroke-width="1.5"/>
+    <circle cx="76" cy="128" r="12" fill="#111316" stroke="#858E9B" stroke-width="2.5"/><circle cx="76" cy="128" r="5" fill="#464C56"/><circle cx="142" cy="128" r="12" fill="#111316" stroke="#858E9B" stroke-width="2.5"/><circle cx="142" cy="128" r="5" fill="#464C56"/>
+    <path d="M62 66C76 52 96 46 116 48" stroke="#E6DEC8" stroke-opacity="0.28" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g class="layer-animated">
+    <circle cx="108" cy="108" r="67" fill="url(#lensAmber)" class="anim-pulse"/>
+    <path d="M46 108H62M154 108H170M108 46V62M108 154V170" stroke="#FF8C1A" stroke-width="1.5" class="anim-pulse-delayed"/>
+    <circle cx="108" cy="108" r="71" stroke="#FFA033" stroke-width="2.5" class="anim-trace"/>
+    <circle cx="56" cy="119" r="3" fill="#FFE0A3" class="anim-spark-1"/><circle cx="108" cy="84" r="2.5" fill="#FF941A" class="anim-spark-2"/>
+  </g>
+</svg>
