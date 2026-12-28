@@ -184,3 +184,12 @@ El optimizador debe utilizar relaciones reales por marcha, relación final, RPM 
 Para cada transición debe informar la RPM después del cambio y la potencia disponible en dos escenarios de cambio: (a) justo antes de la zona roja/corte operativo y (b) a 100 RPM por debajo del corte. Expresar la potencia como porcentaje de la potencia máxima medida en la curva del motor, y aclarar si el valor es potencia del motor o potencia estimada en rueda. No confundir el porcentaje de potencia en el punto de cambio con la fuerza tractora de la marcha siguiente.
 
 El nitro tendrá un único panel de análisis de trade-off tiempo ↔ potencia. La calibración es corta (aproximadamente diez puntos de muestra); el panel debe resumir duración, aporte de potencia/torque y compromiso, sin multiplicar pestañas o controles innecesarios.
+
+
+## Paneles de aprendizaje y lectura del Dyno en vivo
+
+- El detalle de un parámetro se expande dentro de su propia tarjeta, no en un panel separado al final de la pestaña. La expansión muestra juntos cobertura, tramos observados/pendientes, episodios y configuraciones, con transición suave y respetando `prefers-reduced-motion`.
+- El HUD Smart Shift v4.3.0 escucha `api.on('car-info')` de forma independiente del feed `car`. El puente local también recibe `car-info`, pero antes sólo intentaba enviarlo mediante `flush()`, que abortaba cuando no había muestras de conducción. En el Dyno `queueSample` descarta correctamente los frames fuera del mundo, por lo que la configuración quedaba en memoria y nunca llegaba al servidor.
+- La solución separa configuración en vivo de telemetría de conducción: el puente envía lotes `carInfo` incluso con `samples=[]`; SQLite conserva la última configuración en `live_car_info`; `/api/current` prioriza ese estado mientras sea reciente (30 s), sin crear sesiones, episodios ni muestras ficticias.
+- El botón Cambiar Default puede validar el origen con la marca temporal de `live_car_info` o de la última muestra de conducción. Los datos del Dyno sirven para leer y guardar configuración; no deben alimentar análisis de maniobras, aprendizaje de conducción ni mapas.
+- Prueba obligatoria: cambiar final drive y relaciones desde el Dyno con el coche fuera del mundo, confirmar que `/api/current` cambia de configuración y que el contador de muestras/sesiones no aumenta.
