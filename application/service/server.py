@@ -300,7 +300,7 @@ class Store:
                 wheel_surfaces=wheels.get("surface") if isinstance(wheels.get("surface"),list) else []
                 wheel_ground=wheels.get("ground") if isinstance(wheels.get("ground"),list) else []
                 wheel_surfaces=[str(x).strip()[:80] if x is not None else "unknown" for x in wheel_surfaces[:8]]
-                wheel_ground=[bool(x) for x in wheel_ground[:8]]
+                wheel_ground=[(x.strip().lower() in ("1","true","yes","on","ground","contact") if isinstance(x,str) else bool(x)) for x in wheel_ground[:8]]
                 known_surfaces=[x for x in wheel_surfaces if x and x.lower() not in ("unknown","none","null","-")]
                 road_surface=next((x for x in known_surfaces if any(k in x.lower() for k in ("road","asphalt","street"))),None)
                 surface_now=road_surface or (known_surfaces[0] if known_surfaces else "unknown")
