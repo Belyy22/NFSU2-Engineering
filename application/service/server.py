@@ -10,6 +10,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from auth import AuthManager, extension_origin
 from analysis_engine import summarize_interactions, segment_interaction_windows
+from prediction_engine import predict_effects
 
 APP_NAME = "NFSU2 Engineering Local"
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -1398,6 +1399,51 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(404,{"error":"not found"})
     def do_POST(self):
         path=urlparse(self.path).path
+        if path=="/api/bench/predict":
+            if not self._trusted_host() or not self._trusted_local_page():
+                return self._json(403,{"error":"local dashboard required"})
+            try:
+                length=int(self.headers.get("Content-Length","0"))
+                if length<=0 or length>32768: return self._json(413,{"error":"invalid payload size"})
+                body=json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or not isinstance(body.get("proposed"),dict):
+                    return self._json(400,{"error":"proposed slider object required"})
+                current=STORE.current_vehicle()
+                if not current.get("detected") or not current.get("baseline"):
+                    return self._json(409,{"error":"Se necesita un vehículo detectado y un Default confirmado."})
+                config_rows=STORE.db.execute("""SELECT c.id,c.sliders_json
+                    FROM configs c JOIN vehicles v ON v.id=c.vehicle_id
+                    WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
+                    ORDER BY c.last_seen DESC LIMIT 500""",
+                    (current["vehicle_key"],current["build_hash"],current["profile"])).fetchall()
+                sample_rows=STORE.db.execute("""SELECT * FROM (
+                    SELECT s.config_id,s.episode_id,s.received_at,s.activity,s.speed_kmh,
+                           s.throttle,s.brake,s.steer_angle_deg,s.slip_angle_deg,s.yaw_rate_dps,
+                           s.pitch_rate_dps,s.roll_rate_dps,s.lat_g,s.lon_g,
+                           s.front_slip_lat,s.rear_slip_lat,s.front_slip_long,s.rear_slip_long,
+                           s.surface,s.input_device,s.map,s.quality_eligible,
+                           s.quality_reason
+                    FROM samples s JOIN configs c ON c.id=s.config_id
+                    JOIN vehicles v ON v.id=c.vehicle_id
+                    WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
+                      AND s.quality_eligible=1 AND s.episode_id IS NOT NULL
+                      AND s.activity NOT IN ('impact','airborne/contact','stopped')
+                    ORDER BY s.received_at DESC LIMIT 50000
+                ) ORDER BY received_at ASC""",
+                    (current["vehicle_key"],current["build_hash"],current["profile"])).fetchall()
+                result=predict_effects(
+                    [dict(row) for row in config_rows],
+                    [dict(row) for row in sample_rows],
+                    current["baseline"].get("sliders") or {},
+                    body["proposed"])
+                result["scope"]={"vehicle_key":current["vehicle_key"],"build_hash":current["build_hash"],
+                                 "profile":current["profile"],"baseline_id":current["baseline"].get("id")}
+                result["sample_rows_used"]=len(sample_rows)
+                result["truncated"]=len(sample_rows)>=50000
+                return self._json(200,result)
+            except Exception as exc:
+                logging.exception("Bench prediction failed")
+                return self._json(400,{"error":str(exc)[:200]})
         if path=="/api/tuning-baseline":
             if not self._trusted_host() or not self._trusted_local_page():
                 return self._json(403,{"error":"local dashboard required"})
