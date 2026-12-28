@@ -36,8 +36,15 @@ class BridgeDiagnosticsTests(unittest.TestCase):
 
     def test_reinjection_reuses_controller_instead_of_silently_returning(self) -> None:
         bridge = (EXTENSION / "bridge.js").read_text(encoding="utf-8")
-        self.assertIn("existing.version === 3", bridge)
+        self.assertIn("existing.version === 4", bridge)
         self.assertIn("existing.reconnect()", bridge)
+
+    def test_car_info_flushes_even_when_no_world_samples_are_pending(self) -> None:
+        bridge = (EXTENSION / "bridge.js").read_text(encoding="utf-8")
+        self.assertIn("let infoPending = false", bridge)
+        self.assertIn("pending.length === 0 && !infoPending", bridge)
+        self.assertIn("infoPending = true", bridge)
+        self.assertIn("infoPending = false", bridge)
 
     def test_capture_sampling_uses_wall_clock_not_game_clock(self) -> None:
         bridge = (EXTENSION / "bridge.js").read_text(encoding="utf-8")
