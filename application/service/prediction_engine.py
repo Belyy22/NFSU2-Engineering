@@ -54,7 +54,7 @@ def _std(values: list[float]) -> float | None:
     return sqrt(sum((value - center) ** 2 for value in values) / (len(values) - 1))
 
 
-def _episode_metrics(rows: list[Mapping[str, Any]]) -> dict[str, float]:
+def _episode_metrics(rows: list[Mapping[str, Any]], activity: str) -> dict[str, float]:
     def values(key: str) -> list[float]:
         return [number for row in rows if (number := _num(row.get(key))) is not None]
 
@@ -77,7 +77,8 @@ def _episode_metrics(rows: list[Mapping[str, Any]]) -> dict[str, float]:
     if speeds:
         output["speed_peak_kmh"] = max(speeds)
         output["speed_floor_kmh"] = min(speeds)
-        output["speed_exit_kmh"] = _avg(speeds[max(0, int(len(speeds) * .8)):]) or speeds[-1]
+        if str(activity).startswith("turn-"):
+            output["speed_exit_kmh"] = _avg(speeds[max(0, int(len(speeds) * .8)):]) or speeds[-1]
     put("yaw_rate_abs_dps", (abs(v) for v in yaw))
     put("slip_angle_abs_deg", (abs(v) for v in slip))
     put("lateral_g_abs", (abs(v) for v in lat_g))
@@ -90,6 +91,11 @@ def _episode_metrics(rows: list[Mapping[str, Any]]) -> dict[str, float]:
     put("rear_slip_lat_abs", (abs(v) for v in values("rear_slip_lat")))
     put("front_slip_long_abs", (abs(v) for v in values("front_slip_long")))
     put("rear_slip_long_abs", (abs(v) for v in values("rear_slip_long")))
+    put("front_grip_feed", values("front_grip"))
+    put("rear_grip_feed", values("rear_grip"))
+    put("front_suspension_feed", values("front_susp"))
+    put("rear_suspension_feed", values("rear_susp"))
+    put("ground_contact_wheels", values("ground_count"))
 
     response = [
         abs(yaw_value) / abs(steer_value)
@@ -126,7 +132,7 @@ def _episode_metrics(rows: list[Mapping[str, Any]]) -> dict[str, float]:
 
 METRIC_META = {
     "speed_avg_kmh": ("Velocidad media", "km/h", "velocidad"),
-    "speed_peak_kmh": ("Velocidad máxima observada", "km/h", "velocidad"),
+    "speed_peak_kmh": ("Pico de velocidad del episodio", "km/h", "velocidad"),
     "speed_exit_kmh": ("Velocidad al final del episodio", "km/h", "salida"),
     "positive_accel_g": ("Aceleración longitudinal", "g", "salida"),
     "yaw_rate_abs_dps": ("Velocidad de giro", "°/s", "giro"),
@@ -138,6 +144,11 @@ METRIC_META = {
     "front_slip_lat_abs": ("Deslizamiento lateral delantero", "m/s", "tracción"),
     "rear_slip_lat_abs": ("Deslizamiento lateral trasero", "m/s", "tracción"),
     "front_slip_long_abs": ("Deslizamiento longitudinal delantero", "m/s", "tracción"),
+    "front_grip_feed": ("Lectura de agarre delantero", "feed", "tracción"),
+    "rear_grip_feed": ("Lectura de agarre trasero", "feed", "tracción"),
+    "front_suspension_feed": ("Lectura de suspensión delantera", "feed", "suspensión"),
+    "rear_suspension_feed": ("Lectura de suspensión trasera", "feed", "suspensión"),
+    "ground_contact_wheels": ("Ruedas en contacto con el suelo", "ruedas", "suspensión"),
     "rear_slip_long_abs": ("Deslizamiento longitudinal trasero", "m/s", "tracción"),
     "roll_rate_abs_dps": ("Velocidad de balanceo", "°/s", "suspensión"),
     "pitch_rate_abs_dps": ("Velocidad de cabeceo", "°/s", "suspensión"),
@@ -166,7 +177,7 @@ def _config_episode_data(samples: Iterable[Mapping[str, Any]]) -> dict:
         duration = max(times) - min(times) if len(times) > 1 else 0.0
         if len(rows) < MIN_EPISODE_SAMPLES or duration < MIN_EPISODE_SECONDS:
             continue
-        metrics = _episode_metrics(rows)
+        metrics = _episode_metrics(rows, str(key[2] or "unknown"))
         if metrics:
             context = key[2:]
             config_id = key[0]
@@ -321,8 +332,9 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
 
     return {
         "available": True, "changed_parameters": changed, "effects": effects,
-        "qualified_configurations": len(configs),
+        "qualified_configurations": len({config_id for config_id, _ in outcomes}),
         "qualified_contexts": len(outcomes),
+        "qualified_episodes": len({episode_id for slot in outcomes.values() for episode_id in slot["episode_ids"]}),
         "note": ("Se estiman efectos individuales. No se suman cuando hay varios parámetros modificados: "
                  "la interacción conjunta requiere comparaciones históricas de esa combinación."),
     }
