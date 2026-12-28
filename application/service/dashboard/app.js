@@ -87,7 +87,7 @@ function setupBench(){const c=data.current;if(!c?.detected){$('benchControls').i
  const baseline=c.baseline;if(!baseline){$('benchControls').innerHTML='<div class="empty">Guardá primero una configuración de fábrica como Default para habilitar la simulación comparativa.</div>';$('benchNotice').textContent='Sin Default confirmado: no se puede comparar ni simular resultados respecto al original.';return}
  const baseEntries=flattenSliders(baseline.sliders);const baseMap=new Map(baseEntries);const entries=flattenSliders(c.sliders).filter(([k])=>groupForKey(k)!=='hidden'&&baseMap.has(k)).map(([k])=>[k,baseMap.get(k)]);
  if(!entries.length){$('benchControls').innerHTML='<div class="empty">No hay parámetros coincidentes entre Default y Actual.</div>';return}
- $('benchNotice').textContent='Todas las propuestas y resultados se comparan contra el Default guardado de este vehículo, paquete mecánico y reglaje Dyno.';
+ $('benchNotice').textContent='Comparación contra Default: el análisis describe efectos de conducción, no califica el reglaje. Las estimaciones dependen de pruebas históricas equivalentes.';
  for(const [k,v] of entries)if(!(k in proposed))proposed[k]=Number(v);
  const groups=groupedEntries(entries);
  $('benchControls').innerHTML=currentGroupOrder.filter(g=>g!=='Camber').map(g=>{const items=groups[g]||[];return items.length?'<section class="bench-setting-group"><div class="setting-group-head"><h3>'+esc(g)+'</h3><span>'+items.length+' controles</span></div><div class="bench-controls">'+items.map(([k,v])=>benchControl(k,v)).join('')+'</div></section>':''}).join('');
@@ -95,8 +95,54 @@ function setupBench(){const c=data.current;if(!c?.detected){$('benchControls').i
  $('benchControls').querySelectorAll('button[data-param]').forEach(el=>el.addEventListener('click',()=>{selectedParam=el.dataset.param;renderEffect();}));
  if(!selectedParam||!entries.some(([k])=>k===selectedParam))selectedParam=entries[0][0];renderEffect();
 }
+let benchPredictionTimer=null,benchPredictionRequest=0;
+function buildProposalSliders(baseline){
+ const result=JSON.parse(JSON.stringify(baseline||{}));
+ for(const [path,value] of Object.entries(proposed)){
+  const match=/^([^\.]+)\.(\d+)$/.exec(path);
+  if(match&&Array.isArray(result[match[1]]))result[match[1]][Number(match[2])]=value;
+  else if(!path.includes('.'))result[path]=value;
+ }
+ return result;
+}
+function renderBenchPredictions(result){
+ const host=$('benchPredictionResults');if(!host)return;
+ const effects=result.effects||[];
+ const cards=effects.map(effect=>{
+  const parts=(effect.contributions||[]).map(item=>{
+   const sign=item.trend==='+'?'+':item.trend==='-'?'−':'';
+   let value=item.status==='quantified'
+    ?(item.delta===null?'':`<b>${sign}${fmt(Math.abs(item.delta),2)} ${esc(effect.unit)}</b>${item.percent===null?'':`<small>(${sign}${fmt(Math.abs(item.percent),1)}%)</small>`}`)
+    :`<b>${item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'Sin cambio detectado'}</b>`;
+   return `<div class="bench-effect-contribution"><span>${esc(label(item.parameter))}</span><div>${value}<small>Confianza ${esc(item.confidence||'baja')} · ${fmt(item.pair_count||0,0)} pares · ${fmt(item.independent_episode_count||0,0)} episodios</small></div></div>`;
+  }).join('');
+  const empty=effect.combined_status==='unavailable'
+   ?'<p class="bench-effect-empty">Sin estimación: faltan comparaciones equivalentes.</p>'
+   :effect.combined_status==='not_estimated'
+    ?'<p class="bench-effect-empty">Hay efectos individuales, pero no se calcula el resultado combinado: faltan pruebas de esta interacción.</p>':'';
+  return `<article class="bench-effect-card"><div class="bench-effect-title"><strong>${esc(effect.label)}</strong><span class="bench-effect-category">${esc(effect.category)}</span></div>${parts||empty}</article>`;
+ }).join('');
+ const scope=result.truncated?' · historial limitado a las 50.000 muestras más recientes':'';
+ host.innerHTML=`<div class="bench-results-head"><span class="eyebrow">EFECTOS SOBRE LA CONDUCCIÓN</span><small>${fmt(result.sample_rows_used||0,0)} muestras analizadas${scope}</small></div>${cards||'<div class="empty">La propuesta coincide con Default.</div>'}<p class="micro">${esc(result.note||'')}</p>`;
+}
+function requestBenchPrediction(){
+ const c=data.current;if(!c?.detected||!c.baseline)return;
+ if(benchPredictionTimer)window.clearTimeout(benchPredictionTimer);
+ const request=++benchPredictionRequest;
+ const proposal=buildProposalSliders(c.baseline.sliders);
+ const host=$('benchPredictionResults');if(host)host.innerHTML='<p class="muted">Comparando telemetría histórica equivalente…</p>';
+ benchPredictionTimer=window.setTimeout(async()=>{
+  try{
+   const response=await fetch('/api/bench/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proposed:proposal}),cache:'no-store'});
+   const body=await response.json();if(!response.ok)throw new Error(body.error||'No se pudo calcular');
+   if(request!==benchPredictionRequest)return;
+   renderBenchPredictions(body);
+  }catch(error){if(request!==benchPredictionRequest)return;if(host)host.innerHTML='<p class="bench-effect-empty">No se pudo calcular: '+esc(error.message||String(error))+'</p>';}
+ },280);
+}
 function renderEffect(){const c=data.current;if(!c?.detected||!selectedParam)return;const baseline=c.baseline;if(!baseline)return;const key=selectedParam,base=valFor(baseline.sliders,key),actual=valFor(actualSliders(),key),p=Number(proposed[key]??base),delta=p-base,info=explainFor(key);
- $('effectTitle').textContent=label(key);$('effectContent').innerHTML=`<div class="delta-card"><span>Default</span><b>${fmt(base,3)}</b><span>Actual</span><b>${fmt(actual,3)}</b><span>Propuesto</span><b class="blue-text">${fmt(p,3)}</b><span>Δ vs Default</span><b class="${Math.abs(delta)<.0001?'':'blue-text'}">${delta>=0?'+':''}${fmt(delta,3)}</b></div><details class="evidence-details"><summary>Detalle del parámetro y efecto esperado</summary><div class="evidence-block"><span class="evidence-label">PARÁMETRO</span><p>${esc(info.known)}</p></div><div class="evidence-block hypothesis"><span class="evidence-label">EFECTO MECÁNICO</span><p>${esc(info.possible)}</p></div></details><div class="evidence-block"><span class="evidence-label">RESULTADO</span><p>Sin modelo validado. Porcentajes de comportamiento no disponibles.</p></div><p class="micro">La propuesta es virtual y no se aplica al juego. Referencia: Default de este vehículo.</p>`;
+ $('effectTitle').textContent=label(key);$('effectContent').innerHTML=`<div class="delta-card"><span>Default</span><b>${fmt(base,3)}</b><span>Actual</span><b>${fmt(actual,3)}</b><span>Propuesto</span><b class="blue-text">${fmt(p,3)}</b><span>Δ vs Default</span><b class="${Math.abs(delta)<.0001?'':'blue-text'}">${delta>=0?'+':''}${fmt(delta,3)}</b></div><details class="evidence-details"><summary>Detalle del parámetro y efecto mecánico</summary><div class="evidence-block"><span class="evidence-label">PARÁMETRO</span><p>${esc(info.known)}</p></div><div class="evidence-block hypothesis"><span class="evidence-label">HIPÓTESIS MECÁNICA</span><p>${esc(info.possible)}</p></div></details><div id="benchPredictionResults" class="bench-prediction-results"><p class="muted">Preparando comparación…</p></div><p class="micro">Propuesta virtual; no se aplica al juego. Referencia fija: Default confirmado.</p>`;
+ requestBenchPrediction();
 }
 function renderBench(){setupBench()}
 function populateFilters(){const acts=[...new Set(data.episodes.map(e=>e.activity))],maps=[...new Set(data.episodes.map(e=>e.map).filter(Boolean))],areas=[...new Set(data.episodes.map(e=>e.area).filter(Boolean))],vehicles=[...new Set(data.episodes.map(e=>e.model))];for(const [id,vals] of [['filterActivity',acts],['filterMap',maps],['filterArea',areas],['filterVehicle',vehicles]]){const el=$(id),old=el.value;el.innerHTML='<option value="">'+(id==='filterActivity'?'Todas':id==='filterMap'?'Todos':'Todos')+'</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');el.value=old}}
