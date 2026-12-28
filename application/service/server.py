@@ -718,9 +718,14 @@ class Store:
         return d
 
     def list_maps(self):
+        # Some isolated test stores construct Store without running __init__.
+        # Keep the derived cache table available there as well.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS maps_cache(
+            id INTEGER PRIMARY KEY CHECK(id=1), signature TEXT NOT NULL,
+            data_json TEXT NOT NULL, updated_at REAL NOT NULL)""")
         signature_row=self.db.execute("""SELECT
             (SELECT COALESCE(MAX(id),0) FROM episodes),
-            (SELECT COALESCE(MAX(id),0) FROM drive_samples),
+            (SELECT COALESCE(MAX(sample_id),0) FROM drive_samples),
             (SELECT COALESCE(MAX(id),0) FROM routes),
             (SELECT COALESCE(MAX(last_seen),0) FROM routes)""").fetchone()
         signature=json.dumps(list(signature_row),separators=(",",":"))
