@@ -1,0 +1,312 @@
+"""Conservative, evidence-backed tuning response estimates.
+
+Only matched telemetry from configurations that differ in one numeric slider
+is used to estimate that slider's local effect. Multi-slider interactions are
+not assumed additive. Predictions outside the observed slider range are refused.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from math import isfinite, sqrt
+from statistics import median, mean
+from typing import Any, Iterable, Mapping
+
+MIN_EPISODE_SAMPLES = 8
+MIN_EPISODE_SECONDS = 0.60
+EPSILON = 1e-6
+
+
+def _num(value: Any) -> float | None:
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if isfinite(result) else None
+
+
+def flatten_numeric(value: Mapping[str, Any], prefix: str = "") -> dict[str, float]:
+    output: dict[str, float] = {}
+    for key, item in value.items():
+        path = f"{prefix}.{key}" if prefix else str(key)
+        if isinstance(item, Mapping):
+            output.update(flatten_numeric(item, path))
+        elif isinstance(item, (list, tuple)):
+            for index, child in enumerate(item):
+                number = _num(child)
+                if number is not None:
+                    output[f"{path}.{index}"] = number
+        else:
+            number = _num(item)
+            if number is not None:
+                output[path] = number
+    return output
+
+
+def _avg(values: Iterable[float]) -> float | None:
+    items = list(values)
+    return mean(items) if items else None
+
+
+def _std(values: list[float]) -> float | None:
+    if len(values) < 2:
+        return None
+    center = mean(values)
+    return sqrt(sum((value - center) ** 2 for value in values) / (len(values) - 1))
+
+
+def _episode_metrics(rows: list[Mapping[str, Any]]) -> dict[str, float]:
+    def values(key: str) -> list[float]:
+        return [number for row in rows if (number := _num(row.get(key))) is not None]
+
+    speeds = values("speed_kmh")
+    yaw = values("yaw_rate_dps")
+    slip = values("slip_angle_deg")
+    steer = values("steer_angle_deg")
+    lat_g = values("lat_g")
+    longitudinal = values("lon_g")
+    throttle = values("throttle")
+    brake = values("brake")
+    output: dict[str, float] = {}
+
+    def put(name: str, series: Iterable[float]) -> None:
+        value = _avg(series)
+        if value is not None:
+            output[name] = value
+
+    put("speed_avg_kmh", speeds)
+    if speeds:
+        output["speed_peak_kmh"] = max(speeds)
+        output["speed_floor_kmh"] = min(speeds)
+        output["speed_exit_kmh"] = _avg(speeds[max(0, int(len(speeds) * .8)):]) or speeds[-1]
+    put("yaw_rate_abs_dps", (abs(v) for v in yaw))
+    put("slip_angle_abs_deg", (abs(v) for v in slip))
+    put("lateral_g_abs", (abs(v) for v in lat_g))
+    put("yaw_rate_variability_dps", ([ ] if _std(yaw) is None else [_std(yaw)]))
+    put("roll_rate_abs_dps", (abs(v) for v in values("roll_rate_dps")))
+    put("pitch_rate_abs_dps", (abs(v) for v in values("pitch_rate_dps")))
+    put("front_slip_lat_abs", (abs(v) for v in values("front_slip_lat")))
+    put("rear_slip_lat_abs", (abs(v) for v in values("rear_slip_lat")))
+    put("front_slip_long_abs", (abs(v) for v in values("front_slip_long")))
+    put("rear_slip_long_abs", (abs(v) for v in values("rear_slip_long")))
+
+    response = [
+        abs(yaw_value) / abs(steer_value)
+        for yaw_value, steer_value in zip(yaw, steer)
+        if abs(steer_value) >= 3.0
+    ]
+    put("yaw_response_dps_per_deg", response)
+    bite = [
+        abs(g_value) / abs(steer_value)
+        for g_value, steer_value in zip(lat_g, steer)
+        if abs(steer_value) >= 3.0
+    ]
+    put("lateral_g_per_steer_deg", bite)
+
+    accel = [
+        g_value for g_value, gas, stop in zip(longitudinal, throttle, brake)
+        if gas >= .4 and stop < .15 and g_value > 0
+    ]
+    put("positive_accel_g", accel)
+    braking = [
+        abs(g_value) for g_value, stop in zip(longitudinal, brake)
+        if stop >= .4 and g_value < 0
+    ]
+    put("braking_decel_g", braking)
+    return output
+
+
+METRIC_META = {
+    "speed_avg_kmh": ("Velocidad media", "km/h", "velocidad"),
+    "speed_peak_kmh": ("Velocidad máxima observada", "km/h", "velocidad"),
+    "speed_exit_kmh": ("Velocidad al final del episodio", "km/h", "salida"),
+    "positive_accel_g": ("Aceleración longitudinal", "g", "salida"),
+    "yaw_rate_abs_dps": ("Velocidad de giro", "°/s", "giro"),
+    "yaw_response_dps_per_deg": ("Respuesta de giro por ángulo de dirección", "°/s por °", "giro"),
+    "lateral_g_per_steer_deg": ("Mordida lateral por ángulo de dirección", "g por °", "mordida"),
+    "lateral_g_abs": ("Aceleración lateral", "g", "mordida"),
+    "slip_angle_abs_deg": ("Ángulo de derrape", "°", "derrape"),
+    "yaw_rate_variability_dps": ("Variación de guiñada", "°/s", "estabilidad"),
+    "front_slip_lat_abs": ("Deslizamiento lateral delantero", "feed", "tracción"),
+    "rear_slip_lat_abs": ("Deslizamiento lateral trasero", "feed", "tracción"),
+    "front_slip_long_abs": ("Deslizamiento longitudinal delantero", "feed", "tracción"),
+    "rear_slip_long_abs": ("Deslizamiento longitudinal trasero", "feed", "tracción"),
+    "roll_rate_abs_dps": ("Velocidad de balanceo", "°/s", "suspensión"),
+    "pitch_rate_abs_dps": ("Velocidad de cabeceo", "°/s", "suspensión"),
+    "braking_decel_g": ("Desaceleración al frenar", "g", "frenada"),
+}
+
+
+def _config_episode_data(samples: Iterable[Mapping[str, Any]]) -> dict:
+    grouped: dict[tuple, list[Mapping[str, Any]]] = defaultdict(list)
+    for sample in samples:
+        if not sample.get("quality_eligible") or sample.get("episode_id") is None:
+            continue
+        if sample.get("activity") in ("impact", "airborne/contact", "stopped"):
+            continue
+        key = (
+            sample.get("config_id"), sample.get("episode_id"),
+            sample.get("activity") or "unknown", sample.get("surface") or "unknown",
+            sample.get("input_device") or "unknown", sample.get("map") or "unknown",
+        )
+        grouped[key].append(sample)
+
+    result: dict[tuple, dict] = {}
+    for key, rows in grouped.items():
+        times = [_num(row.get("received_at")) for row in rows]
+        times = [value for value in times if value is not None]
+        duration = max(times) - min(times) if len(times) > 1 else 0.0
+        if len(rows) < MIN_EPISODE_SAMPLES or duration < MIN_EPISODE_SECONDS:
+            continue
+        metrics = _episode_metrics(rows)
+        if metrics:
+            context = key[2:]
+            config_id = key[0]
+            slot = result.setdefault((config_id, context), {"episodes": 0, "metrics": defaultdict(list)})
+            slot["episodes"] += 1
+            for name, value in metrics.items():
+                slot["metrics"][name].append(value)
+
+    for slot in result.values():
+        slot["metrics"] = {name: mean(values) for name, values in slot["metrics"].items() if values}
+    return result
+
+
+def _same_except(left: Mapping[str, float], right: Mapping[str, float], changed_key: str) -> bool:
+    keys = set(left) | set(right)
+    if changed_key not in keys:
+        return False
+    for key in keys - {changed_key}:
+        a, b = left.get(key), right.get(key)
+        if a is None or b is None or abs(a - b) > 1e-5:
+            return False
+    return True
+
+
+def _paired_slopes(configs: list[dict], outcomes: dict, key: str, metric: str) -> list[dict]:
+    pairs = []
+    for index, left in enumerate(configs):
+        for right in configs[index + 1:]:
+            a, b = left["sliders"], right["sliders"]
+            if not _same_except(a, b, key):
+                continue
+            av, bv = a.get(key), b.get(key)
+            if av is None or bv is None or abs(bv - av) <= EPSILON:
+                continue
+            contexts = set(context for config_id, context in outcomes if config_id == left["id"])
+            contexts &= set(context for config_id, context in outcomes if config_id == right["id"])
+            for context in contexts:
+                l = outcomes.get((left["id"], context))
+                r = outcomes.get((right["id"], context))
+                if not l or not r or metric not in l["metrics"] or metric not in r["metrics"]:
+                    continue
+                pairs.append({
+                    "slope": (r["metrics"][metric] - l["metrics"][metric]) / (bv - av),
+                    "left_value": av, "right_value": bv,
+                    "left_metric": l["metrics"][metric], "right_metric": r["metrics"][metric],
+                    "episodes": l["episodes"] + r["episodes"],
+                    "context": context,
+                })
+    return pairs
+
+
+def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, float],
+                    proposal: Mapping[str, float], key: str, metric: str) -> dict:
+    base_value, proposed_value = baseline.get(key), proposal.get(key)
+    if base_value is None or proposed_value is None:
+        return {"status": "unavailable", "reason": "El parámetro no tiene valores numéricos comparables."}
+    delta = proposed_value - base_value
+    if abs(delta) <= EPSILON:
+        return {"status": "unchanged", "trend": "=", "confidence": "—", "reason": "El parámetro coincide con Default."}
+
+    pairs = _paired_slopes(configs, outcomes, key, metric)
+    if not pairs:
+        return {"status": "unavailable", "reason": "No hay configuraciones históricas comparables que difieran únicamente en este parámetro."}
+
+    observed_values = [value for config in configs if (value := config["sliders"].get(key)) is not None]
+    low, high = min(observed_values), max(observed_values)
+    if proposed_value < low - EPSILON or proposed_value > high + EPSILON or base_value < low - EPSILON or base_value > high + EPSILON:
+        return {"status": "out_of_range", "reason": f"Fuera del rango observado ({low:.3f} a {high:.3f}); no se extrapola."}
+
+    slopes = [item["slope"] for item in pairs]
+    slope = median(slopes)
+    raw_delta = slope * delta
+    direction_share = sum(1 for value in slopes if value * delta > 0) / len(slopes)
+    slope_spread = median([abs(value - slope) for value in slopes])
+    relative_spread = slope_spread / max(abs(slope), EPSILON)
+    episode_count = sum(item["episodes"] for item in pairs)
+    levels = len({round(value, 5) for item in pairs for value in (item["left_value"], item["right_value"])})
+    baseline_metrics = []
+    for item in pairs:
+        nearest = item["left_metric"] if abs(item["left_value"] - base_value) <= abs(item["right_value"] - base_value) else item["right_metric"]
+        baseline_metrics.append(nearest)
+    baseline_metric = median(baseline_metrics)
+    if direction_share >= .8 and len(pairs) >= 3 and levels >= 3 and relative_spread <= .5:
+        confidence = "alta" if len(pairs) >= 5 and levels >= 4 and relative_spread <= .25 else "media"
+        status = "quantified"
+    elif direction_share >= .65:
+        confidence = "baja"
+        status = "trend"
+    else:
+        return {"status": "inconsistent", "reason": "Las comparaciones equivalentes no muestran una dirección consistente."}
+
+    percent = (raw_delta / abs(baseline_metric) * 100) if abs(baseline_metric) > EPSILON else None
+    return {
+        "status": status, "trend": "+" if raw_delta > 0 else "-" if raw_delta < 0 else "=",
+        "delta": raw_delta if status == "quantified" else None,
+        "percent": percent if status == "quantified" else None,
+        "baseline_value": baseline_metric, "confidence": confidence,
+        "pair_count": len(pairs), "independent_episode_count": episode_count,
+        "observed_levels": levels, "direction_consistency": direction_share,
+        "relative_slope_spread": relative_spread,
+        "reason": "Estimación basada en comparaciones históricas emparejadas; no equivale a una prueba causal controlada.",
+    }
+
+
+def predict_effects(config_rows: Iterable[Mapping[str, Any]],
+                    sample_rows: Iterable[Mapping[str, Any]],
+                    baseline_sliders: Mapping[str, Any],
+                    proposal_sliders: Mapping[str, Any]) -> dict[str, Any]:
+    """Estimate main effects from matched one-slider historical comparisons."""
+    baseline = flatten_numeric(baseline_sliders)
+    proposal = flatten_numeric(proposal_sliders)
+    changed = sorted(
+        key for key in set(baseline) | set(proposal)
+        if key in baseline and key in proposal and abs(baseline[key] - proposal[key]) > EPSILON
+    )
+    if not changed:
+        return {"available": True, "changed_parameters": [], "effects": [], "note": "La propuesta coincide con Default."}
+
+    configs = []
+    for row in config_rows:
+        try:
+            sliders_raw = row.get("sliders_json") or "{}"
+            import json
+            sliders = json.loads(sliders_raw) if isinstance(sliders_raw, str) else sliders_raw
+        except (TypeError, ValueError):
+            sliders = {}
+        if isinstance(sliders, dict):
+            configs.append({"id": row["id"], "sliders": flatten_numeric(sliders)})
+
+    outcomes = _config_episode_data(sample_rows)
+    effects = []
+    for metric, (label, unit, category) in METRIC_META.items():
+        by_parameter = []
+        for key in changed:
+            result = _effect_for_key(configs, outcomes, baseline, proposal, key, metric)
+            if result.get("status") in ("quantified", "trend", "unchanged"):
+                by_parameter.append({"parameter": key, **result})
+        if by_parameter:
+            effects.append({"metric": metric, "label": label, "unit": unit, "category": category,
+                            "contributions": by_parameter,
+                            "combined_status": "not_estimated" if len(changed) > 1 else by_parameter[0]["status"]})
+        else:
+            effects.append({"metric": metric, "label": label, "unit": unit, "category": category,
+                            "contributions": [], "combined_status": "unavailable"})
+
+    return {
+        "available": True, "changed_parameters": changed, "effects": effects,
+        "qualified_configurations": len(configs),
+        "qualified_contexts": len(outcomes),
+        "note": ("Se estiman efectos individuales. No se suman cuando hay varios parámetros modificados: "
+                 "la interacción conjunta requiere comparaciones históricas de esa combinación."),
+    }
