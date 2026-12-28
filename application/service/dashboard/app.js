@@ -1,0 +1,287 @@
+const $=id=>document.getElementById(id);
+const fmt=(n,d=1)=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString('es-AR',{maximumFractionDigits:d});
+const date=v=>v?new Date(Number(v)*1000).toLocaleString('es-AR'):'—';
+const duration=s=>{s=Number(s||0);return `${Math.floor(s/60)}m ${(s%60).toFixed(1)}s`};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const names={frontLowering:'Suspensión: Disminución frontal (cm)',rearLowering:'Suspensión: Disminución trasera (cm)',frontSpring:'Suspensión: Muelles delanteros',frontSprings:'Suspensión: Muelles delanteros',rearSpring:'Suspensión: Muelles traseros',rearSprings:'Suspensión: Muelles traseros',frontDamper:'Suspensión: Amortiguad. delanteros',frontShocks:'Suspensión: Amortiguad. delanteros',rearDamper:'Suspensión: Amortiguadores traseros',rearShocks:'Suspensión: Amortiguadores traseros',frontSwayBar:'Suspensión: Barra oscilación delantera',rearSwayBar:'Suspensión: Barra oscilación trasera',steeringRatio:'Suspensión: Inclinac. ruedas delanteras (Camber) / Dirección',finalDrive:'Unidad motriz: Relación final conducción',brakeBias:'Neumáticos y frenos: Desviación de freno',frontTireGrip:'Neumáticos y frenos: Agarre neumáticos delant.',rearTireGrip:'Neumáticos y frenos: Agarre neumáticos tras.',frontDownforce:'Aerodinámica: Carga Aerod. delantera',rearDownforce:'Aerodinámica: Carga Aerod. trasera',nosDuration:'Nitro: Duración',nosTorque:'Nitro: Potencia'};
+const explain={
+ frontLowering:{known:'El parámetro corresponde al ajuste de altura delantera. El feed entrega un valor normalizado, no centímetros.',possible:'Un cambio de altura puede alterar centro de gravedad, geometría efectiva y transferencia de carga. El sentido físico del deslizador y el efecto neto sobre el giro todavía deben verificarse en este coche.'},
+ rearLowering:{known:'El parámetro corresponde al ajuste de altura trasera. El valor recibido no equivale directamente a centímetros.',possible:'Puede modificar la actitud del chasis y la distribución de carga entre ejes. No se puede deducir de este dato aislado si aumentará o reducirá el sobreviraje.'},
+ frontSpring:{known:'Ajuste de resorte delantero; la escala reportada es normalizada.',possible:'La rigidez efectiva influye en el movimiento de suspensión y la transferencia de carga. Sin conocer la conversión del slider ni medir episodios comparables, no asignamos un cambio concreto de agarre.'},
+ frontSprings:{known:'Ajuste de resorte delantero; la escala reportada es normalizada.',possible:'La rigidez efectiva influye en el movimiento de suspensión y la transferencia de carga. Sin conocer la conversión del slider ni medir episodios comparables, no asignamos un cambio concreto de agarre.'},
+ rearSpring:{known:'Ajuste de resorte trasero; la escala reportada es normalizada.',possible:'Puede modificar cómo se carga y descarga el eje trasero durante aceleración, frenada y curvas. El resultado neto debe medirse.'},
+ rearSprings:{known:'Ajuste de resorte trasero; la escala reportada es normalizada.',possible:'Puede modificar cómo se carga y descarga el eje trasero durante aceleración, frenada y curvas. El resultado neto debe medirse.'},
+ frontDamper:{known:'Ajuste de amortiguación delantera; no equivale directamente a una fuerza física conocida.',possible:'La amortiguación afecta la velocidad de movimiento de la suspensión, especialmente en transiciones. No permite concluir por sí sola cuánto agarre habrá en una curva estable.'},
+ frontShocks:{known:'Ajuste de amortiguación delantera; no equivale directamente a una fuerza física conocida.',possible:'La amortiguación afecta la velocidad de movimiento de la suspensión, especialmente en transiciones. No permite concluir por sí sola cuánto agarre habrá en una curva estable.'},
+ rearDamper:{known:'Ajuste de amortiguación trasera; no equivale directamente a una fuerza física conocida.',possible:'Puede alterar la respuesta transitoria del eje trasero al acelerar, frenar o cambiar de dirección. Hace falta comparar maniobras equivalentes.'},
+ rearShocks:{known:'Ajuste de amortiguación trasera; no equivale directamente a una fuerza física conocida.',possible:'Puede alterar la respuesta transitoria del eje trasero al acelerar, frenar o cambiar de dirección. Hace falta comparar maniobras equivalentes.'},
+ frontSwayBar:{known:'Ajuste de barra estabilizadora delantera; valor normalizado.',possible:'La barra acopla el movimiento de suspensión izquierda/derecha y puede cambiar la distribución de rigidez al rolido entre ejes. El efecto sobre el balance depende también del eje trasero y del resto del conjunto.'},
+ rearSwayBar:{known:'Ajuste de barra estabilizadora trasera; valor normalizado.',possible:'La barra acopla el movimiento de suspensión izquierda/derecha y puede cambiar la distribución de rigidez al rolido entre ejes. El resultado depende de la interacción con la barra delantera, resortes y amortiguadores.'},
+ steeringRatio:{known:'Ajuste de relación de dirección.',possible:'Puede modificar cuánto ángulo de rueda corresponde a una entrada de dirección y, por tanto, la respuesta y el radio de giro. La escala normalizada no indica por sí sola en qué sentido cambia.'},
+ finalDrive:{known:'Ajuste de relación final.',possible:'La relación final multiplica el par en las ruedas en todas las marchas. Una relación numérica más corta suele aumentar fuerza en rueda y RPM a igual velocidad, reduciendo velocidad teórica por marcha; este slider normalizado no revela por sí solo la conversión ni su dirección.'},
+ brakeBias:{known:'Ajuste de reparto de frenada.',possible:'Puede cambiar cuánto trabajo de frenado corresponde a cada eje y afectar estabilidad y rotación al frenar. El resultado depende de la distribución real y del agarre disponible.'},
+ frontTireGrip:{known:'Ajuste de agarre de neumáticos delanteros.',possible:'Puede cambiar el agarre disponible del eje delantero. El efecto en balance depende también del ajuste trasero y de las condiciones de superficie.'},
+ rearTireGrip:{known:'Ajuste de agarre de neumáticos traseros.',possible:'Puede cambiar el agarre disponible del eje trasero. El efecto en balance depende también del ajuste delantero y de las condiciones de superficie.'},
+ frontDownforce:{known:'Ajuste de carga aerodinámica delantera.',possible:'La carga aerodinámica puede aumentar la carga normal a velocidad y modificar el balance delantero/trasero; también puede aumentar resistencia. El efecto crece con la velocidad.'},
+ rearDownforce:{known:'Ajuste de carga aerodinámica trasera.',possible:'La carga aerodinámica puede aumentar la carga normal a velocidad y modificar el balance delantero/trasero; también puede aumentar resistencia. El efecto crece con la velocidad.'},
+ nosDuration:{known:'Ajuste asociado a duración del nitro.',possible:'Puede alterar cuánto dura el impulso disponible. La magnitud y el sentido del slider no se pueden deducir de su valor normalizado.'},
+ nosTorque:{known:'Ajuste asociado al aporte de torque del nitro.',possible:'Puede modificar la entrega de fuerza durante el nitro. No se cuantifica sin comparar la curva/telemetría con pruebas equivalentes.'}
+};
+function explainFor(key){const m=/^(gears|ecu|turbo)\.(\d+)$/.exec(key);if(m&&m[1]==='gears')return {known:`Ajuste normalizado del escalón de la ${Number(m[2])+1}ª marcha. La relación numérica efectiva se lee por separado en car-info.`,possible:'Cambiar una relación modifica el régimen después del cambio y el par en rueda de esa marcha. El resultado concreto depende de la relación real y de la curva de torque.'};if(m)return {known:`Ajuste normalizado ${m[1].toUpperCase()} del punto ${Number(m[2])+1} de la curva.`,possible:'Puede modificar la forma de la entrega de motor en esa zona. No se predice torque ni potencia sin observar cómo cambia la curva reportada por el juego.'};return explain[key]||{known:'El feed reporta este parámetro en una escala normalizada.',possible:'Su efecto mecánico y su dirección no están caracterizados todavía. Necesitamos observar el comportamiento y comparar episodios equivalentes.'}}
+let data={summary:null,configs:[],episodes:[],sessions:[],changes:[],current:null,maps:[],learningCoverage:null,learningDiagnostics:null,runs:[],interactions:null};
+let proposed={},selectedParam=null,benchConfigId=null,benchBaselineId=null,interactionVehicleKey=null;
+async function get(path){const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw new Error(`${r.status}`);return r.json()}
+function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
+function label(k){const part=/^(gears|ecu|turbo)\.(\d+)$/.exec(k);if(part){const n=Number(part[2])+1;return part[1]==='gears'?`Relación ${n}ª · ajuste`:part[1].toUpperCase()+` · punto ${n}`}return names[k]||k.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase())}
+function flattenSliders(sliders){const out=[];for(const [k,v] of Object.entries(sliders||{})){if(Array.isArray(v)){v.forEach((x,i)=>{if(x!==null&&x!==''&&Number.isFinite(Number(x)))out.push([`${k}.${i}`,Number(x)])})}else if(v!==null&&v!==''&&Number.isFinite(Number(v)))out.push([k,Number(v)])}return out}
+function valFor(sliders,k){const part=/^(gears|ecu|turbo)\.(\d+)$/.exec(k);if(part)return Number(sliders?.[part[1]]?.[Number(part[2])]??0);if(Object.hasOwn(sliders||{},k))return Number(sliders[k]);const aliases={frontSpring:'frontSprings',frontSprings:'frontSpring',rearSpring:'rearSprings',rearSprings:'rearSpring',frontDamper:'frontShocks',frontShocks:'frontDamper',rearDamper:'rearShocks',rearShocks:'rearDamper'};const a=aliases[k];return a&&Object.hasOwn(sliders||{},a)?Number(sliders[a]):0}
+function actualSliders(){return data.current?.sliders||{}}
+function activeVehicle(){const c=data.current;return c?.detected?`${c.display_name||c.model} · reglaje ${c.profile}`:'Esperando vehículo…'}
+function renderOverview(){const s=data.summary;if(!s)return;$('samples').textContent=fmt(s.totals.samples,0);$('sessions').textContent=fmt(s.totals.sessions,0);$('configs').textContent=fmt(s.totals.configs,0);$('episodes').textContent=fmt(s.totals.episodes,0);$('lastSample').textContent=date(s.last_sample);$('active').textContent=s.active_sessions;$('dbSize').textContent=(s.db_bytes/1048576).toFixed(2)+' MB';$('dbPath').textContent='Archivo local: '+s.db_path;
+ const c=data.current;if(c?.detected){$('overviewVehicle').innerHTML=`<div class="vehicle-title">${esc(c.display_name||c.model)}</div><div class="meta-grid"><div><label>Reglaje Dyno activo</label><strong>${esc(c.profile)}</strong></div><div><label>Velocidad última muestra</label><strong>${fmt(c.speed_kmh)} km/h</strong></div><div><label>RPM</label><strong>${fmt(c.rpm,0)}</strong></div><div><label>Tipo de carrera</label><strong>${esc(c.race_kind||'No informado por el feed')}</strong></div><div><label>Marcha</label><strong>${esc(c.gear??'—')}</strong></div><div><label>Mapa / zona</label><strong>${esc(c.map||'—')} / ${esc(c.area||'—')} · ${esc(c.track_name||'track —')}</strong></div><div><label>Última señal</label><strong>${date(c.received_at)}</strong></div></div>`}else $('overviewVehicle').innerHTML='<div class="empty">Todavía no hay telemetría reciente. Abrí NFSU2 y entrá al mundo.</div>';
+ $('recentEpisodes').innerHTML=data.episodes.slice(0,5).map(e=>`<div class="compact-row"><div><b>${esc(e.activity)}</b><small>${esc(e.model)} · reglaje ${esc(e.profile)} · ${date(e.started_at)}</small></div><strong>${fmt(e.avg_speed_kmh)} km/h</strong></div>`).join('')||'<div class="empty">Todavía no hay episodios.</div>';
+}
+function groupForKey(k){
+ if(/^ecu\.|^turbo\./.test(k))return 'hidden';
+ if(['frontLowering','rearLowering'].includes(k))return 'Altura';
+ if(['frontSprings','rearSprings','frontSpring','rearSpring'].includes(k))return 'Muelles';
+ if(['frontShocks','rearShocks','frontDamper','rearDamper'].includes(k))return 'Amortiguadores';
+ if(['frontSwayBar','rearSwayBar'].includes(k))return 'Barras estabilizadoras';
+ if(['frontDownforce','rearDownforce'].includes(k))return 'Aerodinámica';
+ if(['frontTireGrip','rearTireGrip','brakeBias'].includes(k))return 'Ruedas';
+ if(k==='steeringRatio')return 'Dirección';
+ if(k==='finalDrive'||/^gears\./.test(k))return 'Transmisión';
+ if(['nosDuration','nosTorque'].includes(k))return 'Nitro';
+ return 'Otros parámetros';
+}
+const currentGroupOrder=['Altura','Muelles','Amortiguadores','Barras estabilizadoras','Aerodinámica','Ruedas','Dirección','Transmisión','Nitro','Otros parámetros'];
+function groupedEntries(entries){const groups={};for(const entry of entries){const group=groupForKey(entry[0]);if(group==='hidden')continue;(groups[group]??=[]).push(entry)}return groups}
+function flattenCamber(value,prefix='stance'){
+ const out=[];if(!value||typeof value!=='object')return out;
+ for(const [k,v] of Object.entries(value)){const path=`${prefix}.${k}`;if(/camber/i.test(k)){if(Array.isArray(v))v.forEach((x,i)=>{if(Number.isFinite(Number(x)))out.push([`${path}.${i}`,Number(x)])});else if(v!==null&&v!==''&&Number.isFinite(Number(v)))out.push([path,Number(v)])}else if(v&&typeof v==='object')out.push(...flattenCamber(v,path))}
+ return out;
+}
+function renderReadGroup(title,entries){if(!entries.length)return '';return `<section class="setting-group"><div class="setting-group-head"><h3>${esc(title)}</h3><span>${entries.length} ${entries.length===1?'parámetro':'parámetros'}</span></div><div class="slider-grid">${entries.map(([k,v])=>`<div class="slider-read"><span>${esc(label(k))}</span><strong>${fmt(v,3)}</strong><div class="track"><i style="left:${((v+1)/2)*100}%"></i></div></div>`).join('')}</div></section>`}
+function renderCurrent(){const c=data.current;if(!c?.detected){$('currentMeta').innerHTML='';$('currentSliders').innerHTML='<div class="empty">Esperando una muestra válida del vehículo.</div>';$('configIdentity').textContent='—';return}
+ $('currentMeta').innerHTML=[['Vehículo',c.display_name||c.model],['Reglaje Dyno activo',c.profile],['Tipo de carrera',c.race_kind||'No informado por el feed'],['Mapa / zona',`${c.map||'—'} / ${c.area||'—'}`],['Pista',c.track_name||`Track ${c.track??'—'}`],['Última detección',date(c.received_at)]].map(([k,v])=>`<div><label>${esc(k)}</label><strong>${esc(v)}</strong></div>`).join('');
+ const baseline=c.baseline;$('baselineStatus').textContent=baseline?`Default confirmado · guardado ${date(baseline.captured_at)} · origen config #${baseline.source_config_id}`:'Sin Default confirmado para este vehículo, paquete mecánico y reglaje Dyno. Guardalo únicamente cuando el auto esté de fábrica.';$('saveBaseline').disabled=!!baseline;$('saveBaseline').textContent=baseline?'Default guardado':'Guardar como Default';
+ const currentEntries=flattenSliders(c.sliders);
+ if(!baseline){$('baselineDiff').innerHTML='<div class="empty">Todavía no hay un Default confirmado. Cuando guardes la configuración de fábrica, acá vas a ver qué parámetros cambiaron y cuánto se apartan del original.</div>';}
+ else{
+  const baseMap=new Map(flattenSliders(baseline.sliders));
+  const diffs=currentEntries.filter(([k,v])=>baseMap.has(k)&&Math.abs(v-baseMap.get(k))>.0005).map(([k,v])=>({key:k,current:v,base:baseMap.get(k),delta:v-baseMap.get(k)}));
+  const groups=groupedEntries(diffs.map(d=>[d.key,d.current]));
+  const rows=currentGroupOrder.filter(g=>g!=='Camber').map(g=>{const keys=new Set((groups[g]||[]).map(x=>x[0]));const items=diffs.filter(d=>keys.has(d.key));return items.length?'<section class="baseline-diff-group"><h4>'+esc(g)+'</h4>'+items.map(d=>'<div class="baseline-diff-row"><span>'+esc(label(d.key))+'</span><span>Default '+fmt(d.base,3)+'</span><span>Actual '+fmt(d.current,3)+'</span><b class="'+(d.delta>0?'positive':'negative')+'">'+(d.delta>0?'+':'')+fmt(d.delta,3)+'</b></div>').join('')+'</section>':''}).join('');
+  $('baselineDiff').innerHTML='<div class="baseline-diff-summary"><strong>'+diffs.length+'</strong> parámetros distintos del Default</div>'+(rows||'<div class="empty">La configuración actual coincide con los valores guardados como Default.</div>');
+ }
+ const groups=groupedEntries(currentEntries);
+ const camber=flattenCamber(c.car_info?.stance);
+ if(camber.length)groups.Camber=camber;
+ $('currentSliders').innerHTML=currentGroupOrder.map(g=>renderReadGroup(g,groups[g]||[])).join('')||'<div class="empty">El feed todavía no reportó reglajes compatibles con estas secciones.</div>';
+ $('configIdentity').textContent=`${c.vehicle_key} · ${c.profile} · config #${c.config_id}`;
+}
+function benchControl(k,base){const actual=valFor(actualSliders(),k),p=Number(proposed[k]??base),changed=Math.abs(p-base)>.0001;return `<div class="bench-control ${changed?'changed':''}"><div class="control-top"><button class="param-name" data-param="${esc(k)}">${esc(label(k))}</button><span class="actual-value">ACTUAL ${fmt(actual,2)}</span><strong class="proposal-value">${fmt(p,2)}</strong></div><small class="subline">DEFAULT ${fmt(base,2)}</small><input type="range" min="-1" max="1" step="0.01" value="${p}" data-slider="${esc(k)}" aria-label="Propuesta ${esc(label(k))}"><div class="range-labels"><span>-1.00</span><span>0</span><span>+1.00</span></div><div class="mini-track"><i class="actual-marker" style="left:${(actual+1)*50}%"></i><i class="proposal-marker" style="left:${(p+1)*50}%"></i></div></div>`}
+function setupBench(){const c=data.current;if(!c?.detected){$('benchControls').innerHTML='<div class="empty">Esperando la configuración real del vehículo.</div>';return}
+ const baseline=c.baseline;if(!baseline){$('benchControls').innerHTML='<div class="empty">Guardá primero una configuración de fábrica como Default para habilitar la simulación comparativa.</div>';$('benchNotice').textContent='Sin Default confirmado: no se puede comparar ni simular resultados respecto al original.';return}
+ const baseEntries=flattenSliders(baseline.sliders);const baseMap=new Map(baseEntries);const entries=flattenSliders(c.sliders).filter(([k])=>groupForKey(k)!=='hidden'&&baseMap.has(k)).map(([k])=>[k,baseMap.get(k)]);
+ if(!entries.length){$('benchControls').innerHTML='<div class="empty">No hay parámetros coincidentes entre Default y Actual.</div>';return}
+ $('benchNotice').textContent='Todas las propuestas y resultados se comparan contra el Default guardado de este vehículo, paquete mecánico y reglaje Dyno.';
+ for(const [k,v] of entries)if(!(k in proposed))proposed[k]=Number(v);
+ const groups=groupedEntries(entries);
+ $('benchControls').innerHTML=currentGroupOrder.filter(g=>g!=='Camber').map(g=>{const items=groups[g]||[];return items.length?'<section class="bench-setting-group"><div class="setting-group-head"><h3>'+esc(g)+'</h3><span>'+items.length+' controles</span></div><div class="bench-controls">'+items.map(([k,v])=>benchControl(k,v)).join('')+'</div></section>':''}).join('');
+ $('benchControls').querySelectorAll('input[data-slider]').forEach(el=>el.addEventListener('input',()=>{const k=el.dataset.slider;proposed[k]=Number(el.value);selectedParam=k;const card=el.closest('.bench-control');const base=valFor(baseline.sliders,k);card.classList.toggle('changed',Math.abs(proposed[k]-base)>.0001);card.querySelector('.proposal-value').textContent=fmt(proposed[k],2);card.querySelector('.proposal-marker').style.left=((proposed[k]+1)*50)+'%';renderEffect();}));
+ $('benchControls').querySelectorAll('button[data-param]').forEach(el=>el.addEventListener('click',()=>{selectedParam=el.dataset.param;renderEffect();}));
+ if(!selectedParam||!entries.some(([k])=>k===selectedParam))selectedParam=entries[0][0];renderEffect();
+}
+function renderEffect(){const c=data.current;if(!c?.detected||!selectedParam)return;const baseline=c.baseline;if(!baseline)return;const key=selectedParam,base=valFor(baseline.sliders,key),actual=valFor(actualSliders(),key),p=Number(proposed[key]??base),delta=p-base,info=explainFor(key);
+ $('effectTitle').textContent=label(key);$('effectContent').innerHTML=`<div class="delta-card"><span>Default</span><b>${fmt(base,3)}</b><span>Actual</span><b>${fmt(actual,3)}</b><span>Propuesto</span><b class="blue-text">${fmt(p,3)}</b><span>Δ vs Default</span><b class="${Math.abs(delta)<.0001?'':'blue-text'}">${delta>=0?'+':''}${fmt(delta,3)}</b></div><details class="evidence-details"><summary>Detalle del parámetro y efecto esperado</summary><div class="evidence-block"><span class="evidence-label">PARÁMETRO</span><p>${esc(info.known)}</p></div><div class="evidence-block hypothesis"><span class="evidence-label">EFECTO MECÁNICO</span><p>${esc(info.possible)}</p></div></details><div class="evidence-block"><span class="evidence-label">RESULTADO</span><p>Sin modelo validado. Porcentajes de comportamiento no disponibles.</p></div><p class="micro">La propuesta es virtual y no se aplica al juego. Referencia: Default de este vehículo.</p>`;
+}
+function renderBench(){setupBench()}
+function populateFilters(){const acts=[...new Set(data.episodes.map(e=>e.activity))],maps=[...new Set(data.episodes.map(e=>e.map).filter(Boolean))],areas=[...new Set(data.episodes.map(e=>e.area).filter(Boolean))],vehicles=[...new Set(data.episodes.map(e=>e.model))];for(const [id,vals] of [['filterActivity',acts],['filterMap',maps],['filterArea',areas],['filterVehicle',vehicles]]){const el=$(id),old=el.value;el.innerHTML='<option value="">'+(id==='filterActivity'?'Todas':id==='filterMap'?'Todos':'Todos')+'</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');el.value=old}}
+function activityName(v){const names={'acceleration':'Aceleración','braking':'Frenada','cruise':'Crucero','coasting':'Rodaje','handbrake':'Freno de mano','turn-left':'Curva izquierda','turn-right':'Curva derecha','turn-drift-left':'Derrape a izquierda','turn-drift-right':'Derrape a derecha','spin-left':'Trompo / rotación izquierda','spin-right':'Trompo / rotación derecha','airborne/contact':'Salto o contacto','impact':'Impacto','stopped':'Detenido'};return names[v]||v||'—'}
+function phaseName(v){const names={'accelerating':'Acelerando','braking':'Frenando','coasting':'Sin acelerar','handbrake':'Freno de mano','none':'Sin pedal dominante'};return names[v]||v||'—'}
+function renderEpisodes(){const a=$('filterActivity').value,m=$('filterMap').value,z=$('filterArea').value,v=$('filterVehicle').value;const rows=data.episodes.filter(e=>(!a||e.activity===a)&&(!m||e.map===m)&&(!z||e.area===z)&&(!v||e.model===v));$('episodeCount').textContent=`${rows.length} episodios`;$('episodeRows').innerHTML=rows.length?rows.map(e=>`<tr><td>${date(e.started_at)}</td><td><b>${esc(activityName(e.activity))}</b><small class="subline">${esc(phaseName(e.input_mode))}</small></td><td>${esc(e.model)}<small class="subline">${esc(e.profile)}</small></td><td>${esc(e.map||'—')}<small class="subline">${esc(e.track_name||`Track ${e.track??'—'}`)} · ${esc(e.area||'—')} · ${esc(e.race_kind||'modo libre')}</small></td><td>${duration(e.duration_s)}</td><td>${fmt(e.avg_speed_kmh)} km/h</td><td>${fmt(e.avg_front_slip,2)} / ${fmt(e.avg_rear_slip,2)} m/s</td><td>${fmt(e.avg_yaw_abs_dps)} °/s</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No hay episodios que coincidan con estos filtros.</td></tr>'}
+function surfaceColor(kind){const k=String(kind||'').toLowerCase();if(k.includes('road')||k.includes('asphalt')||k.includes('street'))return '#42c5ff';if(k.includes('grass'))return '#79c96b';if(k.includes('dirt')||k.includes('mud'))return '#c58b54';if(k.includes('sand'))return '#e5c66b';if(k.includes('water'))return '#4d91df';if(k.includes('concrete'))return '#b8c3d1';return '#a78bfa'}
+function routeSvg(cells=[]){const terrain=(Array.isArray(cells)?cells:[]).filter(p=>Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y)));if(!terrain.length)return '';const all=terrain.map(c=>[c.x,c.y]);const xs=all.map(p=>Number(p[0])),ys=all.map(p=>Number(p[1])),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),dx=maxX-minX||1,dy=maxY-minY||1;const mapPoint=p=>[(5+(Number(p[0])-minX)/dx*90).toFixed(1),(95-(Number(p[1])-minY)/dy*90).toFixed(1)];const dots=terrain.map(c=>{const q=mapPoint([c.x,c.y]),alpha=Math.max(.24,Math.min(.88,Number(c.elevation_alpha)||.72));return '<circle cx="'+q[0]+'" cy="'+q[1]+'" r="3.2" fill="'+surfaceColor(c.surface)+'" fill-opacity="'+alpha+'"><title>'+esc(c.surface_detail||c.surface)+' · '+fmt(c.wheel_observations,0)+' lecturas · Z vehículo '+(c.elevation_m==null?'—':fmt(c.elevation_m,2)+' m')+'</title></circle>'}).join('');return '<svg class="route-preview" viewBox="0 0 100 100" role="img" aria-label="Superficies observadas por las ruedas"><defs><filter id="terrainSoft"><feGaussianBlur stdDeviation=".20"/></filter></defs><g filter="url(#terrainSoft)">'+dots+'</g></svg>'}
+let selectedLearningParam=null;
+function renderLearning(){
+ const l=data.learningCoverage;
+ if(!l){$('learningCoverageStatus').textContent='El resumen se calcula cuando abrís esta pestaña.';$('learningCoverageGrid').innerHTML='<div class="empty">Todavía no se consultó la cobertura.</div>';$('learningVehicleMeta').innerHTML='';$('learningCoverageDetail').innerHTML='';return}
+ if(!l.available){$('learningCoverageStatus').textContent=l.reason||'Todavía no hay datos suficientes.';$('learningCoverageGrid').innerHTML='<div class="empty">El motor todavía no tiene episodios válidos asociados a parámetros de esta configuración.</div>';$('learningVehicleMeta').innerHTML='';$('learningCoverageDetail').innerHTML='';return}
+ $('learningCoverageStatus').textContent='Cobertura calculada a partir de configuraciones que cuentan con episodios válidos. No se cuentan fotogramas como pruebas independientes.';
+ $('learningVehicleMeta').innerHTML=[['Vehículo',l.vehicle],['Reglaje Dyno',l.profile],['Episodios aptos',fmt(l.qualified_episodes,0)],['Configuraciones estudiadas',fmt(l.configurations,0)]].map(([k,v])=>'<div><label>'+esc(k)+'</label><strong>'+esc(v)+'</strong></div>').join('');
+ const groups=groupedEntries((l.parameters||[]).filter(p=>groupForKey(p.key)!=='hidden').map(p=>[p.key,p]));
+ const html=currentGroupOrder.filter(g=>g!=='Camber').map(group=>{
+  const items=(groups[group]||[]).map(x=>x[1]);
+  if(!items.length)return '';
+  return '<section class="learning-category"><div class="learning-category-title">'+esc(group)+'</div><div class="learning-coverage-grid">'+items.map(p=>{
+   const selected=p.key===selectedLearningParam;
+   return '<button type="button" class="learning-param-card'+(selected?' selected':'')+'" data-learning-param="'+esc(p.key)+'" aria-expanded="'+String(selected)+'"><span class="learning-param-head"><b>'+esc(label(p.key))+'</b><strong>'+fmt(p.coverage_percent,0)+'%</strong></span><span class="learning-progress"><i style="width:'+Math.max(0,Math.min(100,Number(p.coverage_percent)||0))+'%"></i></span><span class="learning-param-meta"><span>Cobertura observada</span><span>Confianza: sin modelo validado</span></span></button>';
+  }).join('')+'</div></section>';
+ }).join('');
+ $('learningCoverageGrid').innerHTML=html||'<div class="empty">No hay parámetros compatibles para mostrar.</div>';
+ $('learningCoverageGrid').querySelectorAll('[data-learning-param]').forEach(button=>button.addEventListener('click',()=>{selectedLearningParam=selectedLearningParam===button.dataset.learningParam?null:button.dataset.learningParam;renderLearning()}));
+ const selected=(l.parameters||[]).find(p=>p.key===selectedLearningParam);
+ if(!selected){selectedLearningParam=null;$('learningCoverageDetail').innerHTML='';return}
+ const pending=(selected.pending_values||[]).map(v=>'<span class="learning-value pending">'+fmt(v,2)+'</span>').join('');
+ const observed=(selected.observed_values||[]).map(v=>'<span class="learning-value observed">'+fmt(v,3)+'</span>').join('');
+ $('learningCoverageDetail').innerHTML='<section class="learning-detail"><div class="panel-head"><div><h3>'+esc(label(selected.key))+'</h3><p>'+fmt(selected.observed_bins,0)+' de '+fmt(selected.total_bins,0)+' tramos de referencia observados · '+fmt(selected.episode_count,0)+' episodios aptos · '+fmt(selected.configuration_count,0)+' configuraciones</p></div><button type="button" class="secondary" id="closeLearningDetail">Cerrar</button></div><div class="learning-detail-columns"><div><b>Valores observados</b><div class="learning-values">'+(observed||'<span class="muted">Sin valores observados.</span>')+'</div></div><div><b>Tramos pendientes de explorar</b><div class="learning-values">'+(pending||'<span class="muted">No quedan tramos pendientes en esta discretización.</span>')+'</div></div></div><div class="notice">Los valores pendientes son puntos representativos de 25 tramos de la escala normalizada −1 a +1; no son una lista exhaustiva de posiciones exactas del slider ni garantizan que probarlos aisladamente baste para aprender su efecto.</div><div class="learning-confidence"><b>Confianza de predicción:</b> sin modelo específico validado para este parámetro. La cobertura no se interpreta como confianza.</div></section>';
+ $('learningCoverageGrid').querySelectorAll('[data-learning-param]').forEach(button=>button.addEventListener('click',()=>{selectedLearningParam=selectedLearningParam===button.dataset.learningParam?null:button.dataset.learningParam;renderLearning()}));
+ $('closeLearningDetail')?.addEventListener('click',()=>{selectedLearningParam=null;renderLearning()});
+}
+function renderLearningDiagnostics(d){
+ if(!d)return;
+ $('learnEligible').textContent=fmt(d.eligible_samples,0);
+ $('learnExcluded').textContent=fmt(d.excluded_samples,0)+' ('+fmt(d.excluded_percent,1)+'%)';
+ $('learnLightContacts').textContent=fmt(d.light_contact_samples,0);
+ $('learnHardImpacts').textContent=fmt(d.hard_impact_samples,0);
+ $('learnRecovery').textContent=fmt(d.impact_recovery_samples,0);
+ $('learnQualified').textContent=fmt(d.qualified_episodes,0);
+ $('learnShort').textContent=fmt(d.short_episodes_excluded,0);
+ $('learningDiagnosticStatus').textContent='Diagnóstico consultado manualmente. Estos contadores describen la captura y clasificación, no la confianza de predicción.';
+}
+async function loadLearningCoverage(){
+ $('learningCoverageStatus').textContent='Consultando cobertura de valores observados…';
+ try{
+  const current=data.current;
+  const params=new URLSearchParams();
+  if(current?.detected){params.set('vehicle_key',current.vehicle_key);params.set('build_hash',current.build_hash||'');params.set('profile',current.profile||'');}
+  const query=params.toString();
+  data.learningCoverage=await get('/api/learning/coverage'+(query?'?'+query:''));
+  renderLearning();
+ }catch(error){$('learningCoverageStatus').textContent='No se pudo consultar el aprendizaje: '+String(error);}
+}
+async function loadLearningDiagnostics(){
+ const button=$('runLearningDiagnostics');button.disabled=true;$('learningDiagnosticStatus').textContent='Consultando contadores de diagnóstico…';
+ try{data.learningDiagnostics=await get('/api/learning/diagnostics');renderLearningDiagnostics(data.learningDiagnostics);}
+ catch(error){$('learningDiagnosticStatus').textContent='No se pudo consultar el diagnóstico: '+String(error);}
+ finally{button.disabled=false;}
+}
+function renderInteractions(){
+ const d=data.interactions;
+ if(!d){$('interactionStatus').textContent='Todavía no se consultó el análisis.';$('interactionRows').innerHTML='<tr><td colspan="8" class="empty">Presioná Actualizar análisis para consultar la base local.</td></tr>';$('interactionWindows').innerHTML='';return}
+ const vehicles=d.vehicles||[],select=$('interactionVehicleSelect');
+ select.innerHTML=vehicles.map(v=>'<option value="'+esc(v.vehicle_key)+'">'+esc(v.display_name||v.model)+' · '+fmt(v.sample_count,0)+' muestras</option>').join('')||'<option value="">Sin vehículos</option>';
+ select.value=d.selected_vehicle_key||interactionVehicleKey||'';
+ if(!d.available){$('interactionStatus').textContent=d.reason||'Sin datos suficientes.';$('interactionRows').innerHTML='<tr><td colspan="8" class="empty">No hay interacciones para este vehículo.</td></tr>';$('interactionWindows').innerHTML='';$('interactionMeta').innerHTML='';$('interactionWarning').textContent=d.reason||'';return}
+ const s=d.summary;
+ $('interactionStatus').textContent=`${d.vehicle} · ${fmt(d.analyzed_sample_count,0)} muestras consultadas · ${fmt(d.scope_count,0)} paquetes/reglajes`;
+ $('interactionMeta').innerHTML=`<div><label>Grupos de contexto</label><strong>${fmt(s.group_count,0)}</strong></div><div><label>Episodios independientes</label><strong>${fmt(d.episode_count,0)}</strong></div><div><label>Ventanas temporales</label><strong>${fmt(d.window_count,0)}</strong></div><div><label>Muestras consultadas</label><strong>${fmt(d.analyzed_sample_count,0)}${d.truncated?' · límite aplicado':''}</strong></div>`;
+ const groups=[...s.groups].sort((x,y)=>y.sample_count-x.sample_count).slice(0,60);
+ $('interactionRows').innerHTML=groups.length?groups.map(g=>`<tr><td><b>${esc(g.config_hash)}</b><small class="subline">Reglaje Dyno: ${esc(g.profile||'no identificado')} · ${esc(g.build_hash||'paquete desconocido')}</small></td><td>${esc(g.speed_band)}<small class="subline">${fmt(g.micro_min_kmh,1)}–${fmt(g.micro_max_kmh,1)} km/h · media ${fmt(g.avg_speed_kmh,1)}</small><small class="subline">Menos de 3,5 km/h: ${fmt(g.below_3_5_kmh_sample_count,0)} muestras</small></td><td>${esc(g.control_signature)}</td><td>${esc(g.surface)} · ${esc(g.input_device)}</td><td>${fmt(g.sample_count,0)}<small class="subline">${fmt(g.independent_episode_count,0)} episodios</small></td><td>${fmt(g.avg_abs_yaw_rate_dps)} °/s</td><td>${fmt(g.avg_abs_slip_angle_deg)}°</td><td>${g.contains_high_slip_or_yaw?'Sí · conservado':'No'}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No se encontraron grupos.</td></tr>';
+ const wins=(d.windows||[]).slice(-40).reverse();
+ $('interactionWindows').innerHTML=wins.length?wins.map(w=>`<div class="compact-row"><div><b>${esc(w.control_signature)}</b><small>Episodio #${esc(w.episode_id??'—')} · ${fmt(w.start_speed_kmh)}→${fmt(w.end_speed_kmh)} km/h · ${fmt(w.duration_s,2)} s · ${fmt(w.sample_count,0)} muestras · ${w.steering_direction_reversals} reversión(es) de dirección${w.is_fragment?' · fragmento corto':''}<br>${esc(w.control_signature_start||'—')} → ${esc(w.control_signature_end||'—')} · Reglaje Dyno: ${esc(w.profile||'no identificado')}</small></div><strong>Δ slip ${w.slip_delta_deg>=0?'+':''}${fmt(w.slip_delta_deg)}°</strong></div>`).join(''):'<div class="empty">Todavía no hay ventanas temporales suficientes.</div>';
+ $('interactionWarning').textContent=d.warning;
+}
+async function loadInteractions(){ $('interactionStatus').textContent='Analizando registros locales…';try{const query=interactionVehicleKey?'?vehicle_key='+encodeURIComponent(interactionVehicleKey):'';data.interactions=await get('/api/interactions'+query);interactionVehicleKey=data.interactions.selected_vehicle_key||interactionVehicleKey;renderInteractions()}catch(e){$('interactionStatus').textContent='No se pudo consultar el análisis: '+String(e)}}
+async function loadMaps(){const host=$('mapCards');host.innerHTML='<div class="empty">Reconstruyendo mapas y superficies observadas…</div>';try{data.maps=await get('/api/maps');data.mapsLoaded=true;renderMaps()}catch(error){host.innerHTML='<div class="empty">No se pudieron cargar los mapas: '+esc(error)+'</div>'}}
+function renderMaps(){
+ $('mapCards').innerHTML=data.maps.length?data.maps.map(m=>{
+  const areas=(m.area_list||[]).map(esc).join(' · ')||'Zona no informada';
+  return `<article class="map-card"><span class="eyebrow">MAPA / TRAZADO</span><h3>${esc(m.map)}</h3><p>${esc(m.track_name||'Pista sin nombre en el feed')} · track ${esc(m.track)}</p><div class="map-preview-wrap">${routeSvg(m.terrain_cells)}<button class="secondary map-expand" type="button" data-map-expand aria-expanded="false">Ampliar mapa</button></div><div class="map-stats"><span><b>${fmt(m.episodes,0)}</b> episodios</span><span><b>${fmt(m.sessions,0)}</b> sesiones</span>${m.route_length_m?`<span><b>${fmt(m.route_length_m/1000,2)}</b> km</span>`:''}</div><small><b>Zonas:</b> ${areas} · ${fmt(m.spatial_samples||0,0)} muestras espaciales</small><small><b>Traza:</b> ${esc(m.trace_source||'Trazado declarado por el juego')} · ${fmt(m.observed_trace_samples||0,0)} posiciones XYZ observadas</small><small><b>Superficies:</b> ${fmt(m.terrain_cell_count||0,0)} celdas · ${fmt(m.terrain_wheel_observations||0,0)} lecturas de ruedas</small><div class="terrain-legend">${Object.entries(m.terrain_surface_legend||{}).map(([k,v])=>'<span><i style="background:'+surfaceColor(k)+'"></i>'+esc(k)+' '+fmt(v,0)+'</span>').join('')}</div><small>La intensidad tenue usa la altura Z observada del vehículo como aproximación; no mide directamente la altura del suelo.</small><small>${m.sector_fractions?.length?`${m.sector_fractions.length} fracciones de sector · `:''}${m.route_reverse?'Sentido inverso · ':''}${m.race_kinds?`Modos: ${esc(m.race_kinds)} · `:''}Última actividad: ${date(m.last_seen)}</small></article>`
+ }).join(''):'<div class="empty">Todavía no hay datos suficientes para identificar mapas o zonas.</div>';
+}
+function renderHistory(){const sliderSummary=s=>Object.entries(s||{}).map(([k,v])=>`${label(k)}: ${Array.isArray(v)?'['+v.map(x=>fmt(x,2)).join(', ')+']':fmt(v,2)}`).join(' · ');const configSummary=c=>[sliderSummary(c.sliders),Object.entries(c.stance||{}).map(([k,v])=>`Stance ${k}: ${fmt(v,3)}`).join(' · ')].filter(Boolean).join(' | ');$('configRows').innerHTML=data.configs.length?data.configs.map(c=>`<tr><td><b>${esc(c.display_name||c.model)}</b><small class="subline">${esc(c.vehicle_key)}</small></td><td><span class="tag">${esc(c.profile)}</span></td><td>${date(c.last_seen)}</td><td class="wrap-cell">${esc(configSummary(c))}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Todavía no hay configuraciones.</td></tr>';
+ $('changeRows').innerHTML=data.changes.length?data.changes.map(c=>`<tr><td>${date(c.changed_at)}</td><td>${esc(c.model)}</td><td>${esc(c.new_profile||'—')}</td><td>${(c.changed_keys||[]).map(k=>`<span class="tag">${esc(k)}</span>`).join('')||'Cambio de configuración'}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Todavía no se detectaron cambios.</td></tr>';
+ $('sessionRows').innerHTML=data.sessions.length?data.sessions.map(s=>`<tr><td>${date(s.started_at)}</td><td>${esc(s.display_name||s.model)}</td><td>${esc(s.map||'—')} / ${esc(s.area||'—')}</td><td>${esc(s.profile||'—')}</td><td>${fmt(s.sample_count,0)}</td><td><span class="tag">${esc(s.status)}</span></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Todavía no hay sesiones.</td></tr>'}
+
+let runState={detail:null,playing:false,started:0,elapsed:0,timer:null};
+function renderRuns(){
+ const rows=data.runs||[];
+ $('runCount').textContent=`${rows.length} recorridos`;
+ $('runRows').innerHTML=rows.length?rows.map(r=>`<tr><td>${date(r.started_at)}</td><td>${esc(r.vehicle_name||r.vehicle_model)}</td><td>${esc(r.map||'—')} / ${esc(r.area||'—')}<small class="subline">${esc(r.track_name||('track '+(r.track??'—')))}</small></td><td>${duration(r.duration_s)}</td><td>${fmt(r.sample_count,0)}</td><td>${fmt(r.config_count,0)} configuración(es)</td><td>${fmt(r.spatial_samples,0)} muestras</td><td><button class="secondary" data-run="${r.id}">Reproducir</button></td></tr>`).join(''):'<tr><td colspan="8" class="empty">Todavía no hay recorridos. Se crearán al comenzar a circular y se cerrarán después de 3,5 segundos detenido.</td></tr>';
+ $('runRows').querySelectorAll('[data-run]').forEach(b=>b.addEventListener('click',()=>loadRun(Number(b.dataset.run))));
+}
+function stopRunTimer(){if(runState.timer){clearInterval(runState.timer);runState.timer=null}runState.playing=false;$('runPlay').textContent='Reproducir'}
+function spatialTrajectorySvg(samples,currentIndex,currentPosition,currentForward,currentVelocity){
+ const valid=samples.map((s,i)=>({s,i,p:s.position_m})).filter(x=>Array.isArray(x.p)&&x.p.length===3&&x.p.every(v=>Number.isFinite(Number(v))));
+ if(valid.length<2)return '';
+ const xs=valid.map(x=>Number(x.p[0])),ys=valid.map(x=>Number(x.p[1]));
+ const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ const dx=maxX-minX,dy=maxY-minY,scale=Math.min(900/(dx||1),420/(dy||1));
+ const ox=(1000-dx*scale)/2,oy=(500-dy*scale)/2;
+ const xy=p=>[ox+(Number(p[0])-minX)*scale,500-(oy+(Number(p[1])-minY)*scale)];
+ const path=valid.map(x=>{const q=xy(x.p);return q.map(v=>v.toFixed(2)).join(',')}).join(' ');
+ const fallback=valid.reduce((best,x)=>Math.abs(x.i-currentIndex)<Math.abs(best.i-currentIndex)?x:best,valid[0]);
+ const position=Array.isArray(currentPosition)&&currentPosition.length===3?currentPosition:fallback.p;
+ const q=xy(position),f=currentForward||fallback.s.forward,v=currentVelocity||fallback.s.velocity_mps;
+ let arrows='';
+ if(Array.isArray(f)&&f.length===3&&f.every(n=>Number.isFinite(Number(n)))){
+  const fx=Number(f[0]),fy=Number(f[1]),n=Math.hypot(fx,fy);
+  if(n>.01){const ex=q[0]+fx/n*27,ey=q[1]-fy/n*27;arrows+=`<line x1="${q[0]}" y1="${q[1]}" x2="${ex}" y2="${ey}" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>`;}
+ }
+ if(Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(Number(n)))){
+  const vx=Number(v[0]),vy=Number(v[1]),n=Math.hypot(vx,vy);
+  if(n>.2){const ex=q[0]+vx/n*38,ey=q[1]-vy/n*38;arrows+=`<line x1="${q[0]}" y1="${q[1]}" x2="${ex}" y2="${ey}" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 3"/>`;}
+ }
+ const impacts=valid.filter(x=>x.s.impact&&Array.isArray(x.p)&&x.p.length===3).map(x=>{const p=xy(x.p);return `<g class="impact-marker"><circle cx="${p[0]}" cy="${p[1]}" r="13" fill="#ef4444" fill-opacity=".16"/><path d="M ${p[0]-7} ${p[1]-7} L ${p[0]+7} ${p[1]+7} M ${p[0]+7} ${p[1]-7} L ${p[0]-7} ${p[1]+7}" stroke="#ff4d5e" stroke-width="4.5" stroke-linecap="round"/><title>Choque detectado · ${fmt(x.s.speed_kmh,1)} km/h · ${date(x.s.recorded_at)}</title></g>`}).join("");
+ return `<svg class="spatial-trajectory" viewBox="0 0 1000 500" role="img" aria-label="Trayectoria espacial real en coordenadas XY con marcas de impacto"><polyline points="${path}" fill="none" stroke="#43c5ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${impacts}<circle cx="${q[0]}" cy="${q[1]}" r="8" fill="#fbbf24" stroke="#111827" stroke-width="3"/>${arrows}<text x="18" y="28" fill="#94a3b8" font-size="17">Plano XY · metros · ${valid.length} posiciones</text><text x="18" y="54" fill="#fbbf24" font-size="15">— Orientación</text><text x="165" y="54" fill="#34d399" font-size="15">- - Movimiento</text><text x="340" y="54" fill="#ff6b78" font-size="15">✕ Choque</text></svg>`;
+}
+function renderRunFrame(){
+ const d=runState.detail;if(!d)return;
+ const a=d.samples||[];if(!a.length)return;
+ const total=Math.max(0,(Number(a[a.length-1].recorded_at)-Number(a[0].recorded_at)));
+ const t=Math.max(0,Math.min(total,runState.elapsed));
+ const targetTime=Number(a[0].recorded_at)+t;
+ let idx=0;while(idx<a.length-1 && Number(a[idx+1].recorded_at)<=targetTime)idx++;
+ const left=a[idx],right=a[Math.min(idx+1,a.length-1)];
+ const t0=Number(left.recorded_at),t1=Number(right.recorded_at);
+ const fraction=t1>t0?Math.max(0,Math.min(1,(targetTime-t0)/(t1-t0))):0;
+ const lerp=(x,y)=>Number.isFinite(Number(x))&&Number.isFinite(Number(y))?Number(x)+(Number(y)-Number(x))*fraction:(x??y);
+ const lerpVec=(x,y)=>Array.isArray(x)&&x.length===3&&Array.isArray(y)&&y.length===3&&x.every(Number.isFinite)&&y.every(Number.isFinite)?x.map((v,i)=>v+(y[i]-v)*fraction):(Array.isArray(x)?x:Array.isArray(y)?y:null);
+ const normalizeVec=v=>Array.isArray(v)&&v.length===3?(Math.hypot(...v)>1e-9?v.map(n=>n/Math.hypot(...v)):v):null;
+ const s={...left};
+ for(const key of ['speed_kmh','yaw_rate_dps','slip_angle_deg','lat_g'])s[key]=lerp(left[key],right[key]);
+ s.position_m=lerpVec(left.position_m,right.position_m);
+ s.velocity_mps=lerpVec(left.velocity_mps,right.velocity_mps);
+ s.forward=normalizeVec(lerpVec(left.forward,right.forward));
+ const maxSpeed=Math.max(1,...a.map(x=>Number(x.speed_kmh)||0));
+ const x=total>0?t/total*1000:0;
+ const px=total>0? a.map((v,i)=>`${(Number(v.recorded_at)-Number(a[0].recorded_at))/total*1000},${90-(Number(v.speed_kmh)||0)/maxSpeed*76}`).join(' '):'0,90 1000,90';
+ const spatialCount=a.filter(v=>Array.isArray(v.position_m)&&v.position_m.length===3).length;
+ const spatial=Array.isArray(s.position_m)?s.position_m:null;
+ const vector=Array.isArray(s.velocity_mps)?s.velocity_mps:null;
+ const spatialSpeed=vector?Math.hypot(...vector)*3.6:null;
+ const path=spatialTrajectorySvg(a,idx,spatial,s.forward,vector);
+ const screen=$('runScreen');
+ screen.innerHTML=`${path||'<div class="notice warning">Este recorrido no contiene suficientes posiciones XYZ válidas para dibujar una trayectoria.</div>'}<div class="run-live"><div><span>VELOCIDAD</span><strong>${fmt(s.speed_kmh,1)} <small>km/h</small></strong></div><div><span>YAW</span><strong>${fmt(s.yaw_rate_dps,1)} <small>°/s</small></strong></div><div><span>SLIP</span><strong>${fmt(s.slip_angle_deg,1)} <small>°</small></strong></div><div><span>G LATERAL</span><strong>${fmt(s.lat_g,2)} <small>G</small></strong></div></div>
+ <svg class="run-chart" viewBox="0 0 1000 110" preserveAspectRatio="none" role="img" aria-label="Velocidad registrada durante el recorrido"><polyline points="${px}" fill="none" stroke="#4bb9f2" stroke-width="2.4" vector-effect="non-scaling-stroke"/><line x1="${x}" x2="${x}" y1="5" y2="98" stroke="#fbbf24" stroke-width="2" vector-effect="non-scaling-stroke"/><text x="8" y="12" fill="#94a3b8" font-size="10">0–${fmt(maxSpeed,0)} km/h</text></svg>
+ <div class="run-current"><span>MUESTRA ${idx+1} / ${a.length}</span><b>${esc(s.quality_reason||'—')}</b><span>${esc(s.profile||'perfil no identificado')} · ${esc(s.config_hash||'').slice(0,8)}</span></div>`;
+ $('runSeek').value=total>0?String(Math.round(t/total*1000)):'0';
+ $('runClock').textContent=`${t.toFixed(1)} / ${total.toFixed(1)} s`;
+ $('runMetrics').innerHTML=`<div><span>Velocidad feed</span><b>${fmt(s.speed_kmh,1)} km/h</b></div><div><span>Velocidad vectorial</span><b>${fmt(spatialSpeed,1)} km/h</b></div><div><span>Posición mundial XYZ</span><b>${spatial?spatial.map(v=>fmt(v,2)).join(' / ')+' m':'—'}</b></div><div><span>Posiciones del recorrido</span><b>${fmt(spatialCount,0)} / ${fmt(a.length,0)}</b></div>`;
+ if(t>=total)stopRunTimer();
+}
+async function loadRun(id){
+ try{
+  stopRunTimer();const d=await get(`/api/run?id=${encodeURIComponent(id)}`);runState.detail=d;runState.elapsed=0;
+  const r=d.run,a=d.samples||[],keys=[...new Set(a.flatMap(x=>x.spatial_keys||[]))];
+  $('runTitle').textContent=`Recorrido #${r.id} · ${r.vehicle_name||r.vehicle_model}`;
+  $('runSubtitle').textContent=`${r.map||'Mapa desconocido'} · ${r.area||'zona desconocida'} · ${duration(r.duration_s)} · ${a.length} muestras`;
+  $('runStatus').textContent=r.status==='recording'?'EN CAPTURA':'REGISTRADO';
+  $('runPlay').disabled=!a.length;$('runReset').disabled=!a.length;$('runSeek').disabled=!a.length;
+  const spatialSample=a.find(x=>Object.keys(x.spatial||{}).length);
+  const probe=d.feed_probe_summary||[];
+  const likely=probe.filter(x=>/position|location|coord|world|transform|matrix|translation|origin|(^|[._])(x|y|z)([._]|$)/i.test(x.path));
+  const rows=probe.slice(0,45).map(x=>`<tr><td><code>${esc(x.path)}</code></td><td>${esc((x.types||[]).join(', '))}</td><td>${fmt(x.count,0)} muestras</td><td>${esc((x.examples||[]).map(v=>JSON.stringify(v)).join(' · '))}</td></tr>`).join('');
+  $('runSpatialNote').innerHTML=`<b>Diagnóstico automático del feed</b><p>Se inspeccionaron ${fmt(probe.length,0)} campos distintos a lo largo de ${fmt(a.length,0)} muestras, sin que tengas que revisar el CSV.</p><p><b>Candidatos espaciales:</b> ${likely.length?likely.map(x=>esc(x.path)).join(', '):'todavía no hay campos con nombres espaciales reconocibles'}.</p><p>${fmt(a.filter(x=>Object.keys(x.spatial||{}).length).length,0)} muestras contienen objetos espaciales reconocidos por nombre. Esto no confirma aún que sean coordenadas del vehículo.</p><details><summary>Ver resumen de campos detectados (${probe.length})</summary><div class="table-wrap"><table><thead><tr><th>Campo</th><th>Tipo</th><th>Presencia</th><th>Ejemplos</th></tr></thead><tbody>${rows||'<tr><td colspan="4">No se detectaron campos numéricos.</td></tr>'}</tbody></table></div></details>${spatialSample?`<details><summary>Ver objeto espacial original</summary><pre>${esc(JSON.stringify(spatialSample.spatial,null,2))}</pre></details>`:''}`;
+  renderRunFrame();switchTab('runs');
+ }catch(e){toast('No se pudo cargar ese recorrido.');console.error(e)}
+}
+function toggleRunPlayback(){
+ if(!runState.detail)return;
+ const a=runState.detail.samples||[];if(!a.length)return;
+ const total=Math.max(0,Number(a[a.length-1].recorded_at)-Number(a[0].recorded_at));
+ if(runState.playing){stopRunTimer();return}
+ if(runState.elapsed>=total)runState.elapsed=0;
+ runState.playing=true;runState.started=performance.now()-runState.elapsed*1000;$('runPlay').textContent='Pausar';
+ runState.timer=setInterval(()=>{runState.elapsed=(performance.now()-runState.started)/1000;renderRunFrame()},16);
+}
+
+async function refresh(){try{const previousCurrent=data.current;const [health,summary,configs,episodes,sessions,changes,current,runs]=await Promise.all([get('/api/health'),get('/api/summary'),get('/api/configs'),get('/api/episodes'),get('/api/sessions'),get('/api/changes'),get('/api/current'),get('/api/runs').catch(()=>[])]);Object.assign(data,{summary,configs,episodes,sessions,changes,current,runs});const learningIdentity=c=>c?.detected?[c.vehicle_key,c.build_hash,c.profile].join('|'):'';if(learningIdentity(previousCurrent)!==learningIdentity(current)){data.learningCoverage=null;selectedLearningParam=null;data.interactions=null;interactionVehicleKey=null;if($('tab-learning').classList.contains('active'))loadLearningCoverage()}$('appVersion').textContent=`v${health.version}`;$('appVersionFooter').textContent=`v${health.version}`;if((current?.config_id??null)!==benchConfigId||(current?.baseline?.id??null)!==benchBaselineId){benchConfigId=current?.config_id??null;benchBaselineId=current?.baseline?.id??null;proposed={};selectedParam=null;renderBench()}$('status').textContent='Servicio local conectado';$('status').className='pill online';$('vehicleName').textContent=current.detected?(current.display_name||current.model):'Esperando vehículo';$('vehicleProfile').textContent=current.detected?current.profile:'—';renderOverview();renderCurrent();populateFilters();renderEpisodes();if(data.mapsLoaded)renderMaps();renderHistory();renderLearning();renderRuns();renderInteractions();}catch(e){$('status').textContent='Servicio desconectado';$('status').className='pill offline';console.error(e)}}
+function switchTab(tab){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`tab-${tab}`));}
+function renderPairingCode(data){const result=$('pairingResult');result.hidden=false;result.innerHTML=`<b>Código temporal (válido por ${fmt(data.expires_in,0)} s)</b><p><code>${esc(data.code)}</code></p><p>Pegalo en el popup de la extensión. No compartas este código; al usarlo se invalida.</p><button id="regeneratePairing" class="secondary">Generar otro código</button>`;$('regeneratePairing').addEventListener('click',async()=>{try{const response=await fetch('/api/pairing/regenerate',{method:'POST',cache:'no-store'});const body=await response.json();if(!response.ok)throw new Error(body.error||`HTTP ${response.status}`);renderPairingCode(body);}catch(error){result.textContent=`No se pudo regenerar: ${String(error)}`;}});}
+$('mapCards').addEventListener('click',event=>{const button=event.target.closest('[data-map-expand]');if(!button)return;const card=button.closest('.map-card');if(!card)return;const expanded=card.classList.toggle('expanded');button.textContent=expanded?'Reducir mapa':'Ampliar mapa';button.setAttribute('aria-expanded',String(expanded));});document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{switchTab(b.dataset.tab);if(b.dataset.tab==='interactions'&&!data.interactions)loadInteractions();if(b.dataset.tab==='learning'&&!data.learningCoverage)loadLearningCoverage();if(b.dataset.tab==='maps'&&!data.mapsLoaded)loadMaps()}));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.go)));['filterActivity','filterMap','filterArea','filterVehicle'].forEach(id=>$(id).addEventListener('change',renderEpisodes));$('refresh').addEventListener('click',refresh);$('refreshMaps').addEventListener('click',loadMaps);$('refreshInteractions').addEventListener('click',loadInteractions);$('refreshLearningCoverage').addEventListener('click',loadLearningCoverage);$('runLearningDiagnostics').addEventListener('click',loadLearningDiagnostics);$('interactionVehicleSelect').addEventListener('change',()=>{interactionVehicleKey=$('interactionVehicleSelect').value||null;data.interactions=null;loadInteractions()});$('runPlay').addEventListener('click',toggleRunPlayback);$('runReset').addEventListener('click',()=>{stopRunTimer();runState.elapsed=0;renderRunFrame()});$('runSeek').addEventListener('input',()=>{if(!runState.detail)return;stopRunTimer();const a=runState.detail.samples||[];const total=a.length?Number(a[a.length-1].recorded_at)-Number(a[0].recorded_at):0;runState.elapsed=total*Number($('runSeek').value)/1000;renderRunFrame()});$('resetBench').addEventListener('click',()=>{proposed={};renderBench();toast('Propuesta restaurada al Default.')});$('backup').addEventListener('click',async()=>{try{const r=await fetch('/api/backup',{method:'POST',cache:'no-store'});if(!r.ok)throw new Error(String(r.status));await r.json();toast('Copia creada correctamente.')}catch(e){toast('No se pudo crear la copia.')}});refresh();setInterval(refresh,5000);
+$('showPairing').addEventListener('click',async()=>{const result=$('pairingResult');try{renderPairingCode(await get('/api/pairing'));}catch(error){result.hidden=false;result.textContent=`No se pudo obtener el código: ${String(error)}`;}});
+
+$('saveBaseline').addEventListener('click',async()=>{const c=data.current;if(!c?.detected||!confirm('Confirmás que este vehículo está exactamente con los reglajes originales de fábrica? Esta referencia quedará guardada y no se sobrescribirá automáticamente.'))return;try{const response=await fetch('/api/tuning-baseline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({config_id:c.config_id,confirm:'I_CONFIRM_FACTORY_DEFAULT'}),cache:'no-store'});const body=await response.json();if(!response.ok)throw new Error(body.error||'No se pudo guardar');toast('Default guardado para este vehículo.');await refresh();}catch(error){toast(String(error.message||error));}});
