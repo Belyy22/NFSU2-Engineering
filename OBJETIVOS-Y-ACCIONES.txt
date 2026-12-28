@@ -176,3 +176,51 @@ DISTRIBUCIÓN 0.7.0-ALPHA — INICIO NORMAL Y PRUEBAS AISLADAS
 - INICIAR-PRUEBAS.bat continúa disponible como alternativa y fuerza la base temporal %TEMP%\NFSU2Engineering-Test-Corregido\NFSU2Engineering.
 - LEEME.txt y PAQUETE-PRUEBAS-0.7.0-ALPHA.md deben indicar explícitamente que INICIAR.bat es la opción de actualización con datos existentes; el reinicio de base sólo afecta la ruta temporal de pruebas.
 - El paquete debe contener ambas opciones para que probar una versión nueva no implique abandonar ni reiniciar el historial real.
+
+BANCO DE PRUEBAS — MODELO PREDICTIVO DE COMPORTAMIENTO
+------------------------------------------------------
+OBJETIVO CENTRAL
+- El Banco de pruebas debe estimar y, cuando la evidencia lo permita, cuantificar qué cambia en el comportamiento del vehículo al modificar uno o varios reglajes respecto del Default confirmado.
+- No debe calificar una configuración como buena o mala ni recomendar un estilo de conducción. Debe describir efectos físicos y dinámicos de forma neutral: más/menos/igual, magnitud estimada y condiciones en las que se manifiestan.
+- El análisis debe contemplar efectos directos e indirectos. Un parámetro de suspensión, por ejemplo, puede repercutir en aceleración, velocidad máxima, tracción o respuesta direccional sin que se haya modificado la caja. No limitar cada resultado al subsistema que se tocó.
+- El objetivo final es un modelo predictivo del comportamiento completo del vehículo, aprendido y contrastado con telemetría real. No limitar el Banco a mostrar diferencias numéricas entre sliders ni explicaciones mecánicas genéricas.
+
+RESULTADOS MULTIDIMENSIONALES
+- Presentar varios indicadores independientes para cada propuesta, no un único porcentaje global.
+- Como mínimo, contemplar:
+  * Velocidad de salida de curva.
+  * Velocidad máxima.
+  * Aceleración media y por rangos de velocidad; recuperación y respuesta al acelerar.
+  * Velocidad/respuesta de giro y rapidez de cambio de dirección.
+  * Mordida o respuesta inicial de agarre al entrar en curva.
+  * Tracción, patinamiento y capacidad de transmitir potencia al suelo.
+  * Inicio, mantenimiento y recuperación de derrape.
+  * Ángulo de derrape y rango de ángulo controlable.
+  * Subviraje, sobreviraje y balance entre ejes.
+  * Estabilidad direccional, oscilación y capacidad de recuperación.
+  * Comportamiento de suspensión: contacto de ruedas, transferencia de carga, balanceo/cabeceo y respuesta ante irregularidades.
+  * Frenada, desaceleración y estabilidad al frenar, cuando haya datos suficientes.
+- Cada indicador debe tener su propia unidad o representación apropiada. Usar porcentajes para variaciones relativas; grados para ángulos; grados/segundo para velocidad de guiñada cuando corresponda; unidades de velocidad y aceleración para magnitudes físicas.
+- Mostrar tendencias simples (+ / - / =) cuando exista evidencia de dirección del efecto pero no sea legítimo cuantificar su magnitud. Mostrar una variación numérica (porcentaje, grados u otra unidad) solo cuando el modelo pueda respaldarla.
+- «=» significa que no se detecta un cambio relevante dentro de la resolución y variabilidad de la medición; no afirmar igualdad matemática absoluta.
+- Indicar qué significa cada indicador con una descripción breve, contextual y visualmente clara. La decoración debe ayudar a interpretar el fenómeno, no sustituir los datos.
+
+EVIDENCIA, CONFIANZA Y VALIDACIÓN
+- Distinguir claramente entre efecto observado en pruebas reales, predicción del modelo y ausencia de evidencia suficiente.
+- Comparar Default y configuración propuesta usando episodios y muestras comparables: vehículo, superficie, rango de velocidad, maniobra, entradas de dirección/acelerador/freno y demás condiciones relevantes.
+- No atribuir causalidad a una correlación aislada. Controlar variables de confusión y separar, cuando sea posible, el efecto del parámetro cambiado de los efectos simultáneos de otros reglajes o condiciones.
+- Aprender interacciones entre parámetros. Si se cambian varios reglajes, evaluar tanto sus efectos combinados como las interacciones; no sumar efectos individuales como si fueran independientes sin validación.
+- La confianza debe derivarse de la validación predictiva para cada indicador y ámbito de uso, no solamente del número bruto de muestras ni de la cobertura del slider. Considerar cantidad de configuraciones independientes, diversidad de condiciones, dispersión, consistencia y error observado en predicciones anteriores.
+- Con evidencia limitada, mostrar tendencia cualitativa y advertencia de confianza limitada. Sin evidencia suficiente, mostrar «Sin estimación». No fabricar porcentajes ni presentar una hipótesis mecánica como resultado comprobado.
+- No usar un porcentaje de confianza único para todos los efectos: cada indicador puede tener distinta cantidad y calidad de evidencia.
+- Las predicciones deben especificar, cuando corresponda, las condiciones a las que se aplican. Un cambio puede producir efectos distintos según velocidad, superficie, maniobra o combinación de reglajes.
+- Contrastar las predicciones con pruebas posteriores y registrar el error entre resultado previsto y observado para recalibrar el modelo.
+
+PRESENTACIÓN EN BANCO DE PRUEBAS
+- La referencia de comparación es siempre el Default confirmado del mismo vehículo, paquete mecánico y perfil Dyno, salvo que el usuario solicite explícitamente otra referencia.
+- Al cambiar una propuesta, actualizar el conjunto de indicadores afectados, no solamente una tarjeta del parámetro seleccionado.
+- Mostrar por indicador: nombre, tendencia (+ / - / =), magnitud y unidad cuando estén respaldadas, nivel de confianza, estado de evidencia (observado/predicho/sin estimación) y una explicación breve de por qué podría ocurrir.
+- Explicar efectos indirectos relevantes. Ejemplo: «Aceleración media estimada: -X %, sin cambios en relaciones de caja; la diferencia se asocia a cambios de contacto/agarre o resistencia observados en condiciones comparables». La explicación solo se muestra si la evidencia/modelo la respalda; de lo contrario, presentarla como hipótesis, no como causa.
+- Mantener separados los valores originales de los sliders, la predicción del modelo y los resultados reales de conducción. Las propuestas siguen siendo virtuales y no se aplican automáticamente al juego.
+- No utilizar etiquetas de «mejor», «peor», «óptimo» o equivalentes como juicio general. Una variación puede ser deseable para un estilo y no para otro; el Banco informa el comportamiento, no decide la preferencia del conductor.
+
