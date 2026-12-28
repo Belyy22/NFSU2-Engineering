@@ -109,13 +109,16 @@ def _episode_metrics(rows: list[Mapping[str, Any]]) -> dict[str, float]:
     put("lateral_g_per_steer_deg", bite)
 
     accel = [
-        g_value for g_value, gas, stop in zip(longitudinal, throttle, brake)
-        if gas >= .4 and stop < .15 and g_value > 0
+        g_value for row in rows
+        if (g_value := _num(row.get("lon_g"))) is not None
+        and (_num(row.get("throttle")) or 0) >= .4
+        and (_num(row.get("brake")) or 0) < .15 and g_value > 0
     ]
     put("positive_accel_g", accel)
     braking = [
-        abs(g_value) for g_value, stop in zip(longitudinal, brake)
-        if stop >= .4 and g_value < 0
+        abs(g_value) for row in rows
+        if (g_value := _num(row.get("lon_g"))) is not None
+        and (_num(row.get("brake")) or 0) >= .4 and g_value < 0
     ]
     put("braking_decel_g", braking)
     return output
@@ -229,7 +232,7 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
     if not pairs:
         return {"status": "unavailable", "reason": "No hay configuraciones históricas comparables que difieran únicamente en este parámetro."}
 
-    observed_values = [value for config in configs if (value := config["sliders"].get(key)) is not None]
+    observed_values = [value for item in pairs for value in (item["left_value"], item["right_value"])]
     low, high = min(observed_values), max(observed_values)
     if proposed_value < low - EPSILON or proposed_value > high + EPSILON or base_value < low - EPSILON or base_value > high + EPSILON:
         return {"status": "out_of_range", "reason": f"Fuera del rango observado ({low:.3f} a {high:.3f}); no se extrapola."}
@@ -266,7 +269,9 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
         "percent": percent if status == "quantified" else None,
         "baseline_value": baseline_metric, "confidence": confidence,
         "pair_count": pair_count, "independent_episode_count": episode_count,
-        "observed_levels": levels, "direction_consistency": direction_share,
+        "observed_levels": levels, "context_count": len({item["context"] for item in pairs}),
+        "activities": sorted({str(item["context"][0]) for item in pairs}),
+        "direction_consistency": direction_share,
         "relative_slope_spread": relative_spread,
         "reason": "Estimación basada en comparaciones históricas emparejadas; no equivale a una prueba causal controlada.",
     }
