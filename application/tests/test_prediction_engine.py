@@ -69,7 +69,7 @@ class PredictionEngineTests(unittest.TestCase):
                                  {"frontSprings": 0.0, "rearSprings": 0.0},
                                  {"frontSprings": 1.5, "rearSprings": 0.0})
         speed = next(item for item in result["effects"] if item["metric"] == "speed_avg_kmh")
-        self.assertEqual(speed["combined_status"], "unavailable")
+        self.assertEqual(speed["combined_status"], "out_of_range")
         self.assertIn("Fuera del rango", speed["contributions"][0]["reason"])
 
     def test_multiple_changed_parameters_are_not_summed_as_independent(self):
