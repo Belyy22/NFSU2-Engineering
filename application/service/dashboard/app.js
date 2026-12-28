@@ -113,7 +113,9 @@ function renderBenchPredictions(result){
    const sign=item.trend==='+'?'+':item.trend==='-'?'−':'';
    let value=item.status==='quantified'
     ?(item.delta===null?'':`<b>${sign}${fmt(Math.abs(item.delta),2)} ${esc(effect.unit)}</b>${item.percent===null?'':`<small>(${sign}${fmt(Math.abs(item.percent),1)}%)</small>`}`)
-    :`<b>${item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'Sin cambio detectado'}</b>`;
+    :item.status==='trend'
+     ?`<b>${item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'Sin cambio detectado'}</b>`
+     :item.status==='unchanged'?'<b>= Sin cambio en el parámetro</b>':`<b>Sin estimación</b><small>${esc(item.reason||'Evidencia insuficiente.')}</small>`;
    return `<div class="bench-effect-contribution"><span>${esc(label(item.parameter))}</span><div>${value}<small>Confianza ${esc(item.confidence||'baja')} · ${fmt(item.pair_count||0,0)} pares · ${fmt(item.independent_episode_count||0,0)} episodios</small></div></div>`;
   }).join('');
   const empty=effect.combined_status==='unavailable'
