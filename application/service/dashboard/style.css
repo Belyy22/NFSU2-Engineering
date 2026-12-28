@@ -496,3 +496,33 @@ button:focus-visible,.tab:focus-visible,.learning-param-card:focus-visible,input
   .learning-param-shell{animation:none!important}
   .learning-param-card:hover{transform:none}
 }
+
+
+/* Compact garage layout and unobtrusive ambient light. */
+header{padding-top:13px;padding-bottom:13px}.brand h1{font-size:23px;margin:3px 0 2px}.brand p{font-size:11px}
+.tabs{margin-top:10px;gap:6px}.tab{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;font-size:11px}
+main{margin-top:11px}.panel{padding:13px;margin:9px 0}.panel-head{margin-bottom:10px}.cards article{padding:12px}
+.learning-category{margin:13px 0}.learning-coverage-grid{gap:8px}.learning-param-card{min-height:106px;padding:12px 13px}
+.run-player-panel{transform-origin:50% 28%}.run-player-panel[hidden]{display:none!important}.run-player-actions{display:flex;align-items:center;gap:9px}
+.run-search{display:flex;align-items:end;gap:9px;flex-wrap:wrap;margin:12px 0 4px;padding:11px;background:linear-gradient(145deg,rgba(24,36,38,.8),rgba(13,20,22,.86));border:1px solid rgba(88,116,108,.3);border-radius:7px}
+.run-search label{display:grid;gap:5px;color:#aeb3a7;font-size:10px;min-width:145px;flex:1}
+.run-search input,.run-search select{width:100%;min-height:34px;padding:7px 9px;color:#e7e4d9;background:#0c1417;border:1px solid #485650;border-radius:5px;font:inherit}
+.run-search button{min-height:34px;padding:7px 11px}.run-search input:focus,.run-search select:focus{outline:1px solid var(--garage-cyan);box-shadow:0 0 0 3px rgba(88,196,196,.1)}
+.run-player-panel .run-screen{border:1px solid rgba(88,196,196,.18);box-shadow:inset 0 0 35px rgba(0,0,0,.2)}
+.run-player-panel .spatial-trajectory{box-shadow:0 0 22px rgba(88,196,196,.08),inset 0 0 24px rgba(0,0,0,.2)}
+.run-player-panel .spatial-trajectory polyline{filter:drop-shadow(0 0 4px rgba(88,196,196,.52))}
+.map-cache-note{border-left:3px solid var(--garage-lime);background:rgba(40,56,39,.24);border-color:rgba(160,180,100,.34);color:#d4d9bc}
+.tab-icon{width:27px;height:27px;flex:0 0 27px;overflow:visible;fill:none;stroke:#9aa99e;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px rgba(88,196,196,.12));animation:tab-icon-breathe 6.8s ease-in-out infinite}
+.tab-icon-base{fill:none;stroke:currentColor}.tab-icon-trace{fill:none;stroke:#f0b36a;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:3 170;stroke-dashoffset:170;opacity:.72;filter:drop-shadow(0 0 3px rgba(240,163,74,.7));animation:circuit-trace 9.5s linear infinite}
+.tab:nth-child(2n) .tab-icon-trace{stroke:#70c8c1;filter:drop-shadow(0 0 3px rgba(88,196,196,.72));animation-duration:11s}
+.tab:hover .tab-icon,.tab.active .tab-icon{stroke:#f2d5a8;filter:drop-shadow(0 0 6px rgba(240,163,74,.35))}.tab.active .tab-icon-trace{opacity:.95}
+@keyframes circuit-trace{0%{stroke-dashoffset:170;opacity:.52}12%{opacity:.9}75%{opacity:.76}100%{stroke-dashoffset:0;opacity:.52}}
+@keyframes tab-icon-breathe{0%,100%{filter:drop-shadow(0 0 2px rgba(88,196,196,.12))}50%{filter:drop-shadow(0 0 5px rgba(240,163,74,.2))}}
+body:after{content:"";position:fixed;inset:-12%;z-index:0;pointer-events:none;opacity:.14;filter:blur(34px);mix-blend-mode:screen;background:radial-gradient(ellipse 18% 13% at 13% 35%,rgba(70,190,176,.34),transparent 78%),radial-gradient(ellipse 16% 12% at 88% 62%,rgba(240,145,67,.28),transparent 78%),radial-gradient(ellipse 20% 10% at 53% 4%,rgba(95,147,193,.2),transparent 80%);animation:garage-neon-hum 24s ease-in-out infinite alternate}
+@keyframes garage-neon-hum{0%{opacity:.105;transform:translate3d(-.4%,0,0) scale(.99)}48%{opacity:.16;transform:translate3d(.25%,.35%,0) scale(1.015)}100%{opacity:.125;transform:translate3d(.5%,-.2%,0) scale(1.005)}}
+@keyframes run-panel-open{0%{opacity:0;transform:translateY(13px) scale(.93);filter:blur(5px)}65%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes trajectory-draw{from{stroke-dasharray:1800;stroke-dashoffset:1800;opacity:.2}to{stroke-dasharray:1800;stroke-dashoffset:0;opacity:1}}
+.run-player-opening{animation:run-panel-open .58s cubic-bezier(.18,.78,.22,1) both}.run-player-opening .spatial-trajectory polyline{animation:trajectory-draw 1.15s ease-out both}
+@media(max-width:900px){.tab{gap:5px;padding:7px 8px}.tab-icon{width:24px;height:24px;flex-basis:24px}.run-search label{min-width:125px}}
+@media(max-width:680px){header{padding:12px 16px}.tabs{padding:0 12px}.tab{flex-direction:column;gap:3px;min-width:76px;font-size:9px}.tab-icon{width:25px;height:25px;flex-basis:25px}.run-search label{min-width:100%}.run-player-actions{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){body:after,.tab-icon,.tab-icon-trace,.run-player-opening,.run-player-opening .spatial-trajectory polyline{animation:none!important;transition:none!important}.run-player-opening{filter:none;transform:none;opacity:1}}
