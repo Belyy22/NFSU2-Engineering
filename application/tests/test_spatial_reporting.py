@@ -63,11 +63,11 @@ class SpatialMapGroupingTests(unittest.TestCase):
         self.store.db.close()
 
     def test_free_roam_run_creates_map_and_persists_observed_xy_trace(self):
-        self.store.db.execute("INSERT INTO drive_runs(id,session_id,map,track,area,started_at) VALUES(1,20,'bayview',4000,'City Core',200.0)")
+        self.store.db.execute("INSERT INTO drive_runs(id,session_id,map,track,area,started_at) VALUES(1,20,'free-roam-test',4000,'City Core',200.0)")
         self.store.db.executemany("INSERT INTO drive_samples(run_id,sample_id,recorded_at,spatial_json) VALUES(1,?,?,?)", [(101,200.0,'{"u2ml":{"position_m":[10,20,3]}}'),(102,201.0,'{"u2ml":{"position_m":[15,25,3]}}'),(103,202.0,'{"u2ml":{"position_m":[20,30,4]}}')])
         maps=self.store.list_maps()
         self.assertEqual(len(maps),1)
-        self.assertEqual(maps[0]['map'],'bayview')
+        self.assertEqual(maps[0]['map'],'free-roam-test')
         self.assertEqual(maps[0]['track'],'4000')
         self.assertEqual(maps[0]['episodes'],0)
         self.assertEqual(maps[0]['observed_trace_samples'],3)
