@@ -127,6 +127,9 @@ class Store:
         self.db = sqlite3.connect(DB_PATH, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        self.db.execute("""CREATE TABLE IF NOT EXISTS maps_cache(
+            id INTEGER PRIMARY KEY CHECK(id=1), signature TEXT NOT NULL,
+            data_json TEXT NOT NULL, updated_at REAL NOT NULL)""")
         self._migrate_schema()
         self.db.commit()
         self.active = {}  # vehicle_key -> {session_id, config_id, episode_id, last_at}
@@ -563,14 +566,43 @@ class Store:
         state["run_id"]=None
         state["stopped_since"]=None
 
-    def list_drive_runs(self):
-        rows=self.db.execute("""SELECT r.*,v.model vehicle_model,v.display_name vehicle_name,
+    def list_drive_runs(self, filters=None):
+        filters=filters or {}
+        now=time.time()
+        where=[]; params=[now]
+        minimum=self._num(filters.get("min_duration"),30.0)
+        if minimum is None: minimum=30.0
+        duration_expr="CASE WHEN r.ended_at IS NOT NULL THEN r.duration_s ELSE MAX(0,?-r.started_at) END"
+        where.append(f"({duration_expr}) >= ?")
+        params.append(minimum)
+        maximum=self._num(filters.get("max_duration"))
+        if maximum is not None:
+            where.append(f"({duration_expr}) < ?")
+            params.extend([now,maximum])
+        query=str(filters.get("q") or "").strip().lower()
+        if query:
+            where.append("""(LOWER(COALESCE(v.model,'')||' '||COALESCE(v.display_name,'')||' '||
+                COALESCE(r.map,'')||' '||COALESCE(r.area,'')||' '||CAST(r.id AS TEXT)||' '||CAST(COALESCE(r.track,'') AS TEXT)) LIKE ?)""")
+            params.append("%"+query[:100]+"%")
+        start=self._num(filters.get("from_ts"))
+        end=self._num(filters.get("to_ts"))
+        if start is not None: where.append("r.started_at>=?");params.append(start)
+        if end is not None: where.append("r.started_at<?");params.append(end)
+        limit=100 if filters else 5
+        sql=f"""SELECT r.*,v.model vehicle_model,v.display_name vehicle_name,
             c.config_hash,c.profile,COUNT(DISTINCT ds.config_id) config_count,
-            SUM(CASE WHEN ds.spatial_json!='{}' THEN 1 ELSE 0 END) spatial_samples
+            SUM(CASE WHEN ds.spatial_json!='{{}}' THEN 1 ELSE 0 END) spatial_samples
             FROM drive_runs r JOIN vehicles v ON v.id=r.vehicle_id
             JOIN configs c ON c.id=r.start_config_id LEFT JOIN drive_samples ds ON ds.run_id=r.id
-            GROUP BY r.id ORDER BY r.started_at DESC LIMIT 150""").fetchall()
-        return [dict(x) for x in rows]
+            WHERE {' AND '.join(where)}
+            GROUP BY r.id ORDER BY r.started_at DESC LIMIT {limit}"""
+        rows=self.db.execute(sql,params).fetchall()
+        result=[]
+        for row in rows:
+            item=dict(row)
+            if item.get("ended_at") is None: item["duration_s"]=max(0.0,now-float(item["started_at"]))
+            result.append(item)
+        return result
 
     def drive_run_detail(self, run_id):
         run=self.db.execute("""SELECT r.*,v.model vehicle_model,v.display_name vehicle_name,
@@ -686,6 +718,16 @@ class Store:
         return d
 
     def list_maps(self):
+        signature_row=self.db.execute("""SELECT
+            (SELECT COALESCE(MAX(id),0) FROM episodes),
+            (SELECT COALESCE(MAX(id),0) FROM drive_samples),
+            (SELECT COALESCE(MAX(id),0) FROM routes),
+            (SELECT COALESCE(MAX(last_seen),0) FROM routes)""").fetchone()
+        signature=json.dumps(list(signature_row),separators=(",",":"))
+        cached=self.db.execute("SELECT signature,data_json FROM maps_cache WHERE id=1").fetchone()
+        if cached and cached["signature"]==signature:
+            try: return json.loads(cached["data_json"])
+            except (TypeError,ValueError): pass
         # Map cards combine race metadata with actual world traces collected
         # during every drive run, including free-roam runs without a race route.
         rows=self.db.execute("""WITH latest_routes AS (
@@ -835,7 +877,13 @@ class Store:
             else:
                 d["trace_source"]="Sin trayectoria espacial suficiente"
         out.sort(key=lambda item:float(item.get("last_seen") or 0),reverse=True)
-        return out[:200]
+        result=out[:200]
+        with self.db:
+            self.db.execute("""INSERT INTO maps_cache(id,signature,data_json,updated_at)
+                VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET
+                signature=excluded.signature,data_json=excluded.data_json,updated_at=excluded.updated_at""",
+                (signature,json.dumps(result,ensure_ascii=False,separators=(",",":")),time.time()))
+        return result
 
     def learning_report(self):
         # One qualified episode is one observation. Short fragments are excluded
@@ -1249,7 +1297,15 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/episodes": return self._json(200,STORE.list_episodes())
         if path=="/api/current": return self._json(200,STORE.current_vehicle())
         if path=="/api/maps": return self._json(200,STORE.list_maps())
-        if path=="/api/runs": return self._json(200,STORE.list_drive_runs())
+        if path=="/api/runs":
+            query=parse_qs(urlparse(self.path).query)
+            filters={}
+            if "q" in query: filters["q"]=query["q"][0]
+            if "min_duration" in query: filters["min_duration"]=query["min_duration"][0]
+            if "max_duration" in query: filters["max_duration"]=query["max_duration"][0]
+            if "from" in query: filters["from_ts"]=query["from"][0]
+            if "to" in query: filters["to_ts"]=query["to"][0]
+            return self._json(200,STORE.list_drive_runs(filters))
         if path=="/api/run":
             try: run_id=int((parse_qs(urlparse(self.path).query).get("id") or ["0"])[0])
             except Exception: run_id=0
