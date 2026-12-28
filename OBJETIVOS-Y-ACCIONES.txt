@@ -167,3 +167,12 @@ ACTUALIZACIÓN VISUAL — ICONOS DE INSTRUMENTACIÓN Y TRANSICIONES DEL GARAGE
 - Al seleccionar un parámetro en Aprendizaje, la tarjeta elegida permanece visible y se expande; las demás se apartan con desenfoque y transición. Volver a pulsar el parámetro restaura la lista completa.
 - Las animaciones de iconos usan únicamente ámbar. La reducción de movimiento del sistema desactiva las animaciones y transiciones añadidas.
 - Los cambios son de presentación y navegación. No modifican las tablas, telemetría, configuraciones, rutas, mapas ni base SQLite.
+
+
+DISTRIBUCIÓN 0.7.0-ALPHA — INICIO NORMAL Y PRUEBAS AISLADAS
+----------------------------------------------------------
+- El paquete completo debe incluir INICIAR.bat además de los lanzadores de pruebas aisladas.
+- INICIAR.bat utiliza el LOCALAPPDATA normal del usuario y mantiene la base existente en %LOCALAPPDATA%\NFSU2Engineering\engineering.sqlite3.
+- INICIAR-PRUEBAS.bat continúa disponible como alternativa y fuerza la base temporal %TEMP%\NFSU2Engineering-Test-Corregido\NFSU2Engineering.
+- LEEME.txt y PAQUETE-PRUEBAS-0.7.0-ALPHA.md deben indicar explícitamente que INICIAR.bat es la opción de actualización con datos existentes; el reinicio de base sólo afecta la ruta temporal de pruebas.
+- El paquete debe contener ambas opciones para que probar una versión nueva no implique abandonar ni reiniciar el historial real.
