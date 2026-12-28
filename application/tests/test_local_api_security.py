@@ -259,6 +259,36 @@ class LocalApiSecurityTests(unittest.TestCase):
         self.assertEqual(payload["baseline"]["vehicle_key"], vehicle_key)
 
 
+    def test_car_info_updates_are_persisted_without_world_samples_for_dyno(self):
+        car_key = f"dyno-live-{time.time_ns()}"
+        info = {
+            "carKey": car_key, "carModel": "240SX", "name": "240SX",
+            "drivetrain": "RWD", "mass": 1200, "power": 250,
+            "dyno": {"setup": "circuit", "custom": True,
+                     "sliders": {"finalDrive": 0.15, "gears": [0.1, 0.2, 0.3]}},
+        }
+        self.assertEqual(server.STORE.ingest({"carInfo": info, "samples": []}), 0)
+        current = server.STORE.current_vehicle()
+        self.assertTrue(current["detected"])
+        self.assertEqual(current["source"], "car-info")
+        self.assertEqual(current["vehicle_key"], car_key)
+        self.assertAlmostEqual(current["sliders"]["finalDrive"], 0.15)
+        self.assertEqual(
+            server.STORE.db.execute("SELECT COUNT(*) FROM samples").fetchone()[0], 0
+        )
+        self.assertEqual(
+            server.STORE.db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 0
+        )
+
+        changed = {**info, "dyno": {**info["dyno"], "sliders": {
+            "finalDrive": 0.35, "gears": [0.2, 0.3, 0.4]
+        }}}
+        self.assertEqual(server.STORE.ingest({"carInfo": changed, "samples": []}), 0)
+        current = server.STORE.current_vehicle()
+        self.assertEqual(current["source"], "car-info")
+        self.assertAlmostEqual(current["sliders"]["finalDrive"], 0.35)
+        self.assertEqual(current["car_info"]["dyno"]["sliders"]["gears"], [0.2, 0.3, 0.4])
+
     def test_ingest_persists_modloader_spatial_data_on_samples_and_drive_samples(self):
         now = time.time()
         car_key = f"spatial-test-{time.time_ns()}"
