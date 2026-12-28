@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS samples(
  steer REAL, steer_angle_deg REAL, slip_angle_deg REAL, yaw_rate_dps REAL, pitch_rate_dps REAL, roll_rate_dps REAL,
  lat_g REAL, lon_g REAL, front_slip_lat REAL, rear_slip_lat REAL, front_slip_long REAL, rear_slip_long REAL,
  front_grip REAL, rear_grip REAL, front_susp REAL, rear_susp REAL, ground_count INTEGER,
- surface TEXT, wheel_surface_json TEXT NOT NULL DEFAULT '[]', wheel_ground_json TEXT NOT NULL DEFAULT '[]', wet REAL, rain REAL, cover REAL, map TEXT, track INTEGER, area TEXT, camera TEXT,
+ surface TEXT, wheel_surface_json TEXT NOT NULL DEFAULT '[]', wheel_ground_json TEXT NOT NULL DEFAULT '[]', airborne INTEGER NOT NULL DEFAULT 0, wet REAL, rain REAL, cover REAL, map TEXT, track INTEGER, area TEXT, camera TEXT,
  race_kind TEXT, drift_handling TEXT, input_device TEXT, episode_id INTEGER,
  quality_eligible INTEGER NOT NULL DEFAULT 0, quality_reason TEXT NOT NULL DEFAULT 'legacy-no-quality-filter',
  spatial_json TEXT NOT NULL DEFAULT '{}', spatial_keys_json TEXT NOT NULL DEFAULT '[]');
@@ -122,7 +122,7 @@ class Store:
         # Additive-only migrations: preserve all existing sessions, samples and configs.
         migrations = {
             "configs": {"info_json": "TEXT NOT NULL DEFAULT '{}'", "build_hash": "TEXT NOT NULL DEFAULT 'legacy-unknown'", "stance_json": "TEXT NOT NULL DEFAULT '{}'"},
-            "samples": {"quality_eligible": "INTEGER NOT NULL DEFAULT 0", "quality_reason": "TEXT NOT NULL DEFAULT 'legacy-no-quality-filter'", "spatial_json": "TEXT NOT NULL DEFAULT '{}'", "spatial_keys_json": "TEXT NOT NULL DEFAULT '[]'", "wheel_surface_json": "TEXT NOT NULL DEFAULT '[]'", "wheel_ground_json": "TEXT NOT NULL DEFAULT '[]'"},
+            "samples": {"quality_eligible": "INTEGER NOT NULL DEFAULT 0", "quality_reason": "TEXT NOT NULL DEFAULT 'legacy-no-quality-filter'", "spatial_json": "TEXT NOT NULL DEFAULT '{}'", "spatial_keys_json": "TEXT NOT NULL DEFAULT '[]'", "wheel_surface_json": "TEXT NOT NULL DEFAULT '[]'", "wheel_ground_json": "TEXT NOT NULL DEFAULT '[]'", "airborne": "INTEGER NOT NULL DEFAULT 0"},
             "episodes": {"area": "TEXT", "camera": "TEXT", "race_kind": "TEXT", "input_device": "TEXT"},
             "drive_samples": {"feed_probe_json": "TEXT NOT NULL DEFAULT '[]'", "impact": "INTEGER NOT NULL DEFAULT 0"},
         }
@@ -394,8 +394,8 @@ class Store:
                     spatial_payload="{}"
                     spatial_keys=[]
                 spatial_keys_payload=json.dumps([str(key)[:160] for key in spatial_keys[:256]],ensure_ascii=False)
-                cur=self.db.execute("""INSERT INTO samples(session_id,config_id,received_at,game_time,frame,activity,input_mode,speed_kmh,rpm,gear,throttle,brake,handbrake,clutch,steer,steer_angle_deg,slip_angle_deg,yaw_rate_dps,pitch_rate_dps,roll_rate_dps,lat_g,lon_g,front_slip_lat,rear_slip_lat,front_slip_long,rear_slip_long,front_grip,rear_grip,front_susp,rear_susp,ground_count,surface,wheel_surface_json,wheel_ground_json,wet,rain,cover,map,track,area,camera,race_kind,drift_handling,input_device,episode_id,quality_eligible,quality_reason,spatial_json,spatial_keys_json) VALUES("""+",".join(["?"]*49)+")",
-                    (state["session_id"],config_id,sample_at,self._num(s.get("time")),s.get("frame"),activity,input_mode,speed,self._num(s.get("rpm")),s.get("gear"),self._num(s.get("throttle")),self._num(s.get("brake")),self._num(s.get("handbrake")),self._num(s.get("clutch")),self._num(s.get("steer")),steer_deg,slip_deg,yaw_d,math.degrees(self._num(self._arr(ang,1),0)),math.degrees(self._num(self._arr(ang,0),0)),lat_g,lon_g,fsl,rsl,fslo,rslo,fgr,rgr,fsu,rsu,sum(1 for x in ground if x),surface_now,wheel_surface_payload,wheel_ground_payload,self._num(s.get("wet")),self._num(s.get("rain")),self._num(s.get("cover")),s.get("map"),s.get("track"),s.get("area"),s.get("camera"),(s.get("race") or {}).get("kind"),(s.get("drift") or {}).get("handling"),(s.get("input") or {}).get("device"),ep_id,quality_eligible,quality_reason,spatial_payload,spatial_keys_payload))
+                cur=self.db.execute("""INSERT INTO samples(session_id,config_id,received_at,game_time,frame,activity,input_mode,speed_kmh,rpm,gear,throttle,brake,handbrake,clutch,steer,steer_angle_deg,slip_angle_deg,yaw_rate_dps,pitch_rate_dps,roll_rate_dps,lat_g,lon_g,front_slip_lat,rear_slip_lat,front_slip_long,rear_slip_long,front_grip,rear_grip,front_susp,rear_susp,ground_count,airborne,surface,wheel_surface_json,wheel_ground_json,wet,rain,cover,map,track,area,camera,race_kind,drift_handling,input_device,episode_id,quality_eligible,quality_reason,spatial_json,spatial_keys_json) VALUES("""+",".join(["?"]*50)+")",
+                    (state["session_id"],config_id,sample_at,self._num(s.get("time")),s.get("frame"),activity,input_mode,speed,self._num(s.get("rpm")),s.get("gear"),self._num(s.get("throttle")),self._num(s.get("brake")),self._num(s.get("handbrake")),self._num(s.get("clutch")),self._num(s.get("steer")),steer_deg,slip_deg,yaw_d,math.degrees(self._num(self._arr(ang,1),0)),math.degrees(self._num(self._arr(ang,0),0)),lat_g,lon_g,fsl,rsl,fslo,rslo,fgr,rgr,fsu,rsu,sum(1 for x in ground if x),1 if bool(s.get("airborne")) else 0,surface_now,wheel_surface_payload,wheel_ground_payload,self._num(s.get("wet")),self._num(s.get("rain")),self._num(s.get("cover")),s.get("map"),s.get("track"),s.get("area"),s.get("camera"),(s.get("race") or {}).get("kind"),(s.get("drift") or {}).get("handling"),(s.get("input") or {}).get("device"),ep_id,quality_eligible,quality_reason,spatial_payload,spatial_keys_payload))
                 sample_id=cur.lastrowid
                 # A driving run is a continuous trip. It ends only after the car
                 # has remained below 3.5 km/h for 3.5 real seconds.
@@ -694,7 +694,7 @@ class Store:
 
             # Read only persisted U2ML world positions. Keep a bounded preview
             # for the dashboard; full-resolution samples remain in drive_samples.
-            raw=self.db.execute("""SELECT ds.spatial_json,ds.recorded_at,sm.wheel_surface_json,sm.wheel_ground_json
+            raw=self.db.execute("""SELECT ds.spatial_json,ds.recorded_at,sm.wheel_surface_json,sm.wheel_ground_json,sm.airborne
                 FROM drive_samples ds JOIN drive_runs r ON r.id=ds.run_id
                 LEFT JOIN samples sm ON sm.id=ds.sample_id
                 WHERE COALESCE(r.map,'(mapa no identificado)')=?
@@ -710,24 +710,30 @@ class Store:
                     x=self._num(pos[0]); y=self._num(pos[1]); z=self._num(pos[2])
                     if x is None or y is None: continue
                     points.append([x,y])
+                    # Explicit airborne telemetry takes precedence over wheel readings.
+                    if bool(item["airborne"]): continue
                     try: surfaces=json.loads(item["wheel_surface_json"] or "[]")
                     except (TypeError,ValueError): surfaces=[]
                     try: contacts=json.loads(item["wheel_ground_json"] or "[]")
                     except (TypeError,ValueError): contacts=[]
-                    if not isinstance(surfaces,list) or not surfaces: continue
+                    if not isinstance(surfaces,list) or not surfaces or not isinstance(contacts,list): continue
+                    # Only wheels explicitly reporting ground contact contribute.
+                    # Unknown/missing contact is not treated as grounded.
+                    grounded_surfaces=[]
+                    for index,value in enumerate(surfaces[:8]):
+                        if index>=len(contacts) or not bool(contacts[index]): continue
+                        surface=str(value or "unknown").strip()[:80]
+                        if surface.lower() in ("","unknown","none","null","-"): continue
+                        grounded_surfaces.append(surface)
+                    if not grounded_surfaces: continue
                     # Do not invent wheel contact coordinates before validating physical offsets.
                     cx=math.floor(x/2.0); cy=math.floor(y/2.0)
                     cell=terrain.setdefault((cx,cy),{"x":(cx+.5)*2.0,"y":(cy+.5)*2.0,"surface_counts":{},"wheel_observations":0,"sample_count":0,"elevation_sum":0.0,"elevation_count":0,"first_seen":item["recorded_at"],"last_seen":item["recorded_at"]})
-                    seen=0
-                    for index,value in enumerate(surfaces[:8]):
-                        surface=str(value or "unknown").strip()[:80]
-                        if surface.lower() in ("","unknown","none","null","-"): continue
-                        if index<len(contacts) and contacts[index] is False: continue
+                    for surface in grounded_surfaces:
                         cell["surface_counts"][surface]=cell["surface_counts"].get(surface,0)+1
-                        cell["wheel_observations"]+=1; seen+=1
-                    if seen:
-                        cell["sample_count"]+=1; cell["last_seen"]=item["recorded_at"]
-                        if z is not None: cell["elevation_sum"]+=z; cell["elevation_count"]+=1
+                        cell["wheel_observations"]+=1
+                    cell["sample_count"]+=1; cell["last_seen"]=item["recorded_at"]
+                    if z is not None: cell["elevation_sum"]+=z; cell["elevation_count"]+=1
                 except (TypeError,ValueError,json.JSONDecodeError): continue
             d["observed_trace_samples"]=len(points)
             cells=list(terrain.values())
