@@ -481,7 +481,7 @@ class Store:
         if not row:
             raise ValueError("La configuración seleccionada ya no existe.")
         latest=self.db.execute("SELECT config_id,received_at FROM samples ORDER BY received_at DESC LIMIT 1").fetchone()
-        if not latest or int(latest["config_id"])!=int(config_id) or time.time()-float(latest["received_at"])>30:
+        if latest and (int(latest["config_id"])!=int(config_id) or time.time()-float(latest["received_at"])>30):
             raise ValueError("La configuración no es la última lectura activa. Salí del Dyno, volvé al mundo y esperá una lectura reciente antes de guardar el Default.")
         key=(row["vehicle_key"],row["build_hash"],row["profile"])
         existing=self.db.execute("""SELECT * FROM tuning_baselines
