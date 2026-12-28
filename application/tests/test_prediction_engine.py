@@ -29,7 +29,9 @@ def fixture_data():
                     "lat_g": 0.5 + slider * 0.05, "slip_angle_deg": 8 + slider,
                     "front_slip_lat": 0.2, "rear_slip_lat": 0.3,
                     "front_slip_long": 0.1, "rear_slip_long": 0.15,
-                    "roll_rate_dps": 1.0, "pitch_rate_dps": 0.5,
+                    "front_grip": 1.0 + slider * 0.1, "rear_grip": 1.2 + slider * 0.1,
+                    "front_susp": 0.5 + slider * 0.2, "rear_susp": 0.6 + slider * 0.1,
+                    "ground_count": 4, "roll_rate_dps": 1.0, "pitch_rate_dps": 0.5,
                 })
     return configs, samples
 
@@ -79,6 +81,20 @@ class PredictionEngineTests(unittest.TestCase):
                                  {"frontSprings": 0.5, "rearSprings": 0.5})
         self.assertEqual(result["changed_parameters"], ["frontSprings", "rearSprings"])
         self.assertTrue(all(item["combined_status"] == "not_estimated" for item in result["effects"] if item["contributions"]))
+
+
+    def test_suspension_and_grip_feed_metrics_are_estimated_without_fake_units(self):
+        configs, samples = fixture_data()
+        result = predict_effects(configs, samples,
+                                 {"frontSprings": 0.0, "rearSprings": 0.0},
+                                 {"frontSprings": 0.5, "rearSprings": 0.0})
+        suspension = next(item for item in result["effects"] if item["metric"] == "front_suspension_feed")
+        grip = next(item for item in result["effects"] if item["metric"] == "front_grip_feed")
+        self.assertEqual(suspension["unit"], "feed")
+        self.assertEqual(suspension["contributions"][0]["status"], "quantified")
+        self.assertAlmostEqual(suspension["contributions"][0]["delta"], 0.1, places=5)
+        self.assertEqual(grip["unit"], "feed")
+        self.assertEqual(grip["contributions"][0]["status"], "quantified")
 
     def test_ineligible_and_short_episodes_do_not_contribute(self):
         configs, samples = fixture_data()
