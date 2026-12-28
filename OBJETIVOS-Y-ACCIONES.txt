@@ -130,3 +130,15 @@ ESTÉTICA DE APRENDIZAJE — BAHÍA DE TALLER
 - Mantener los porcentajes, cobertura, valores observados y pendientes totalmente legibles y semánticamente intactos. La decoración nunca debe parecer una métrica adicional.
 - Animar la entrada de tarjetas y la expansión de detalles con transiciones breves; respetar prefers-reduced-motion y evitar animaciones continuas que consuman recursos.
 - No incorporar todavía visor 3D ni dependencias gráficas. Evaluar primero esta dirección estética en el dashboard real.
+
+
+INTERFAZ COMPACTA, RECORRIDOS BAJO DEMANDA Y CACHÉ DE MAPAS
+------------------------------------------------------------
+- Reducir alturas, márgenes y rellenos generales para que el dashboard muestre más información útil sin perder legibilidad.
+- Añadir iconos SVG de contorno a la navegación: resumen/cuaderno, episodios/lupa con coche, recorridos/volante, aprendizaje/coche con red neuronal, reglajes/suspensión, banco/instrumental, mapas/globo e historial/monitor.
+- Los iconos usan el lenguaje visual del garaje: línea tenue permanente y un pulso/circuito de luz lento, discreto y no intrusivo. Respetar prefers-reduced-motion.
+- Interacciones permanece disponible en el motor y en sus funciones internas, pero no ocupa un lugar en la navegación habitual.
+- Recorridos muestra por defecto los cinco registros más recientes que superen 30 segundos. El historial ampliado se consulta explícitamente por texto, duración y rango de fechas; no descargar ni renderizar 150 recorridos cada cinco segundos.
+- El reproductor permanece cerrado hasta seleccionar un recorrido. Al abrirse, se expande desde el centro con una transición breve y dibuja la trayectoria antes de presentar los datos de reproducción. Cerrar el reproductor detiene el temporizador.
+- Los mapas y superficies se agregan una vez y se persisten en una tabla de caché SQLite. La clave de invalidez depende de nuevos episodios, muestras espaciales y cambios de metadatos de rutas. Reutilizar el resultado mientras la firma no cambie; la reconstrucción explícita queda disponible desde «Actualizar mapas».
+- La caché es derivada y regenerable: no reemplaza ni modifica telemetría, recorridos, sesiones ni configuraciones originales. La migración es aditiva y no borra datos.
