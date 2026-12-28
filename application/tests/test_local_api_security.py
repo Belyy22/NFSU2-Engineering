@@ -202,7 +202,18 @@ class LocalApiSecurityTests(unittest.TestCase):
     def test_tuning_baseline_replacement_archives_previous_default(self):
         config_id, key = self.create_test_config()
         original = server.STORE.save_tuning_baseline(config_id)
-        replacement_id, _ = self.create_test_config()
+        vehicle_id = server.STORE.db.execute(
+            "SELECT vehicle_id FROM configs WHERE id=?", (config_id,)
+        ).fetchone()["vehicle_id"]
+        with server.STORE.db:
+            replacement_id = server.STORE.db.execute(
+                """INSERT INTO configs(config_hash,vehicle_id,profile,sliders_json,dyno_custom,
+                   build_hash,stance_json,created_at,first_seen,last_seen)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (key + "-replacement-hash", vehicle_id, "circuit",
+                 json.dumps({"frontSprings": 0.25, "rearSprings": -0.25}),
+                 0, "test-build", "{}", 1_800_000_001.0, 1_800_000_001.0, 1_800_000_001.0),
+            ).lastrowid
         replacement = server.STORE.save_tuning_baseline(replacement_id, replace_existing=True)
         self.assertEqual(replacement["id"], original["id"])
         self.assertEqual(replacement["source_config_id"], replacement_id)
