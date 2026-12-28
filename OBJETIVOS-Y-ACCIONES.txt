@@ -58,3 +58,12 @@ CORRECCIÓN DE MAPAS Y CONTACTO CON EL SUELO
 - Si una muestra no tiene ninguna rueda apoyada, no crea ni actualiza celdas de terreno.
 - Mantener intacta la visualización de trayectoria y marcas en «Recorridos».
 - Guardar el indicador airborne por muestra mediante migración aditiva, sin reescribir datos históricos.
+
+
+
+COMPARACIÓN DE REGLAJES DEFAULT VS ACTUAL
+-----------------------------------------
+- La vista de reglajes muestra los parámetros cuyo valor actual difiere del Default confirmado para el mismo vehículo, paquete mecánico y perfil Dyno.
+- Mostrar valores normalizados Default, Actual y delta; no traducirlos a agarre, estabilidad o rendimiento sin un modelo validado.
+- El banco virtual sigue usando Default como origen de toda propuesta; las propuestas no se aplican al juego.
+- No guardar automáticamente un Default: requiere confirmación explícita de que el vehículo está en valores originales de fábrica.
