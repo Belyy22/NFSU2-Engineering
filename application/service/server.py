@@ -1067,8 +1067,34 @@ class Store:
             """,(vehicle_key,)).fetchall()
             scope_fallback=bool(rows)
         if not rows:
-            return {"available":False,"reason":"Todavía no hay episodios válidos suficientes para estudiar reglajes en esta configuración ni en el historial de este vehículo.",
-                    "vehicle_key":vehicle_key,"build_hash":build_hash,"profile":profile,"parameters":[]}
+            diagnostic_args=[]; diagnostic_where=""
+            if vehicle_key:
+                diagnostic_where=" AND v.vehicle_key=?";diagnostic_args=[vehicle_key]
+            diagnostic=self.db.execute("""
+              SELECT COUNT(*) eligible_samples,
+                     COUNT(DISTINCT s.episode_id) candidate_episodes
+              FROM samples s JOIN configs c ON c.id=s.config_id
+              JOIN vehicles v ON v.id=c.vehicle_id
+              WHERE s.quality_eligible=1 AND s.episode_id IS NOT NULL
+            """+diagnostic_where,diagnostic_args).fetchone()
+            qualified_count=self.db.execute("""
+              SELECT COUNT(*) FROM (
+                SELECT s.episode_id,s.config_id
+                FROM samples s JOIN configs c ON c.id=s.config_id
+                JOIN vehicles v ON v.id=c.vehicle_id
+                WHERE s.quality_eligible=1 AND s.episode_id IS NOT NULL
+                  AND s.activity NOT IN ('impact','airborne/contact','stopped')
+            """+diagnostic_where+"""
+                GROUP BY s.episode_id,s.config_id
+                HAVING COUNT(*)>=8 AND MAX(s.received_at)-MIN(s.received_at)>=0.60
+              )
+            """,diagnostic_args).fetchone()[0]
+            return {"available":False,"reason":"No hay episodios aptos en el historial de este vehículo. El diagnóstico indica si faltan muestras elegibles o si los episodios no alcanzan el mínimo de duración/muestras.",
+                    "vehicle_key":vehicle_key,"build_hash":build_hash,"profile":profile,"parameters":[],
+                    "eligible_samples":int(diagnostic["eligible_samples"] or 0),
+                    "candidate_episodes":int(diagnostic["candidate_episodes"] or 0),
+                    "qualified_episodes":int(qualified_count or 0),
+                    "qualification_rule":"Al menos 8 muestras elegibles durante 0,60 segundos por episodio y configuración."}
         selected=rows[0]
         selected_key=(selected["vehicle_key"],selected["build_hash"],selected["profile"])
         parameters={}
