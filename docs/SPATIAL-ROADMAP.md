@@ -88,7 +88,9 @@ El campo `profile` sigue representando el reglaje Dyno activo (por ejemplo, Drif
 - El vector frontal y el vector velocidad se interpolan en el mismo instante, manteniendo la orientación del coche separada de la dirección real de movimiento.
 - Los valores instantáneos del feed se interpolan para que el panel de telemetría corresponda al instante del marcador. La geometría de la ruta sigue usando solo posiciones observadas; la interpolación no persiste datos ni inventa una trayectoria.
 - Si faltan dos o más posiciones válidas, la interfaz informa que no hay geometría suficiente; nunca dibuja una ruta sintética.
-- La vista de mapas puede seguir mostrando la ruta declarada por Revived como referencia de circuito, pero debe distinguirla de las trazas observadas del vehículo.
+- La pestaña Mapas y zonas agrupa también recorridos libres desde `drive_runs`/`drive_samples`, aunque no exista una carrera ni una ruta declarada por Revived.
+- Las tarjetas priorizan trazas XY reales de U2 Mod Loader cuando hay al menos dos posiciones; la ruta declarada por Revived queda como referencia cuando todavía no hay una traza observada.
+- Los mapas agrupan por mapa + pista y reúnen zonas como subdivisiones. El preview de mapa es una vista acumulada; los datos de cada recorrido siguen conservados a resolución completa en su registro independiente.
 
 ## Dependencias y validación
 
