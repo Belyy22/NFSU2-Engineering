@@ -1296,6 +1296,7 @@ class Store:
         return str(target)
 
 STORE=Store()
+_BENCH_DATA_CACHE = {}
 
 class Handler(BaseHTTPRequestHandler):
     server_version=f"NFSU2Engineering/{APP_VERSION}"
@@ -1411,34 +1412,41 @@ class Handler(BaseHTTPRequestHandler):
                 current=STORE.current_vehicle()
                 if not current.get("detected") or not current.get("baseline"):
                     return self._json(409,{"error":"Se necesita un vehículo detectado y un Default confirmado."})
-                config_rows=STORE.db.execute("""SELECT c.id,c.sliders_json
-                    FROM configs c JOIN vehicles v ON v.id=c.vehicle_id
-                    WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
-                    ORDER BY c.last_seen DESC LIMIT 500""",
-                    (current["vehicle_key"],current["build_hash"],current["profile"])).fetchall()
-                sample_rows=STORE.db.execute("""SELECT * FROM (
-                    SELECT s.config_id,s.episode_id,s.received_at,s.activity,s.speed_kmh,
-                           s.throttle,s.brake,s.steer_angle_deg,s.slip_angle_deg,s.yaw_rate_dps,
-                           s.pitch_rate_dps,s.roll_rate_dps,s.lat_g,s.lon_g,
-                           s.front_slip_lat,s.rear_slip_lat,s.front_slip_long,s.rear_slip_long,
-                           s.surface,s.input_device,s.map,s.quality_eligible,
-                           s.quality_reason
-                    FROM samples s JOIN configs c ON c.id=s.config_id
-                    JOIN vehicles v ON v.id=c.vehicle_id
-                    WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
-                      AND s.quality_eligible=1 AND s.episode_id IS NOT NULL
-                      AND s.activity NOT IN ('impact','airborne/contact','stopped')
-                    ORDER BY s.received_at DESC LIMIT 50000
-                ) ORDER BY received_at ASC""",
-                    (current["vehicle_key"],current["build_hash"],current["profile"])).fetchall()
+                cache_key=(current["vehicle_key"],current["build_hash"],current["profile"])
+                cached=_BENCH_DATA_CACHE.get(cache_key)
+                if cached and time.time()-cached["loaded_at"]<5:
+                    config_rows,sample_rows=cached["configs"],cached["samples"]
+                else:
+                    config_rows=STORE.db.execute("""SELECT c.id,c.sliders_json
+                        FROM configs c JOIN vehicles v ON v.id=c.vehicle_id
+                        WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
+                        ORDER BY c.last_seen DESC LIMIT 500""",
+                        cache_key).fetchall()
+                    sample_rows=STORE.db.execute("""SELECT * FROM (
+                        SELECT s.config_id,s.episode_id,s.received_at,s.activity,s.speed_kmh,
+                               s.throttle,s.brake,s.steer_angle_deg,s.slip_angle_deg,s.yaw_rate_dps,
+                               s.pitch_rate_dps,s.roll_rate_dps,s.lat_g,s.lon_g,
+                               s.front_slip_lat,s.rear_slip_lat,s.front_slip_long,s.rear_slip_long,
+                               s.surface,s.input_device,s.map,s.quality_eligible,s.quality_reason
+                        FROM samples s JOIN configs c ON c.id=s.config_id
+                        JOIN vehicles v ON v.id=c.vehicle_id
+                        WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
+                          AND s.quality_eligible=1 AND s.episode_id IS NOT NULL
+                          AND s.activity NOT IN ('impact','airborne/contact','stopped')
+                        ORDER BY s.received_at DESC LIMIT 50000
+                    ) ORDER BY received_at ASC""",cache_key).fetchall()
+                    config_rows=[dict(row) for row in config_rows]
+                    sample_rows=[dict(row) for row in sample_rows]
+                    _BENCH_DATA_CACHE.clear()
+                    _BENCH_DATA_CACHE[cache_key]={"loaded_at":time.time(),"configs":config_rows,"samples":sample_rows}
                 result=predict_effects(
-                    [dict(row) for row in config_rows],
-                    [dict(row) for row in sample_rows],
+                    config_rows,sample_rows,
                     current["baseline"].get("sliders") or {},
                     body["proposed"])
                 result["scope"]={"vehicle_key":current["vehicle_key"],"build_hash":current["build_hash"],
                                  "profile":current["profile"],"baseline_id":current["baseline"].get("id")}
                 result["sample_rows_used"]=len(sample_rows)
+                result["training_cache_seconds"]=5
                 result["truncated"]=len(sample_rows)>=50000
                 return self._json(200,result)
             except Exception as exc:
