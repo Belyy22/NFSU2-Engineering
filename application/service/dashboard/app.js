@@ -140,7 +140,7 @@ function requestBenchPrediction(){
    if(request!==benchPredictionRequest)return;
    renderBenchPredictions(body);
   }catch(error){if(request!==benchPredictionRequest)return;if(host)host.innerHTML='<p class="bench-effect-empty">No se pudo calcular: '+esc(error.message||String(error))+'</p>';}
- },280);
+ },400);
 }
 function renderEffect(){const c=data.current;if(!c?.detected||!selectedParam)return;const baseline=c.baseline;if(!baseline)return;const key=selectedParam,base=valFor(baseline.sliders,key),actual=valFor(actualSliders(),key),p=Number(proposed[key]??base),delta=p-base,info=explainFor(key);
  $('effectTitle').textContent=label(key);$('effectContent').innerHTML=`<div class="delta-card"><span>Default</span><b>${fmt(base,3)}</b><span>Actual</span><b>${fmt(actual,3)}</b><span>Propuesto</span><b class="blue-text">${fmt(p,3)}</b><span>Δ vs Default</span><b class="${Math.abs(delta)<.0001?'':'blue-text'}">${delta>=0?'+':''}${fmt(delta,3)}</b></div><details class="evidence-details"><summary>Detalle del parámetro y efecto mecánico</summary><div class="evidence-block"><span class="evidence-label">PARÁMETRO</span><p>${esc(info.known)}</p></div><div class="evidence-block hypothesis"><span class="evidence-label">HIPÓTESIS MECÁNICA</span><p>${esc(info.possible)}</p></div></details><div id="benchPredictionResults" class="bench-prediction-results"><p class="muted">Preparando comparación…</p></div><p class="micro">Propuesta virtual; no se aplica al juego. Referencia fija: Default confirmado.</p>`;
