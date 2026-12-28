@@ -1,4 +1,4 @@
-## 0.7.1-alpha — mapa, consola y primera comparación de reglajes
+## 0.7.0-alpha — mapa, consola y primera comparación de reglajes
 - Se redujo el desenfoque de la capa de superficies de «Mapas y Zonas» para hacer más legible el rastro sin recuperar los bordes duros.
 - El servicio ahora maneja desconexiones normales del cliente al enviar respuestas HTTP (incluido WinError 10053) sin imprimir trazas; otros errores de E/S siguen reportándose.
 - La vista de reglajes incorpora comparación agrupada Default vs Actual, con valores normalizados y delta. No atribuye mejoras de rendimiento ni inventa predicciones.
