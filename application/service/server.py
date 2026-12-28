@@ -1042,8 +1042,32 @@ class Store:
           LIMIT 2000
         """,args).fetchall()
 
+        scope_fallback=False
+        if not rows and vehicle_key and (build_hash or profile):
+            # A new game build or Dyno profile must not make the learning page
+            # appear empty when this same vehicle already has qualified history.
+            # Keep vehicle identity strict; never mix data from other cars.
+            rows=self.db.execute("""
+              WITH qualified AS (
+                SELECT s.episode_id,s.config_id,COUNT(*) sample_count,
+                       MIN(s.received_at) first_sample,MAX(s.received_at) last_sample
+                FROM samples s
+                WHERE s.quality_eligible=1 AND s.episode_id IS NOT NULL
+                  AND s.activity NOT IN ('impact','airborne/contact','stopped')
+                GROUP BY s.episode_id,s.config_id
+                HAVING COUNT(*)>=8 AND MAX(s.received_at)-MIN(s.received_at)>=0.60
+              )
+              SELECT v.vehicle_key,v.model,v.display_name,c.id config_id,c.build_hash,c.profile,
+                     c.sliders_json,COUNT(DISTINCT q.episode_id) episode_count,
+                     MAX(q.last_sample) last_seen
+              FROM qualified q JOIN configs c ON c.id=q.config_id
+              JOIN vehicles v ON v.id=c.vehicle_id
+              WHERE v.vehicle_key=?
+              GROUP BY c.id ORDER BY last_seen DESC LIMIT 2000
+            """,(vehicle_key,)).fetchall()
+            scope_fallback=bool(rows)
         if not rows:
-            return {"available":False,"reason":"Todavía no hay episodios válidos suficientes para estudiar reglajes en esta configuración.",
+            return {"available":False,"reason":"Todavía no hay episodios válidos suficientes para estudiar reglajes en esta configuración ni en el historial de este vehículo.",
                     "vehicle_key":vehicle_key,"build_hash":build_hash,"profile":profile,"parameters":[]}
         selected=rows[0]
         selected_key=(selected["vehicle_key"],selected["build_hash"],selected["profile"])
@@ -1093,6 +1117,8 @@ class Store:
                 "qualified_episodes":total_episodes,"configurations":config_count,
                 "parameters":output,
                 "coverage_method":"25 reference bins across normalized slider range [-1, 1], based only on configurations with at least one qualified episode",
+                "scope_fallback":scope_fallback,
+                "scope_note":"Se amplió el historial al mismo vehículo porque el paquete mecánico o el perfil actual no tenía episodios aptos." if scope_fallback else None,
                 "confidence_note":"No calibrated parameter-specific prediction model is available yet; confidence is intentionally not represented as a percentage."}
 
     def learning_diagnostics(self):
