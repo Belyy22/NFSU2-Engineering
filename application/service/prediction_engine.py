@@ -81,7 +81,9 @@ def _episode_metrics(rows: list[Mapping[str, Any]]) -> dict[str, float]:
     put("yaw_rate_abs_dps", (abs(v) for v in yaw))
     put("slip_angle_abs_deg", (abs(v) for v in slip))
     put("lateral_g_abs", (abs(v) for v in lat_g))
-    put("yaw_rate_variability_dps", ([ ] if _std(yaw) is None else [_std(yaw)]))
+    yaw_spread = _std(yaw)
+    if yaw_spread is not None:
+        output["yaw_rate_variability_dps"] = yaw_spread
     put("roll_rate_abs_dps", (abs(v) for v in values("roll_rate_dps")))
     put("pitch_rate_abs_dps", (abs(v) for v in values("pitch_rate_dps")))
     put("front_slip_lat_abs", (abs(v) for v in values("front_slip_lat")))
@@ -91,14 +93,18 @@ def _episode_metrics(rows: list[Mapping[str, Any]]) -> dict[str, float]:
 
     response = [
         abs(yaw_value) / abs(steer_value)
-        for yaw_value, steer_value in zip(yaw, steer)
-        if abs(steer_value) >= 3.0
+        for row in rows
+        if (yaw_value := _num(row.get("yaw_rate_dps"))) is not None
+        and (steer_value := _num(row.get("steer_angle_deg"))) is not None
+        and abs(steer_value) >= 3.0
     ]
     put("yaw_response_dps_per_deg", response)
     bite = [
         abs(g_value) / abs(steer_value)
-        for g_value, steer_value in zip(lat_g, steer)
-        if abs(steer_value) >= 3.0
+        for row in rows
+        if (g_value := _num(row.get("lat_g"))) is not None
+        and (steer_value := _num(row.get("steer_angle_deg"))) is not None
+        and abs(steer_value) >= 3.0
     ]
     put("lateral_g_per_steer_deg", bite)
 
@@ -126,10 +132,10 @@ METRIC_META = {
     "lateral_g_abs": ("Aceleración lateral", "g", "mordida"),
     "slip_angle_abs_deg": ("Ángulo de derrape", "°", "derrape"),
     "yaw_rate_variability_dps": ("Variación de guiñada", "°/s", "estabilidad"),
-    "front_slip_lat_abs": ("Deslizamiento lateral delantero", "feed", "tracción"),
-    "rear_slip_lat_abs": ("Deslizamiento lateral trasero", "feed", "tracción"),
-    "front_slip_long_abs": ("Deslizamiento longitudinal delantero", "feed", "tracción"),
-    "rear_slip_long_abs": ("Deslizamiento longitudinal trasero", "feed", "tracción"),
+    "front_slip_lat_abs": ("Deslizamiento lateral delantero", "m/s", "tracción"),
+    "rear_slip_lat_abs": ("Deslizamiento lateral trasero", "m/s", "tracción"),
+    "front_slip_long_abs": ("Deslizamiento longitudinal delantero", "m/s", "tracción"),
+    "rear_slip_long_abs": ("Deslizamiento longitudinal trasero", "m/s", "tracción"),
     "roll_rate_abs_dps": ("Velocidad de balanceo", "°/s", "suspensión"),
     "pitch_rate_abs_dps": ("Velocidad de cabeceo", "°/s", "suspensión"),
     "braking_decel_g": ("Desaceleración al frenar", "g", "frenada"),
@@ -200,6 +206,7 @@ def _paired_slopes(configs: list[dict], outcomes: dict, key: str, metric: str) -
                 if not l or not r or metric not in l["metrics"] or metric not in r["metrics"]:
                     continue
                 pairs.append({
+                    "left_id": left["id"], "right_id": right["id"],
                     "slope": (r["metrics"][metric] - l["metrics"][metric]) / (bv - av),
                     "left_value": av, "right_value": bv,
                     "left_metric": l["metrics"][metric], "right_metric": r["metrics"][metric],
@@ -229,6 +236,9 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
 
     slopes = [item["slope"] for item in pairs]
     slope = median(slopes)
+    unique_pairs = {(min(item["left_id"], item["right_id"]), max(item["left_id"], item["right_id"])) for item in pairs}
+    pair_count = len(unique_pairs)
+    unique_config_ids = {config_id for pair in unique_pairs for config_id in pair}
     raw_delta = slope * delta
     direction_share = sum(1 for value in slopes if value * delta > 0) / len(slopes)
     slope_spread = median([abs(value - slope) for value in slopes])
@@ -240,10 +250,10 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
         nearest = item["left_metric"] if abs(item["left_value"] - base_value) <= abs(item["right_value"] - base_value) else item["right_metric"]
         baseline_metrics.append(nearest)
     baseline_metric = median(baseline_metrics)
-    if direction_share >= .8 and len(pairs) >= 3 and levels >= 3 and relative_spread <= .5:
-        confidence = "alta" if len(pairs) >= 5 and levels >= 4 and relative_spread <= .25 else "media"
+    if direction_share >= .8 and pair_count >= 3 and levels >= 3 and relative_spread <= .5:
+        confidence = "alta" if pair_count >= 5 and len(unique_config_ids) >= 4 and levels >= 4 and relative_spread <= .25 else "media"
         status = "quantified"
-    elif direction_share >= .65:
+    elif direction_share >= .65 and pair_count >= 1:
         confidence = "baja"
         status = "trend"
     else:
@@ -255,7 +265,7 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
         "delta": raw_delta if status == "quantified" else None,
         "percent": percent if status == "quantified" else None,
         "baseline_value": baseline_metric, "confidence": confidence,
-        "pair_count": len(pairs), "independent_episode_count": episode_count,
+        "pair_count": pair_count, "independent_episode_count": episode_count,
         "observed_levels": levels, "direction_consistency": direction_share,
         "relative_slope_spread": relative_spread,
         "reason": "Estimación basada en comparaciones históricas emparejadas; no equivale a una prueba causal controlada.",
