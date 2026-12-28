@@ -106,7 +106,8 @@ class SpatialMapGroupingTests(unittest.TestCase):
         self.assertGreater(road_cell['elevation_alpha'],0.28)
         self.assertEqual(result['terrain_surface_legend']['road'],2)
         self.assertEqual(result['terrain_surface_legend']['sand'],4)
-        self.assertNotIn('dirt', result['terrain_surface_legend'])
+        self.assertFalse(any(c['x']==21.0 and c['y']==21.0 for c in result['terrain_cells']))
+        self.assertFalse(any(c['x']==31.0 and c['y']==31.0 for c in result['terrain_cells']))
 
     def test_areas_are_subdivisions_not_duplicate_map_cards(self):
         maps = self.store.list_maps()
