@@ -152,3 +152,18 @@ INTERFAZ COMPACTA, RECORRIDOS BAJO DEMANDA Y CACHÉ DE MAPAS
 - El reproductor permanece cerrado hasta seleccionar un recorrido. Al abrirse, se expande desde el centro con una transición breve y dibuja la trayectoria antes de presentar los datos de reproducción. Cerrar el reproductor detiene el temporizador.
 - Los mapas y superficies se agregan una vez y se persisten en una tabla de caché SQLite. La clave de invalidez depende de nuevos episodios, muestras espaciales y cambios de metadatos de rutas. Reutilizar el resultado mientras la firma no cambie; la reconstrucción explícita queda disponible desde «Actualizar mapas».
 - La caché es derivada y regenerable: no reemplaza ni modifica telemetría, recorridos, sesiones ni configuraciones originales. La migración es aditiva y no borra datos.
+
+
+
+ACTUALIZACIÓN VISUAL — ICONOS DE INSTRUMENTACIÓN Y TRANSICIONES DEL GARAGE
+----------------------------------------------------------------------------
+
+- Los ocho iconos del launcher se sirven como SVG independientes y se insertan inline para que sus clases de animación compartan el CSS del dashboard.
+- Resumen usa el cuaderno técnico abierto con esquema de chasis, curva de telemetría y lápiz metálico. Episodios usa lupa con automóvil; Recorridos, automóvil y trayectoria; Aprendizaje, red neuronal sobre el vehículo; Reglajes actuales, suspensión en vista X-ray; Banco de pruebas, dinamómetro; Mapas, cartografía nocturna; Historial, rack de registros.
+- Todos los SVG usan namespace SVG válido y gradientes con identificadores únicos. Los ocho conservan una paleta de luz ámbar y el lenguaje de animación compartido: trazado, pulso, destellos y rotación mecánica.
+- El servicio local entrega los SVG con MIME image/svg+xml. Si un icono no carga, el resto del dashboard y la navegación siguen funcionando.
+- El regreso al launcher y la entrada a un módulo intercambian sus pantallas mediante transiciones breves de opacidad, desplazamiento y desenfoque. Se respeta prefers-reduced-motion.
+- El fondo general suma capas CSS de manchas de luz, desgaste geométrico y deriva ambiental lenta. No usa imágenes externas ni bibliotecas gráficas.
+- Al seleccionar un parámetro en Aprendizaje, la tarjeta elegida permanece visible y se expande; las demás se apartan con desenfoque y transición. Volver a pulsar el parámetro restaura la lista completa.
+- Las animaciones de iconos usan únicamente ámbar. La reducción de movimiento del sistema desactiva las animaciones y transiciones añadidas.
+- Los cambios son de presentación y navegación. No modifican las tablas, telemetría, configuraciones, rutas, mapas ni base SQLite.
