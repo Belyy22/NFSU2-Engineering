@@ -569,3 +569,43 @@ body{overflow-x:hidden}
 @media(max-width:720px){#homeLauncher{margin:18px auto 24px;padding:0 14px}.app-main{padding:0 14px 24px}.launcher-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.launcher-card{min-height:164px}.launcher-icon{width:68px;height:68px}.launcher-card>span{font-size:13px}}
 @media(max-width:420px){.launcher-grid{grid-template-columns:1fr 1fr}.launcher-card{min-height:146px;padding:12px 8px}.launcher-icon{width:60px;height:60px}}
 @media(prefers-reduced-motion:reduce){.launcher-card,.launcher-icon,.icon-trace,.view.active,.runs-list-panel,.run-player-opening,.run-player-leaving{animation:none!important;transition:none!important;transform:none!important;filter:none!important}}
+
+
+/* Instrument SVG language — all launcher diagnostics use the same warm amber. */
+.launcher-card>.nfsu2-icon{position:relative;z-index:1;width:86px;height:86px;display:inline-block;overflow:visible;fill:none;filter:drop-shadow(0 0 5px rgba(240,163,74,.2))}
+.nfsu2-icon .anim-trace{stroke-dasharray:45 140;stroke-dashoffset:185;animation:amberTrace 4.8s cubic-bezier(.45,.05,.55,.95) infinite}
+.nfsu2-icon .anim-trace-slow{stroke-dasharray:65 180;stroke-dashoffset:245;animation:amberTraceSlow 6.2s ease-in-out infinite}
+.nfsu2-icon .anim-pulse{animation:amberPulse 3.6s ease-in-out infinite}
+.nfsu2-icon .anim-pulse-delayed{animation:amberPulse 3.6s ease-in-out 1.4s infinite}
+.nfsu2-icon .anim-spark-1{transform-box:fill-box;transform-origin:center;animation:diagnosticSpark 4.2s ease-in-out infinite}
+.nfsu2-icon .anim-spark-2{transform-box:fill-box;transform-origin:center;animation:diagnosticSpark 4.2s ease-in-out 1.4s infinite}
+.nfsu2-icon .anim-spark-3{transform-box:fill-box;transform-origin:center;animation:diagnosticSpark 4.2s ease-in-out 2.8s infinite}
+.nfsu2-icon .anim-spin-slow{transform-box:fill-box;transform-origin:center;animation:mechRotate 8s linear infinite}
+@keyframes amberTrace{0%{stroke-dashoffset:185;opacity:.4}50%{opacity:1}100%{stroke-dashoffset:0;opacity:.4}}
+@keyframes amberTraceSlow{0%{stroke-dashoffset:245;opacity:.35}50%{opacity:.95}100%{stroke-dashoffset:0;opacity:.35}}
+@keyframes amberPulse{0%,100%{opacity:.35}50%{opacity:.95}}
+@keyframes diagnosticSpark{0%,100%{opacity:.25;transform:scale(.92)}40%{opacity:1;transform:scale(1.15)}70%{opacity:.4;transform:scale(1)}}
+@keyframes mechRotate{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+/* Ambient garage wallpaper: layered stains, old workshop light and restrained movement. */
+body{isolation:isolate;background:radial-gradient(ellipse 62% 45% at 50% -8%,rgba(133,91,52,.18),transparent 75%),radial-gradient(ellipse 38% 42% at 2% 58%,rgba(112,72,39,.13),transparent 76%),radial-gradient(ellipse 36% 40% at 98% 78%,rgba(61,112,102,.10),transparent 78%),linear-gradient(155deg,#0c1112 0%,#090e10 48%,#101414 100%)}
+body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;background:repeating-linear-gradient(118deg,transparent 0 58px,rgba(209,180,135,.018) 59px,transparent 60px 118px),repeating-linear-gradient(0deg,transparent 0 79px,rgba(255,255,255,.012) 80px,transparent 81px 160px),radial-gradient(ellipse 360px 180px at 18% 24%,rgba(191,112,55,.075),transparent 75%),radial-gradient(ellipse 420px 220px at 83% 69%,rgba(78,147,135,.065),transparent 78%);background-size:auto,auto,100% 100%,100% 100%;animation:garage-wallpaper-drift 38s ease-in-out infinite alternate}
+body:after{opacity:.12;filter:blur(30px);mix-blend-mode:screen;background:radial-gradient(ellipse 20% 14% at 13% 35%,rgba(205,128,64,.32),transparent 78%),radial-gradient(ellipse 17% 13% at 88% 62%,rgba(191,113,54,.25),transparent 78%),radial-gradient(ellipse 22% 12% at 53% 4%,rgba(168,129,83,.16),transparent 80%);animation:garage-neon-hum 31s ease-in-out infinite alternate}
+@keyframes garage-wallpaper-drift{0%{transform:translate3d(-.25%,0,0);opacity:.36}100%{transform:translate3d(.25%,-.35%,0);opacity:.56}}
+
+/* Deck navigation transitions: the launcher and module exchange places instead of popping. */
+#homeLauncher,#appMain{will-change:opacity,transform,filter}
+.launcher-leaving{animation:deck-exit .34s cubic-bezier(.22,.72,.22,1) both}
+.launcher-entering{animation:deck-enter .42s cubic-bezier(.18,.78,.22,1) both}
+.app-main-entering{animation:deck-enter .42s cubic-bezier(.18,.78,.22,1) both}
+.app-main-leaving{animation:deck-exit .34s cubic-bezier(.22,.72,.22,1) both}
+@keyframes deck-exit{to{opacity:0;transform:translateY(-8px) scale(.985);filter:blur(8px)}}
+@keyframes deck-enter{from{opacity:0;transform:translateY(12px) scale(.985);filter:blur(8px)}to{opacity:1;transform:none;filter:blur(0)}}
+
+/* Learning focus: selecting a parameter clears the surrounding cards from view. */
+#learningCoverageGrid.learning-focus-mode .learning-category:not(:has(.learning-param-shell.expanded)){max-height:0;opacity:0;overflow:hidden;margin:0;padding:0;border-color:transparent;filter:blur(8px);transition:max-height .42s ease,opacity .28s ease,filter .32s ease,margin .32s ease,padding .32s ease}
+#learningCoverageGrid.learning-focus-mode .learning-param-shell:not(.expanded){max-height:0;min-height:0;margin:0;padding:0;opacity:0;overflow:hidden;pointer-events:none;filter:blur(9px);transform:scale(.97);transition:max-height .42s ease,opacity .28s ease,filter .32s ease,transform .32s ease,margin .32s ease,padding .32s ease}
+#learningCoverageGrid.learning-focus-mode .learning-param-shell.expanded{grid-column:1/-1;animation:learning-focus-arrive .42s cubic-bezier(.18,.78,.22,1) both}
+@keyframes learning-focus-arrive{from{opacity:.3;transform:translateY(9px) scale(.985);filter:blur(5px)}to{opacity:1;transform:none;filter:blur(0)}}
+@media(max-width:720px){.launcher-card>.nfsu2-icon{width:76px;height:76px}}
+@media(prefers-reduced-motion:reduce){body:before,.nfsu2-icon .anim-trace,.nfsu2-icon .anim-trace-slow,.nfsu2-icon .anim-pulse,.nfsu2-icon .anim-pulse-delayed,.nfsu2-icon .anim-spark-1,.nfsu2-icon .anim-spark-2,.nfsu2-icon .anim-spark-3,.nfsu2-icon .anim-spin-slow,.launcher-leaving,.launcher-entering,.app-main-entering,.app-main-leaving,#learningCoverageGrid.learning-focus-mode .learning-param-shell{animation:none!important;transition:none!important;transform:none!important;filter:none!important}}
