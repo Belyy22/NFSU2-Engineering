@@ -1,0 +1,16 @@
+PRUEBA AISLADA - NFSU2 ENGINEERING
+
+1. Extrae el ZIP completo del repositorio.
+2. Entra en la carpeta "application".
+3. Ejecuta "INICIAR-PRUEBAS-AISLADAS.bat".
+4. Comprueba que la ruta mostrada sea:
+   %TEMP%\NFSU2Engineering-Test-Corregido\NFSU2Engineering\engineering.sqlite3
+5. Deja abierta la ventana negra.
+6. Abre http://127.0.0.1:8765 en el navegador.
+
+Este lanzador fija LOCALAPPDATA a la carpeta temporal de pruebas.
+No utiliza la base normal de %LOCALAPPDATA%\NFSU2Engineering.
+No reemplaza la extension del navegador ni U2 Mod Loader.
+
+No guardes un Default de fabrica hasta confirmar que el vehiculo
+tiene realmente los valores originales de fabrica.

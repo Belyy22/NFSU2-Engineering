@@ -1,0 +1,86 @@
+NFSU2 ENGINEERING — OBJETIVOS Y REGLAS DE ACCIÓN
+================================================
+
+REGLA OBLIGATORIA DE DISTRIBUCIÓN Y ACTUALIZACIÓN
+-------------------------------------------------
+
+Todas las versiones entregadas deben ser paquetes completos, coherentes y listos para reemplazar íntegramente la instalación anterior.
+
+Procedimiento esperado para el usuario:
+1. Descargar el paquete completo de la nueva versión.
+2. Descomprimirlo.
+3. Reemplazar la carpeta/instalación anterior por la nueva, o sobrescribirla íntegramente cuando la estructura y el destino sean los mismos.
+4. Ejecutar el lanzador incluido y seguir únicamente las instrucciones indispensables que no puedan automatizarse por limitaciones del navegador o del sistema operativo.
+
+Requisitos para cada entrega:
+- Incluir todos los archivos necesarios para que esa versión funcione por sí sola: aplicación, servicio, dashboard, extensiones, complementos, manifiestos, configuración predeterminada, documentación y lanzadores.
+- No exigir que el usuario mezcle archivos de versiones diferentes.
+- No depender de que el usuario recuerde qué archivos individuales debe copiar, editar, mover o conservar.
+- No distribuir parches sueltos como actualización normal. Si por una limitación técnica se necesita un paso manual, explicarlo claramente y reducirlo al mínimo.
+- Mantener una única versión coherente en todos los componentes y reflejarla en VERSION.txt y manifiestos correspondientes.
+- Incluir instrucciones de instalación y actualización dentro del paquete.
+- Antes de reemplazar una instalación, preservar automáticamente los datos del usuario que deban mantenerse, especialmente la base SQLite, configuraciones y credenciales locales cuando corresponda.
+- No borrar ni reiniciar bases de datos automáticamente durante una actualización. Cualquier reinicio de datos debe ser una acción separada, explícita y confirmada.
+- Si una migración de datos es necesaria, realizarla de forma segura y con copia de respaldo previa.
+- Si un componente externo (por ejemplo U2 Mod Loader) requiere integración, entregar su carpeta preparada con los archivos y manifiesto ya integrados siempre que sea técnicamente posible. No trasladar al usuario ediciones manuales evitables.
+- No afirmar que el paquete reemplaza todo si todavía depende de archivos externos no incluidos; declarar esas dependencias y el único paso inevitable.
+
+PRINCIPIO DE TRABAJO
+--------------------
+
+Priorizar menos entregas, más completas y mejor verificadas. Cada actualización debe reducir el trabajo manual del usuario, no aumentarlo. Mantener una distribución limpia, identificable y reproducible. Antes de compartir un paquete, verificar que se puede descomprimir y que contiene todos los componentes esperados.
+
+
+CAPA DE SUPERFICIES Y RELIEVE DEL MAPA
+--------------------------------------
+- Conservar por muestra las lecturas originales de superficie y contacto de cada rueda (wheels.surface y wheels.ground).
+- Acumular observaciones en celdas espaciales U2 Mod Loader. Una nueva pasada actualiza solo celdas observadas; no alterar zonas no recorridas.
+- Carretera/asfalto tiene prioridad de color, conservando conteos secundarios.
+- Atenuar zonas de menor altura relativa, indicando que Z del vehículo es aproximación y no medición directa del suelo.
+- No inventar huellas individuales: separarlas solo al validar orden de arrays y offsets físicos.
+- Migración aditiva que preserve la base histórica.
+
+
+VISUALIZACIÓN Y MARCAS DE IMPACTO
+---------------------------------
+- Agregar control por tarjeta para ampliar/reducir mapas de la lista.
+- Suavizar la capa de superficies quitando bordes, aumentando el radio y aplicando desenfoque leve, preservando diferencias de color.
+- En Recorridos, marcar con X roja las posiciones XYZ de impactos fuertes. No mostrar estas marcas en Mapas y zonas.
+- Persistir la bandera de impacto por muestra con migración aditiva; no reinterpretar registros históricos.
+
+
+
+CORRECCIÓN DE MAPAS Y CONTACTO CON EL SUELO
+--------------------------------------------
+- En «Mapas y Zonas», mostrar exclusivamente la capa de superficies observadas por ruedas; no dibujar una polilínea azul de trayectoria sobre el terreno.
+- No pintar terreno en muestras marcadas explícitamente como airborne.
+- Cada rueda solo aporta su superficie si su correspondiente wheels.ground indica contacto; contacto falso o desconocido no genera observaciones.
+- Si una muestra no tiene ninguna rueda apoyada, no crea ni actualiza celdas de terreno.
+- Mantener intacta la visualización de trayectoria y marcas en «Recorridos».
+- Guardar el indicador airborne por muestra mediante migración aditiva, sin reescribir datos históricos.
+
+
+
+COMPARACIÓN DE REGLAJES DEFAULT VS ACTUAL
+-----------------------------------------
+- La vista de reglajes muestra los parámetros cuyo valor actual difiere del Default confirmado para el mismo vehículo, paquete mecánico y perfil Dyno.
+- Mostrar valores normalizados Default, Actual y delta; no traducirlos a agarre, estabilidad o rendimiento sin un modelo validado.
+- El banco virtual sigue usando Default como origen de toda propuesta; las propuestas no se aplican al juego.
+- No guardar automáticamente un Default: requiere confirmación explícita de que el vehículo está en valores originales de fábrica.
+
+
+
+APRENDIZAJE: INTERFAZ DE COBERTURA Y PROCESAMIENTO BAJO DEMANDA
+-----------------------------------------------------------------
+- La captura e importación de telemetría continúa funcionando continuamente; no depende de que el usuario abra Aprendizaje o Interacciones.
+- La pestaña Aprendizaje presenta cobertura comprensible por parámetro y por vehículo/paquete/perfil, no tablas de miles de grupos técnicos.
+- La cobertura cuenta tramos de la escala normalizada observados en configuraciones que poseen episodios válidos. La discretización actual de 25 tramos es una aproximación visual; no equivale a enumerar todas las posiciones posibles del slider.
+- No contar fotogramas correlacionados como pruebas independientes. La cobertura se deriva de configuraciones asociadas a episodios que superan los filtros mínimos de calidad y duración.
+- Cada parámetro puede abrirse con clic para consultar valores observados, tramos pendientes y evidencia asociada. La selección permanece hasta cerrar el detalle o abrir otro parámetro.
+- Cobertura y confianza de predicción son conceptos distintos. No mostrar un porcentaje de confianza hasta que exista un modelo específico y una calibración/validación suficiente para ese parámetro. En ausencia de modelo, mostrar «Sin modelo validado».
+- El reglaje actual completo permanece en Banco de pruebas / Reglajes actuales; Aprendizaje no duplica esa información.
+- Los contadores de muestras, episodios y filtros son herramientas de diagnóstico de desarrollador, ocultas bajo demanda. No se calculan ni se consultan en cada actualización periódica.
+- Interacciones y Aprendizaje no deben iniciar búsquedas repetidas al refrescar el dashboard. Las consultas de presentación se realizan al abrir la pestaña o mediante una acción explícita.
+- Mapas y Zonas no deben reconstruirse cada cinco segundos; su procesamiento visual se solicita al abrir esa pestaña o al pedir una actualización. La captura espacial continúa sin interrupciones.
+- Mantener las APIs de diagnóstico técnico para desarrollo, pero no bloquear la captura ni la interfaz normal con cálculos completos innecesarios.
+- Nunca reducir, descartar o borrar telemetría original para conseguir una interfaz más rápida. Optimizar consultas, agregaciones, cachés y momento de ejecución.

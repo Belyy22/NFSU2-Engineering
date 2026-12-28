@@ -1,0 +1,1767 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Smart Shifter &amp; Dyno Telemetry</title>
+<script type="application/json" id="nfsu2-widget">
+{
+  "manifestVersion": 1,
+  "id": "revived.smart-shift-dyno",
+  "name": "Smart Shifter & Dyno Telemetry",
+  "version": "1.1.0",
+  "author": "Mecanico & Dev",
+  "description": "HUD y panel de caja sincronizados con el modelo numerico de NFSU2 Engineering: curva lineal del Dyno, BoP y calibracion robusta.",
+  "games": ["ug2"],
+  "layer": "overlay",
+  "feeds": ["car"],
+  "rateHz": 60,
+  "showWhenHudHidden": false,
+  "capabilities": ["interactive", "beep", "storage"],
+  "settings": [
+    { "key": "showShifter", "label": "Mostrar Smart Shifter HUD", "type": "bool", "default": true, "group": "HUD Cambio Optimo" },
+    { "key": "shifterPos", "label": "Posicion del HUD", "type": "select", "default": "bottom-center", "group": "HUD Cambio Optimo",
+      "options": [
+        { "value": "bottom-center", "label": "Abajo centro" },
+        { "value": "top-center", "label": "Arriba centro" },
+        { "value": "bottom-right", "label": "Abajo derecha" },
+        { "value": "top-right", "label": "Arriba derecha" }
+      ]
+    },
+    { "key": "shifterScale", "label": "Escala del HUD", "type": "number", "min": 70, "max": 150, "step": 5, "default": 100, "unit": "%", "display": "slider", "group": "HUD Cambio Optimo" },
+    { "key": "shiftLeadMs", "label": "Anticipacion de aviso", "type": "number", "min": 0, "max": 250, "step": 5, "default": 75, "unit": "ms", "help": "Adelanta el flash/sonido segun subida de RPM", "group": "HUD Cambio Optimo" },
+    { "key": "limiterMarginRpm", "label": "Margen antes del corte", "type": "number", "min": 0, "max": 400, "step": 10, "default": 120, "unit": "RPM", "group": "HUD Cambio Optimo" },
+    { "key": "downshiftGainPct", "label": "Umbral bajar marcha", "type": "number", "min": 2, "max": 25, "step": 1, "default": 6, "unit": "%", "group": "HUD Cambio Optimo" },
+    { "key": "downshiftMinThrottle", "label": "Gas min. para aviso bajar", "type": "number", "min": 10, "max": 90, "step": 5, "default": 30, "unit": "%", "group": "HUD Cambio Optimo" },
+    { "key": "beepEnabled", "label": "Pitido de cambio", "type": "bool", "default": true, "group": "HUD Cambio Optimo" },
+    { "key": "beepFreq", "label": "Frecuencia pitido", "type": "number", "min": 400, "max": 2600, "step": 20, "default": 1180, "unit": "Hz", "showIf": { "key": "beepEnabled", "eq": true }, "group": "HUD Cambio Optimo" },
+    { "key": "beepDownEnabled", "label": "Pitido al bajar marcha", "type": "bool", "default": false, "showIf": { "key": "beepEnabled", "eq": true }, "group": "HUD Cambio Optimo" },
+    { "key": "beepGain", "label": "Volumen pitido", "type": "number", "min": 0.02, "max": 0.45, "step": 0.01, "default": 0.15, "showIf": { "key": "beepEnabled", "eq": true }, "group": "HUD Cambio Optimo" },
+    { "key": "showPanel", "label": "Mostrar Panel Telemetria", "type": "bool", "default": true, "group": "Panel Telemetria y Caja" },
+    { "key": "showToggleChip", "label": "Boton flotante panel", "type": "bool", "default": true, "group": "Panel Telemetria y Caja" },
+    { "key": "powerBandPct", "label": "Banda de potencia optima", "type": "number", "min": 85, "max": 98, "step": 1, "default": 93, "unit": "%", "group": "Panel Telemetria y Caja" },
+    { "key": "useMeasuredRatios", "label": "Priorizar relaciones medidas", "type": "bool", "default": false, "group": "Panel Telemetria y Caja" },
+    { "key": "speedUnit", "label": "Unidad velocidad", "type": "select", "default": "auto", "group": "Panel Telemetria y Caja",
+      "options": [
+        { "value": "auto", "label": "Segun juego" },
+        { "value": "kmh", "label": "km/h" },
+        { "value": "mph", "label": "mph" }
+      ]
+    },
+    { "key": "powerUnit", "label": "Unidad potencia", "type": "select", "default": "hp", "group": "Panel Telemetria y Caja",
+      "options": [
+        { "value": "hp", "label": "HP (bhp)" },
+        { "value": "cv", "label": "CV (PS)" },
+        { "value": "kw", "label": "kW" }
+      ]
+    },
+    { "key": "torqueUnit", "label": "Unidad par", "type": "select", "default": "nm", "group": "Panel Telemetria y Caja",
+      "options": [
+        { "value": "nm", "label": "Nm" },
+        { "value": "lbft", "label": "lb-ft" }
+      ]
+    },
+    { "key": "hideInMenus", "label": "Ocultar panel en menus", "type": "bool", "default": false, "group": "Panel Telemetria y Caja" },
+    { "key": "accentColor", "label": "Color banda optima", "type": "color", "default": "#a6f750", "group": "Colores" },
+    { "key": "shiftColor", "label": "Color subir marcha", "type": "color", "default": "#ff3b5c", "group": "Colores" },
+    { "key": "downColor", "label": "Color bajar marcha", "type": "color", "default": "#ffae34", "group": "Colores" },
+    { "key": "resetCalib", "label": "Calibracion en pista", "type": "button", "buttonLabel": "Limpiar calibracion", "group": "Acciones" }
+  ],
+  "hotkeys": [
+    { "id": "toggle-shifter", "label": "Mostrar/Ocultar Smart Shifter", "default": "Alt+S" },
+    { "id": "toggle-panel", "label": "Mostrar/Ocultar Panel Telemetria", "default": "Alt+T" },
+    { "id": "cycle-tab", "label": "Cambiar pestana del Panel", "default": "Alt+Y" },
+    { "id": "toggle-beep", "label": "Silenciar/Activar pitido", "default": "Alt+Q" }
+  ]
+}
+</script>
+<style>
+  :root {
+    --bg: rgba(11, 14, 19, 0.90); --bg-hud: rgba(10, 12, 16, 0.84);
+    --card: rgba(20, 25, 34, 0.92); --field: rgba(8, 10, 14, 0.88);
+    --line: rgba(255, 255, 255, 0.11); --line-strong: rgba(255, 255, 255, 0.22);
+    --text: #f3f6fa; --muted: #9aa5b5; --accent: #a6f750;
+    --shift: #ff3b5c; --down: #ffae34; --cyan: #58d5ff; --bop: #c38bff; --good: #6be585;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: transparent; pointer-events: none; color: var(--text);
+    font: 500 11.5px/1.35 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-variant-numeric: tabular-nums; user-select: none;
+  }
+  [hidden] { display: none !important; }
+  #shifter-hud {
+    position: fixed; left: 50%; bottom: 24px; width: 316px; padding: 9px 11px 10px;
+    border-radius: 10px; background: var(--bg-hud); border: 1px solid var(--line-strong);
+    box-shadow: 0 8px 26px rgba(0,0,0,0.55); pointer-events: none;
+    transform: translateX(-50%) scale(var(--sh-scale, 1)); transform-origin: center bottom;
+  }
+  #shifter-hud.pos-top-center { top: 20px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%) scale(var(--sh-scale, 1)); transform-origin: center top; }
+  #shifter-hud.pos-bottom-center { bottom: 24px; top: auto; left: 50%; right: auto; transform: translateX(-50%) scale(var(--sh-scale, 1)); transform-origin: center bottom; }
+  #shifter-hud.pos-bottom-right { bottom: 24px; top: auto; right: 20px; left: auto; transform: scale(var(--sh-scale, 1)); transform-origin: right bottom; }
+  #shifter-hud.pos-top-right { top: 20px; bottom: auto; right: 20px; left: auto; transform: scale(var(--sh-scale, 1)); transform-origin: right top; }
+  #shifter-hud.state-shift { border-color: var(--shift); box-shadow: 0 0 24px rgba(255,59,92,0.55), 0 8px 26px rgba(0,0,0,0.6); }
+  #shifter-hud.state-down { border-color: var(--down); box-shadow: 0 0 22px rgba(255,174,52,0.48), 0 8px 26px rgba(0,0,0,0.6); }
+  #shifter-hud.state-band { border-color: rgba(166,247,80,0.55); }
+  .sh-led-row { display: grid; grid-template-columns: repeat(22, 1fr); gap: 3px; height: 11px; margin-bottom: 8px; }
+  .sh-led { border-radius: 2px; background: rgba(255,255,255,0.08); }
+  .sh-led.lit-low { background: #3b82f6; box-shadow: 0 0 5px rgba(59,130,246,0.5); }
+  .sh-led.lit-band { background: var(--accent); box-shadow: 0 0 6px rgba(166,247,80,0.6); }
+  .sh-led.lit-warn { background: var(--down); box-shadow: 0 0 7px rgba(255,174,52,0.7); }
+  .sh-led.lit-shift { background: var(--shift); box-shadow: 0 0 9px rgba(255,59,92,0.85); }
+  .sh-led.flash-off { opacity: 0.25; }
+  .sh-main { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; }
+  .sh-gear-box {
+    height: 46px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; line-height: 1; color: #fff;
+  }
+  #shifter-hud.state-shift .sh-gear-box { background: rgba(255,59,92,0.24); border-color: var(--shift); }
+  #shifter-hud.state-down .sh-gear-box { background: rgba(255,174,52,0.22); border-color: var(--down); color: var(--down); }
+  .sh-center { display: grid; gap: 2px; min-width: 0; }
+  .sh-rpm-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .sh-rpm-val { font-size: 18px; font-weight: 800; line-height: 1.05; }
+  .sh-rpm-opt { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .sh-cue { font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #shifter-hud.state-shift .sh-cue { color: var(--shift); }
+  #shifter-hud.state-down .sh-cue { color: var(--down); }
+  #shifter-hud.state-band .sh-cue { color: var(--accent); }
+  .sh-right { text-align: right; display: grid; gap: 2px; }
+  .sh-spd { font-size: 15px; font-weight: 800; line-height: 1.05; }
+  .sh-spd-unit { font-size: 9.5px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+  .sh-delta { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+  .sh-badges { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; min-height: 14px; }
+  .pill { display: inline-flex; align-items: center; padding: 1px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 700; border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: var(--muted); }
+  .pill.bop { color: var(--bop); border-color: rgba(195,139,255,0.45); background: rgba(195,139,255,0.12); }
+  .pill.nos { color: var(--cyan); border-color: rgba(88,213,255,0.45); background: rgba(88,213,255,0.12); }
+  .pill.warn { color: var(--down); border-color: rgba(255,174,52,0.45); background: rgba(255,174,52,0.12); }
+  .pill.good { color: var(--good); border-color: rgba(107,229,133,0.4); background: rgba(107,229,133,0.10); }
+  .pill.bad { color: var(--shift); border-color: rgba(255,59,92,0.45); background: rgba(255,59,92,0.12); }
+  .pill.dyno { color: var(--accent); border-color: rgba(166,247,80,0.4); background: rgba(166,247,80,0.10); }
+  #toggle-chip { position: fixed; right: 16px; top: 16px; pointer-events: auto; z-index: 5; }
+  #chip-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 7px;
+    background: var(--bg); border: 1px solid var(--line-strong); color: var(--text);
+    font: 700 11px/1 "Segoe UI", Arial, sans-serif; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  #chip-btn:hover { border-color: var(--accent); }
+  .chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .chip-dot.active { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .chip-dot.bop { background: var(--bop); box-shadow: 0 0 6px var(--bop); }
+  #tuning-panel {
+    position: fixed; right: 16px; top: 16px; width: 368px; max-width: calc(100vw - 24px);
+    max-height: min(560px, calc(100vh - 36px)); display: flex; flex-direction: column;
+    background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.6); pointer-events: auto; overflow: hidden; z-index: 6;
+  }
+  .tp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 9px 10px 7px; border-bottom: 1px solid var(--line); background: rgba(16,20,28,0.96); }
+  .tp-title-wrap { min-width: 0; flex: 1; }
+  .tp-car-name { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tp-car-meta { margin-top: 2px; font-size: 10px; color: var(--muted); }
+  .icon-btn {
+    border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: var(--text);
+    border-radius: 5px; width: 24px; height: 24px; display: inline-flex; align-items: center;
+    justify-content: center; font: 700 13px/1 sans-serif; cursor: pointer; flex-shrink: 0;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .tp-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 7px 10px; border-bottom: 1px solid var(--line); background: rgba(14,17,24,0.78); }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; min-width: 0; }
+  .kpi-lbl { font-size: 9px; text-transform: uppercase; color: var(--muted); }
+  .kpi-val { font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi-sub { font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tp-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: rgba(14,17,24,0.9); }
+  .tab-btn { border: 1px solid var(--line); background: rgba(255,255,255,0.04); color: var(--muted); border-radius: 5px; padding: 4px 2px; font: 700 10.5px/1.1 "Segoe UI", Arial, sans-serif; cursor: pointer; }
+  .tab-btn.active { background: rgba(166,247,80,0.14); border-color: rgba(166,247,80,0.55); color: var(--accent); }
+  .tp-body { flex: 1 1 auto; overflow-y: auto; padding: 8px 10px 10px; }
+  .sec-box { background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 7px 8px; margin-bottom: 7px; }
+  .sec-box:last-child { margin-bottom: 0; }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--cyan); }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  th, td { padding: 3px; text-align: right; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-size: 9.2px; color: var(--muted); font-weight: 700; text-transform: uppercase; border-bottom-color: var(--line); }
+  tr:last-child td { border-bottom: none; }
+  tr.row-active { background: rgba(166,247,80,0.11); }
+  tr.row-active td:first-child { color: var(--accent); font-weight: 800; }
+  .tag-ok { color: var(--good); font-weight: 700; }
+  .tag-warn { color: var(--down); font-weight: 700; }
+  .tag-bad { color: var(--shift); font-weight: 700; }
+  .tag-dim { color: var(--muted); font-size: 9.2px; }
+  .advice { font-size: 10.5px; line-height: 1.38; color: #e6ecf5; }
+  .notice { font-size: 10px; padding: 5px 7px; border-radius: 5px; background: rgba(255,174,52,0.12); border: 1px solid rgba(255,174,52,0.4); color: #ffd58c; margin-bottom: 6px; }
+  .graph-switch { display: flex; gap: 4px; margin-bottom: 6px; }
+  .mini-btn { border: 1px solid var(--line); background: rgba(255,255,255,0.05); color: var(--muted); border-radius: 4px; padding: 3px 7px; font: 700 10px/1.1 "Segoe UI", Arial, sans-serif; cursor: pointer; }
+  .mini-btn.active { background: rgba(88,213,255,0.16); border-color: rgba(88,213,255,0.55); color: var(--cyan); }
+  #dyno-canvas { display: block; width: 100%; height: 158px; background: var(--field); border: 1px solid var(--line); border-radius: 6px; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; font-size: 9.5px; color: var(--muted); }
+  .kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 10.5px; }
+  .kv-item { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px solid rgba(255,255,255,0.05); padding: 2px 0; }
+  .kv-k { color: var(--muted); }
+  .kv-v { color: #fff; font-weight: 700; text-align: right; }
+  .upg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px 8px; font-size: 10px; }
+  .upg-row { display: flex; justify-content: space-between; padding: 1px 0; }
+  .upg-u { color: var(--accent); font-weight: 800; }
+  .arr-strip { font-size: 9.5px; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 4px 5px; margin-top: 3px; word-break: break-word; }
+  .wheel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .w-card { background: var(--field); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; font-size: 9.8px; }
+  .w-top { display: flex; justify-content: space-between; font-weight: 800; margin-bottom: 2px; }
+  .empty-state { color: var(--muted); font-size: 11px; padding: 16px 8px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="shifter-hud" class="pos-bottom-center" hidden>
+  <div class="sh-led-row" id="sh-led-bar"></div>
+  <div class="sh-main">
+    <div class="sh-gear-box" id="sh-gear">N</div>
+    <div class="sh-center">
+      <div class="sh-rpm-line">
+        <span class="sh-rpm-val" id="sh-rpm-live">0 RPM</span>
+        <span class="sh-rpm-opt" id="sh-rpm-opt">OPT --</span>
+      </div>
+      <div class="sh-cue" id="sh-cue">ESPERANDO DATOS</div>
+    </div>
+    <div class="sh-right">
+      <div class="sh-spd" id="sh-spd">0</div>
+      <div class="sh-spd-unit" id="sh-spd-unit">KM/H</div>
+      <div class="sh-delta" id="sh-delta">--</div>
+    </div>
+  </div>
+  <div class="sh-badges" id="sh-badges"></div>
+</div>
+<div id="toggle-chip" data-widget-interactive hidden>
+  <button id="chip-btn" type="button">
+    <span class="chip-dot" id="chip-dot"></span>
+    <span id="chip-label">TELEM / CAJA</span>
+  </button>
+</div>
+<aside id="tuning-panel" data-widget-interactive hidden>
+  <div class="tp-head">
+    <div class="tp-title-wrap">
+      <div class="tp-car-name" id="tp-car-name">Sin vehiculo cargado</div>
+      <div class="tp-car-meta" id="tp-car-meta">Esperando car-info...</div>
+    </div>
+    <span class="pill bop" id="tp-bop-pill" hidden>BoP</span>
+    <button class="icon-btn" id="tp-btn-hide" type="button" title="Ocultar panel (Alt+T)">&times;</button>
+  </div>
+  <div class="tp-kpis">
+    <div class="kpi"><div class="kpi-lbl" id="kpi-hp-lbl">Potencia</div><div class="kpi-val" id="kpi-hp">--</div><div class="kpi-sub" id="kpi-hp-sub">@ --</div></div>
+    <div class="kpi"><div class="kpi-lbl">Par max</div><div class="kpi-val" id="kpi-tq">--</div><div class="kpi-sub" id="kpi-tq-sub">@ --</div></div>
+    <div class="kpi"><div class="kpi-lbl">Masa / Rel</div><div class="kpi-val" id="kpi-mass">--</div><div class="kpi-sub" id="kpi-ptw">--</div></div>
+    <div class="kpi"><div class="kpi-lbl">V. max</div><div class="kpi-val" id="kpi-vmax">--</div><div class="kpi-sub" id="kpi-vmax-sub">Sin cal.</div></div>
+  </div>
+  <nav class="tp-tabs">
+    <button class="tab-btn active" type="button" data-tab="gear">Caja</button>
+    <button class="tab-btn" type="button" data-tab="curve">Curva</button>
+    <button class="tab-btn" type="button" data-tab="spec">Auto</button>
+    <button class="tab-btn" type="button" data-tab="live">Vivo</button>
+  </nav>
+  <div class="tp-body">
+    <section id="pane-gear">
+      <div id="gear-empty" class="empty-state">Carga un coche o sal al test dinamico para analizar las relaciones.</div>
+      <div id="gear-content" hidden>
+        <div class="notice" id="gear-cal-alert" hidden></div>
+        <div class="sec-box">
+          <div class="sec-head"><span>Analisis de marchas y caida</span><span id="gear-fd-line" class="tag-dim">FD --</span></div>
+          <table>
+            <thead><tr><th>M</th><th>Rel</th><th>Opt &uarr;</th><th>V &uarr;</th><th>Cae &rarr;</th><th>Ideal / &Delta;</th></tr></thead>
+            <tbody id="gear-tbody"></tbody>
+          </table>
+          <div id="gear-band-info" class="tag-dim" style="margin-top:5px;"></div>
+        </div>
+        <div class="sec-box">
+          <div class="sec-head"><span>Diagnostico para test dinamico</span></div>
+          <div class="advice" id="gear-advice"></div>
+        </div>
+      </div>
+    </section>
+    <section id="pane-curve" hidden>
+      <div class="sec-box">
+        <div class="graph-switch">
+          <button class="mini-btn active" type="button" id="btn-graph-engine">Motor (HP / Par)</button>
+          <button class="mini-btn" type="button" id="btn-graph-wheel">Fuerza en rueda (G1-G6)</button>
+        </div>
+        <canvas id="dyno-canvas" width="330" height="158"></canvas>
+        <div class="legend-row" id="curve-legend"></div>
+      </div>
+      <div class="sec-box">
+        <div class="sec-head"><span>Puntos de curva · car-info (modelo Engineering)</span><span id="curve-src-note" class="tag-dim">GAME --</span></div>
+        <table>
+          <thead><tr><th>RPM</th><th>Par</th><th>Potencia</th><th>BoP</th></tr></thead>
+          <tbody id="curve-points-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="pane-spec" hidden>
+      <div class="sec-box"><div class="sec-head"><span>Especificaciones base</span></div><div class="kv-grid" id="spec-core-grid"></div></div>
+      <div class="sec-box"><div class="sec-head"><span>Balance of Performance (BoP)</span></div><div class="kv-grid" id="spec-bop-grid"></div></div>
+      <div class="sec-box"><div class="sec-head"><span>Mejoras instaladas</span><span id="spec-unique-count" class="tag-dim"></span></div><div class="upg-grid" id="spec-upgrades-grid"></div></div>
+      <div class="sec-box"><div class="sec-head"><span>Sliders activos del Dyno (-1 a +1)</span></div><div id="spec-sliders-box" class="kv-grid"></div></div>
+    </section>
+    <section id="pane-live" hidden>
+      <div class="sec-box"><div class="sec-head"><span>Motor y dinamica en vivo</span></div><div class="kv-grid" id="live-engine-grid"></div></div>
+      <div class="sec-box"><div class="sec-head"><span>Ruedas (slip m/s, grip, frenos)</span></div><div class="wheel-grid" id="live-wheels-grid"></div></div>
+      <div class="sec-box">
+        <div class="sec-head"><span>Calibracion real RPM / Vel</span><button class="mini-btn" type="button" id="btn-reset-cal">Reiniciar</button></div>
+        <table>
+          <thead><tr><th>M</th><th>N</th><th>Spec k</th><th>Real k</th><th>&Delta;%</th></tr></thead>
+          <tbody id="live-cal-tbody"></tbody>
+        </table>
+        <div id="live-cal-note" class="tag-dim" style="margin-top:4px;"></div>
+      </div>
+    </section>
+  </div>
+</aside>
+<script>
+(() => {
+  const api = window.nfsu2Widget;
+  if (!api) return;
+
+  const DEFAULT_CFG = {
+    showShifter: true, shifterPos: 'bottom-center', shifterScale: 100, shiftLeadMs: 75,
+    limiterMarginRpm: 120, downshiftGainPct: 6, downshiftMinThrottle: 30, useNosModel: false,
+    nosBaseTorquePct: 0, beepEnabled: true, beepFreq: 1180, beepDownEnabled: false, beepGain: 0.15,
+    showPanel: true, showToggleChip: true, powerBandPct: 93, useMeasuredRatios: false,
+    speedUnit: 'auto', powerUnit: 'hp', torqueUnit: 'nm', hideInMenus: false,
+    accentColor: '#a6f750', shiftColor: '#ff3b5c', downColor: '#ffae34'
+  };
+  const KV_KEY = 'ssd_state_v1';
+  const LED_COUNT = 22;
+  const MIN_GEAR_SAMPLES = 8;
+  const MIN_CCAR_SAMPLES = 8;
+  const WHEEL_NAMES = ['FL', 'FR', 'RL', 'RR'];
+  const GEAR_COLORS = ['#58d5ff', '#a6f750', '#ffd36e', '#ff9d3b', '#ff6e66', '#c38bff', '#f472b6'];
+  const UPG_KEYS = [
+    ['weight', 'Peso'], ['engine', 'Motor'], ['turbo', 'Turbo'], ['ecu', 'ECU'], ['transmission', 'Caja'],
+    ['nitrous', 'NOS'], ['suspension', 'Susp.'], ['brakes', 'Frenos'], ['tires', 'Gomas'], ['aero', 'Aero']
+  ];
+
+  let cfg = Object.assign({}, DEFAULT_CFG, api.settings || {});
+  let layout = { width: window.innerWidth || 1280, height: window.innerHeight || 720, dpr: 1, rect: [0, 0, 1, 1], menuSafeRect: null, remote: false };
+  let isRemote = false;
+  let saved = { ui: { tab: 'gear', graphMode: 'engine', muted: false }, calibs: {}, carCCar: {}, radii: {} };
+
+  try {
+    const raw = api.getKV(KV_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.ui && typeof parsed.ui === 'object') saved.ui = Object.assign({}, saved.ui, parsed.ui);
+        if (parsed.calibs && typeof parsed.calibs === 'object') saved.calibs = parsed.calibs;
+        if (parsed.carCCar && typeof parsed.carCCar === 'object') saved.carCCar = parsed.carCCar;
+        if (parsed.radii && typeof parsed.radii === 'object') saved.radii = parsed.radii;
+      }
+    }
+  } catch (e) {}
+
+  let ui = {
+    showShifter: typeof saved.ui.showShifter === 'boolean' ? saved.ui.showShifter : Boolean(cfg.showShifter),
+    showPanel: typeof saved.ui.showPanel === 'boolean' ? saved.ui.showPanel : Boolean(cfg.showPanel),
+    tab: ['gear', 'curve', 'spec', 'live'].indexOf(saved.ui.tab) >= 0 ? saved.ui.tab : 'gear',
+    graphMode: saved.ui.graphMode === 'wheel' ? 'wheel' : 'engine',
+    muted: Boolean(saved.ui.muted)
+  };
+
+  function byId(id) { return document.getElementById(id); }
+  const elShifter = byId('shifter-hud');
+  const elLedBar = byId('sh-led-bar');
+  const elShGear = byId('sh-gear');
+  const elShRpmLive = byId('sh-rpm-live');
+  const elShRpmOpt = byId('sh-rpm-opt');
+  const elShCue = byId('sh-cue');
+  const elShSpd = byId('sh-spd');
+  const elShSpdUnit = byId('sh-spd-unit');
+  const elShDelta = byId('sh-delta');
+  const elShBadges = byId('sh-badges');
+  const elChip = byId('toggle-chip');
+  const elChipBtn = byId('chip-btn');
+  const elChipDot = byId('chip-dot');
+  const elChipLabel = byId('chip-label');
+  const elPanel = byId('tuning-panel');
+  const elTpCarName = byId('tp-car-name');
+  const elTpCarMeta = byId('tp-car-meta');
+  const elTpBopPill = byId('tp-bop-pill');
+  const elTpHide = byId('tp-btn-hide');
+  const elKpiHpLbl = byId('kpi-hp-lbl');
+  const elKpiHp = byId('kpi-hp');
+  const elKpiHpSub = byId('kpi-hp-sub');
+  const elKpiTq = byId('kpi-tq');
+  const elKpiTqSub = byId('kpi-tq-sub');
+  const elKpiMass = byId('kpi-mass');
+  const elKpiPtw = byId('kpi-ptw');
+  const elKpiVmax = byId('kpi-vmax');
+  const elKpiVmaxSub = byId('kpi-vmax-sub');
+  const tabBtns = Array.prototype.slice.call(document.querySelectorAll('.tab-btn'));
+  const panes = { gear: byId('pane-gear'), curve: byId('pane-curve'), spec: byId('pane-spec'), live: byId('pane-live') };
+  const elGearEmpty = byId('gear-empty');
+  const elGearContent = byId('gear-content');
+  const elGearCalAlert = byId('gear-cal-alert');
+  const elGearFdLine = byId('gear-fd-line');
+  const elGearTbody = byId('gear-tbody');
+  const elGearBandInfo = byId('gear-band-info');
+  const elGearAdvice = byId('gear-advice');
+  const btnGraphEngine = byId('btn-graph-engine');
+  const btnGraphWheel = byId('btn-graph-wheel');
+  const dynoCanvas = byId('dyno-canvas');
+  const dynoCtx = dynoCanvas.getContext('2d');
+  const elCurveLegend = byId('curve-legend');
+  const elCurveSrcNote = byId('curve-src-note');
+  const elCurvePointsTbody = byId('curve-points-tbody');
+  const elSpecCore = byId('spec-core-grid');
+  const elSpecBop = byId('spec-bop-grid');
+  const elSpecUniqCount = byId('spec-unique-count');
+  const elSpecUpgrades = byId('spec-upgrades-grid');
+  const elSpecSliders = byId('spec-sliders-box');
+  const elLiveEngine = byId('live-engine-grid');
+  const elLiveWheels = byId('live-wheels-grid');
+  const elLiveCalTbody = byId('live-cal-tbody');
+  const elLiveCalNote = byId('live-cal-note');
+  const btnResetCal = byId('btn-reset-cal');
+
+  const ledEls = [];
+  for (let i = 0; i < LED_COUNT; i++) {
+    const ld = document.createElement('div');
+    ld.className = 'sh-led';
+    elLedBar.appendChild(ld);
+    ledEls.push(ld);
+  }
+
+  let latestCarInfo = null;
+  let latestCar = null;
+  let activeModel = null;
+  let activeSig = '';
+  let activeCarId = '';
+  let lastBopKey = '0|1|1|1';
+  let lastLimKey = '0|0|0';
+  let rpmRate = 0;
+  let prevRpm = 0;
+  let prevTime = 0;
+  let upshiftBeepedGear = -99;
+  let lastDownBeepMs = 0;
+  let lastPanelRenderMs = 0;
+  let lastCalSaveMs = 0;
+  let lastRadiusSampleTime = -Infinity;
+  let lastSpeedUiMs = 0;
+  let lastKvDirty = false;
+  let renderedGearK = [];
+  let renderedCCar = 0;
+  let dynoSize = { w: 330, h: 158, dpr: 1 };
+  let flashTick = 0;
+  let lastLiveGearHighlight = -99;
+
+  function mk(t, c, x) {
+    const e = document.createElement(t);
+    if (c) e.className = c;
+    if (x !== undefined && x !== null) e.textContent = String(x);
+    return e;
+  }
+
+  const liveWheelRefs = [];
+  for (let i = 0; i < WHEEL_NAMES.length; i++) {
+    const card = mk('div', 'w-card');
+    const top = mk('div', 'w-top');
+    const sEl = mk('span', 'tag-dim', '--');
+    top.appendChild(mk('span', '', WHEEL_NAMES[i]));
+    top.appendChild(sEl);
+    const l1 = mk('div', '', 'Slip: --');
+    const l2 = mk('div', '', 'Grip: -- | Brk: --');
+    card.appendChild(top);
+    card.appendChild(l1);
+    card.appendChild(l2);
+    elLiveWheels.appendChild(card);
+    liveWheelRefs.push({ surfEl: sEl, l1: l1, l2: l2 });
+  }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function setKv(box, rows) {
+    const out = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const row = mk('div', 'kv-item');
+      row.appendChild(mk('span', 'kv-k', r[0]));
+      row.appendChild(mk('span', r[2] ? 'kv-v ' + r[2] : 'kv-v', r[1]));
+      out.push(row);
+    }
+    box.replaceChildren.apply(box, out);
+  }
+
+  function persistState() {
+    if (isRemote) return;
+    const keys = Object.keys(saved.calibs);
+    if (keys.length > 10) {
+      for (let i = 0; i < keys.length - 10; i++) delete saved.calibs[keys[i]];
+    }
+    const carKeys = Object.keys(saved.carCCar);
+    if (carKeys.length > 10) {
+      for (let i = 0; i < carKeys.length - 10; i++) delete saved.carCCar[carKeys[i]];
+    }
+    saved.ui = { showShifter: ui.showShifter, showPanel: ui.showPanel, tab: ui.tab, graphMode: ui.graphMode, muted: ui.muted };
+    const json = JSON.stringify(saved);
+    if (json.length < api.kvLimit - 16384) api.setKV(KV_KEY, json);
+  }
+
+  function useMph() {
+    if (cfg.speedUnit === 'mph') return true;
+    if (cfg.speedUnit === 'kmh') return false;
+    return Boolean(latestCar && latestCar.units === 'mph');
+  }
+  function fmtSpd(mps) { return Number.isFinite(mps) ? Math.round(Math.max(0, mps) * (useMph() ? 2.236936 : 3.6)) : '--'; }
+  function spdUnit() { return useMph() ? 'MPH' : 'KM/H'; }
+  function powNum(w) { return cfg.powerUnit === 'kw' ? w / 1000 : (cfg.powerUnit === 'cv' ? w / 735.49875 : w / 745.69987); }
+  function powUnit() { return cfg.powerUnit === 'kw' ? 'kW' : (cfg.powerUnit === 'cv' ? 'CV' : 'HP'); }
+  function fmtPow(w) { return Number.isFinite(w) && w > 0 ? powNum(w).toFixed(0) + ' ' + powUnit() : '--'; }
+  function tqUnit() { return cfg.torqueUnit === 'lbft' ? 'lb-ft' : 'Nm'; }
+  function fmtTq(nm) { return Number.isFinite(nm) ? (cfg.torqueUnit === 'lbft' ? nm * 0.73756215 : nm).toFixed(0) + ' ' + tqUnit() : '--'; }
+  function powFromTq(nm, rpm) { return Math.max(0, nm) * (Math.PI * 2 * Math.max(0, rpm) / 60); }
+  function signedFixed(v, d) { const n = Number(v) || 0; return (n >= 0 ? '+' : '') + n.toFixed(d); }
+
+  function getFinalDrive(info) {
+    if (!info || !Array.isArray(info.finalDrive)) return 1;
+    const f = Number(info.finalDrive[0]) || 0;
+    const r = Number(info.finalDrive[1]) || 0;
+    if (info.drivetrain === 'FWD') return f || r || 1;
+    if (info.drivetrain === 'RWD') return r || f || 1;
+    if (f > 0 && r > 0) return (f + r) * 0.5;
+    return f || r || 1;
+  }
+
+  function getCarId(info) {
+    if (!info) return '';
+    return String(info.carKey || info.carModel || 'car');
+  }
+
+  function getSignature(info) {
+    if (!info) return '';
+    const ratios = Array.isArray(info.gearRatios) ? info.gearRatios.slice(0, info.gears || 6) : [];
+    const parts = [];
+    for (let i = 0; i < ratios.length; i++) parts.push((Number(ratios[i]) || 0).toFixed(3));
+    return getCarId(info) + '|' + ratios.length + '|' + parts.join(',') + '|' + getFinalDrive(info).toFixed(3);
+  }
+
+  function ensureCalib(sig) {
+    if (!sig) return null;
+    if (!saved.calibs[sig] || saved.calibs[sig].modelVersion !== 2) {
+      saved.calibs[sig] = { modelVersion: 2, n: [], k: [], cCar: 0, cN: 0, kSamples: [], cSamples: [], lastSampleTime: [] };
+    }
+    const c = saved.calibs[sig];
+    if (!Array.isArray(c.kSamples)) c.kSamples = [];
+    if (!Array.isArray(c.cSamples)) c.cSamples = [];
+    if (!Array.isArray(c.lastSampleTime)) c.lastSampleTime = [];
+    return c;
+  }
+
+  function countCalibratedGears(cal, count) {
+    if (!cal || !Array.isArray(cal.n) || !Array.isArray(cal.k)) return 0;
+    let total = 0;
+    for (let i = 0; i < count; i++) {
+      if ((cal.n[i] || 0) >= MIN_GEAR_SAMPLES && cal.k[i] > 0) total++;
+    }
+    return total;
+  }
+
+  function syncRenderedCalSnapshot(cal) {
+    renderedGearK = [];
+    if (cal && Array.isArray(cal.k)) {
+      for (let i = 0; i < cal.k.length; i++) renderedGearK[i] = cal.k[i] || 0;
+    }
+    renderedCCar = cal && cal.cCar > 0 ? cal.cCar : 0;
+  }
+
+  // El Dyno de NFSU2 Engineering usa interpolacion lineal entre los 9 puntos
+  // originales de car-info.curve. No se generan picos intermedios con splines.
+  function buildCurve(xsRaw, ysRaw) {
+    if (!Array.isArray(xsRaw) || !Array.isArray(ysRaw)) return null;
+    const pairs = [];
+    const len = Math.min(xsRaw.length, ysRaw.length);
+    for (let i = 0; i < len; i++) {
+      const x = Number(xsRaw[i]);
+      const y = Number(ysRaw[i]);
+      if (Number.isFinite(x) && Number.isFinite(y) && x > 0 && y >= 0) pairs.push([x, y]);
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+    const curve = [];
+    for (const p of pairs) {
+      if (!curve.length || p[0] > curve[curve.length - 1][0]) curve.push(p);
+      else curve[curve.length - 1] = p;
+    }
+    return curve.length >= 2 ? curve : null;
+  }
+
+  function evalCurve(curve, rpm) {
+    if (!curve || curve.length < 2 || !Number.isFinite(rpm)) return 0;
+    if (rpm <= curve[0][0]) return curve[0][1];
+    const last = curve[curve.length - 1];
+    if (rpm >= last[0]) return last[1];
+    let lo = 0, hi = curve.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (curve[mid][0] <= rpm) lo = mid; else hi = mid;
+    }
+    const a = curve[lo], b = curve[hi];
+    const t = (rpm - a[0]) / (b[0] - a[0]);
+    return Math.max(0, a[1] + (b[1] - a[1]) * t);
+  }
+
+  function torqueAt(m, rpm, incNos) {
+    if (!m || !m.hasCurve) return 0;
+    return Math.max(0, evalCurve(m.curve, rpm) * m.bopEngine + (incNos ? m.nosExtraNm : 0));
+  }
+
+  function findTransition(m, gA, gB, incNos) {
+    const minR = m.rpmMin;
+    const hardM = m.hardMaxRpm;
+    const safeM = m.safeMaxRpm;
+    const sr = gB / gA;
+    if (!m.hasCurve || !(gA > 0 && gB > 0 && sr < 0.999 && hardM > minR + 200)) {
+      return { crossRpm: safeM, shiftRpm: safeM, reason: 'limit', hasCross: false, dropRpm: Math.max(minR, safeM * sr) };
+    }
+    function diff(r) { return torqueAt(m, r, incNos) * gA - torqueAt(m, r * sr, incNos) * gB; }
+    const start = Math.max(minR + 100, Math.min(m.peakPowRpm * 0.85, hardM - 200));
+    const step = 20;
+    let pR = start;
+    let pD = diff(pR);
+    let cross = null;
+    for (let r = start + step; r <= hardM; r += step) {
+      const d = diff(r);
+      if (pD > 0 && d <= 0) {
+        let lo = pR;
+        let hi = r;
+        for (let it = 0; it < 14; it++) {
+          const mid = (lo + hi) * 0.5;
+          if (diff(mid) > 0) lo = mid;
+          else hi = mid;
+        }
+        cross = (lo + hi) * 0.5;
+        if (cross >= m.peakPowRpm * 0.95) break;
+      }
+      pR = r;
+      pD = d;
+    }
+    if (cross === null && diff(hardM) <= 0 && diff(start) <= 0) {
+      pR = minR;
+      pD = diff(pR);
+      for (let r = minR + step; r <= start; r += step) {
+        const d = diff(r);
+        if (pD > 0 && d <= 0) { cross = (pR + r) * 0.5; break; }
+        pR = r;
+        pD = d;
+      }
+      if (cross === null) cross = Math.max(minR + 200, m.peakPowRpm);
+    }
+    const rawC = cross !== null ? cross : hardM;
+    const shiftR = clamp(Math.min(rawC, safeM), minR + 100, hardM);
+    return { crossRpm: rawC, shiftRpm: shiftR, reason: cross !== null && cross <= safeM ? 'curve' : 'limit', hasCross: cross !== null, dropRpm: shiftR * sr };
+  }
+
+  function getEffRatios(info, cal) {
+    const count = clamp(Number(info.gears) || 0, 0, 8);
+    const spec = [];
+    for (let i = 0; i < count; i++) spec.push(Number(info.gearRatios && info.gearRatios[i]) || 0);
+    if (!cfg.useMeasuredRatios || !cal || !Array.isArray(cal.k) || !cal.cCar) {
+      return { ratios: spec, specRatios: spec, source: 'spec' };
+    }
+    const fd = getFinalDrive(info);
+    const eff = spec.slice();
+    let usedCal = false;
+    for (let i = 0; i < count; i++) {
+      const k = cal.k[i];
+      const n = cal.n[i] || 0;
+      if (k > 0 && n >= 12 && spec[i] > 0) {
+        const specK = (spec[i] * fd) / cal.cCar;
+        if (Math.abs((k - specK) / specK) * 100 > 1.5) {
+          eff[i] = spec[i] * (k / specK);
+          usedCal = true;
+        }
+      }
+    }
+    return { ratios: eff, specRatios: spec, source: usedCal ? 'cal' : 'spec' };
+  }
+
+  function computeMismatch(info, cal) {
+    const count = clamp(Number(info.gears) || 0, 0, 8);
+    const fd = getFinalDrive(info);
+    const out = [];
+    let maxAbs = 0;
+    for (let i = 0; i < count; i++) {
+      const g = Number(info.gearRatios && info.gearRatios[i]) || 0;
+      const k = cal && cal.k ? cal.k[i] : 0;
+      const n = cal && cal.n ? cal.n[i] || 0 : 0;
+      const specK = cal && cal.cCar > 0 && g > 0 ? (g * fd) / cal.cCar : 0;
+      if (specK > 0 && k > 0 && n >= 10) {
+        const dPct = ((k - specK) / specK) * 100;
+        if (Math.abs(dPct) > maxAbs) maxAbs = Math.abs(dPct);
+        out.push({ specK: specK, realK: k, deltaPct: dPct, n: n });
+      } else {
+        out.push({ specK: specK, realK: k || 0, deltaPct: null, n: n });
+      }
+    }
+    return { rows: out, maxAbs: maxAbs };
+  }
+
+  function speedInfoAtRpm(m, gIdx, rpm) {
+    const g = m.ratios[gIdx] || 0;
+    if (!(g > 0 && rpm > 0)) return { mps: 0, src: 'none' };
+    const cal = saved.calibs[activeSig];
+    if (cal && cal.k && cal.k[gIdx] > 0 && (cal.n[gIdx] || 0) >= MIN_GEAR_SAMPLES) {
+      return { mps: rpm / cal.k[gIdx], src: 'gear' };
+    }
+    if (cal && cal.cCar > 0 && (cal.cN || 0) >= MIN_CCAR_SAMPLES) {
+      return { mps: (rpm * cal.cCar) / (g * m.finalDrive), src: 'ccar' };
+    }
+    const carC = saved.carCCar[activeCarId];
+    if (carC && carC.cCar > 0 && (carC.cN || 0) >= MIN_CCAR_SAMPLES) {
+      return { mps: (rpm * carC.cCar) / (g * m.finalDrive), src: 'car' };
+    }
+    return { mps: 0, src: 'none' };
+  }
+
+  function speedAtRpm(m, gIdx, rpm) {
+    const si = speedInfoAtRpm(m, gIdx, rpm);
+    if (si.mps > 0) return si.mps;
+    const g = m.ratios[gIdx] || 0;
+    if (g > 0 && rpm > 0 && m.estCCar > 0) return (rpm * m.estCCar) / (g * m.finalDrive);
+    return 0;
+  }
+
+  function rebuildModel() {
+    if (!latestCarInfo) { activeModel = null; return; }
+    const info = latestCarInfo;
+    const bop = (latestCar && latestCar.bop) || { active: false, engine: 1, mass: 1, nos: 1 };
+    const bopActive = Boolean(bop.active);
+    const bopEngine = bopActive && Number(bop.engine) > 0 ? Number(bop.engine) : 1;
+    const bopMass = bopActive && Number(bop.mass) > 0 ? Number(bop.mass) : 1;
+    const bopNos = bopActive && Number(bop.nos) > 0 ? Number(bop.nos) : 1;
+    activeCarId = getCarId(info);
+    activeSig = getSignature(info);
+    const cal = ensureCalib(activeSig);
+    if (cal && cal.cCar > 0 && (cal.cN || 0) >= MIN_CCAR_SAMPLES && activeCarId) {
+      const prevCar = saved.carCCar[activeCarId];
+      if (!prevCar || cal.cN >= prevCar.cN) {
+        saved.carCCar[activeCarId] = { cCar: cal.cCar, cN: cal.cN };
+      }
+    }
+    const rObj = getEffRatios(info, cal);
+    const fd = getFinalDrive(info);
+    const curve = buildCurve(info.curve && info.curve.rpm, info.curve && info.curve.torque);
+    let hasCurve = false;
+    if (curve) {
+      for (let i = 0; i < curve.length; i++) if (curve[i][1] > 1) hasCurve = true;
+    }
+    const cMin = hasCurve ? curve[0][0] : 800;
+    const cMax = hasCurve ? curve[curve.length - 1][0] : 8000;
+    const carIdle = latestCar && latestCar.rpmIdle > 0 ? latestCar.rpmIdle : cMin;
+    const carRed = latestCar && latestCar.rpmRedline > 0 ? latestCar.rpmRedline : cMax * 0.94;
+    const carMax = latestCar && latestCar.rpmMax > 0 ? latestCar.rpmMax : cMax;
+    const rpmMin = Math.max(400, Math.min(carIdle, cMin));
+    const hardMax = Math.max(rpmMin + 500, hasCurve ? Math.min(carMax, cMax) : carMax);
+    const safeMax = clamp(hardMax - cfg.limiterMarginRpm, rpmMin + 400, hardMax);
+    let peakTqBase = 0;
+    let peakTqRpm = rpmMin;
+    let peakPowWBase = 0;
+    let peakPowRpm = carRed;
+    if (hasCurve) {
+      for (let r = curve[0][0]; r <= curve[curve.length - 1][0]; r += 50) {
+        const t = evalCurve(curve, r);
+        const p = powFromTq(t, r);
+        if (t > peakTqBase) { peakTqBase = t; peakTqRpm = r; }
+        if (p > peakPowWBase) { peakPowWBase = p; peakPowRpm = r; }
+      }
+    }
+    const nosExtraNm = 0; // NOS no se inventa: car-info.curve representa la curva sin nitro.
+    let bandLow = peakPowRpm;
+    let bandHigh = hardMax;
+    if (hasCurve && peakPowWBase > 0) {
+      const thresh = peakPowWBase * (cfg.powerBandPct / 100);
+      let found = false;
+      for (let r = curve[0][0]; r <= curve[curve.length - 1][0]; r += 50) {
+        if (powFromTq(evalCurve(curve, r), r) >= thresh) {
+          if (!found) { bandLow = r; found = true; }
+          bandHigh = r;
+        }
+      }
+    }
+    const idealDropBase = clamp(Math.max(bandLow, peakTqRpm * 0.96), rpmMin + 350, Math.max(rpmMin + 350, peakPowRpm - 350));
+    const lastRatio = rObj.ratios.length > 0 ? rObj.ratios[rObj.ratios.length - 1] : 1;
+    const estCCar = info.topSpeed > 5 && lastRatio > 0 && carRed > 0 ? (info.topSpeed * lastRatio * fd) / carRed : 0;
+
+    const m = {
+      hasCurve: hasCurve, curve: curve, bopActive: bopActive, bopEngine: bopEngine, bopMass: bopMass, bopNos: bopNos,
+      nosExtraNm: 0, rpmMin: rpmMin, rpmIdle: carIdle, rpmRedline: carRed, hardMaxRpm: hardMax, safeMaxRpm: safeMax,
+      peakTqBase: peakTqBase, peakTqEff: peakTqBase * bopEngine, peakTqRpm: peakTqRpm,
+      peakPowWBase: peakPowWBase, peakPowWEff: peakPowWBase * bopEngine, peakPowRpm: peakPowRpm,
+      massBase: Number(info.mass) || 0, massEff: (Number(info.mass) || 0) * bopMass,
+      bandLow: bandLow, bandHigh: bandHigh, idealDropBase: idealDropBase,
+      finalDrive: fd, fdFront: Number(info.finalDrive && info.finalDrive[0]) || fd, fdRear: Number(info.finalDrive && info.finalDrive[1]) || fd,
+      drivetrain: info.drivetrain || 'RWD', rearShare: clamp(Number(info.rearShare) || 0.5, 0, 1),
+      ratios: rObj.ratios, specRatios: rObj.specRatios, ratioSource: rObj.source, estCCar: estCCar,
+      transitions: [], transitionsNos: [], downFloors: [], gearAnalysis: [], worstIdx: -1, avgPullHpPct: 0,
+      speedCalibrated: Boolean(cal && cal.cCar > 0 && cal.cN >= MIN_CCAR_SAMPLES)
+    };
+    const gC = m.ratios.length;
+    for (let i = 0; i < gC - 1; i++) {
+      m.transitions.push(findTransition(m, m.ratios[i], m.ratios[i + 1], false));
+      m.transitionsNos.push(findTransition(m, m.ratios[i], m.ratios[i + 1], true));
+    }
+    for (let i = 0; i < gC; i++) m.downFloors.push(0);
+    for (let i = 1; i < gC; i++) {
+      const prev = m.transitions[i - 1];
+      const gP = m.ratios[i - 1];
+      const gK = m.ratios[i];
+      if (!prev || !(gP > 0 && gK > 0 && gK < gP)) continue;
+      const maxR = Math.min(prev.shiftRpm * 0.96 * (gK / gP), m.safeMaxRpm);
+      const minGain = 1 + cfg.downshiftGainPct / 100;
+      for (let r = maxR; r >= m.rpmMin; r -= 20) {
+        const wC = torqueAt(m, r, false) * gK;
+        const wP = torqueAt(m, r * (gP / gK), false) * gP;
+        if (wC > 1e-3 && wP / wC >= minGain) { m.downFloors[i] = r; break; }
+      }
+    }
+    let worstScore = Infinity;
+    let avgSum = 0;
+    let avgCnt = 0;
+    for (let i = 0; i < gC - 1; i++) {
+      const tr = m.transitions[i];
+      const gA = m.ratios[i];
+      const gB = m.ratios[i + 1];
+      const dropW = hasCurve ? powFromTq(torqueAt(m, tr.dropRpm, false), tr.dropRpm) : 0;
+      const dropPct = m.peakPowWEff > 0 ? (dropW / m.peakPowWEff) * 100 : 0;
+      const nextEnd = i + 1 < gC - 1 ? m.transitions[i + 1].shiftRpm : m.safeMaxRpm;
+      let avgPct = dropPct;
+      if (hasCurve && m.peakPowWEff > 0 && nextEnd > tr.dropRpm + 100) {
+        let sumW = 0;
+        for (let s = 0; s <= 28; s++) {
+          const r = tr.dropRpm + (nextEnd - tr.dropRpm) * (s / 28);
+          sumW += (s === 0 || s === 28 ? 0.5 : 1) * powFromTq(torqueAt(m, r, false), r);
+        }
+        avgPct = ((sumW / 28) / m.peakPowWEff) * 100;
+      }
+      avgSum += avgPct;
+      avgCnt++;
+      const span = m.hardMaxRpm - m.rpmMin;
+      const targetDrop = i === 0 ? clamp(m.idealDropBase - span * 0.045, m.peakTqRpm * 0.90, m.peakPowRpm - 400) : m.idealDropBase;
+      const idealNext = tr.shiftRpm > 0 ? gA * (targetDrop / tr.shiftRpm) : gB;
+      const deltaPct = gB > 0 ? ((idealNext - gB) / gB) * 100 : 0;
+      let st = 'ok';
+      if (deltaPct > 4 && dropPct < cfg.powerBandPct - 0.5) st = 'tall';
+      else if (deltaPct < -4 && tr.dropRpm > m.peakPowRpm - 180) st = 'short';
+      else if (dropPct < cfg.powerBandPct - 3.5) st = 'tall';
+      m.gearAnalysis.push({
+        from: i + 1, to: i + 2, shiftRpm: tr.shiftRpm, reason: tr.reason,
+        dropRpm: tr.dropRpm, dropHpPct: dropPct, targetDrop: targetDrop,
+        idealRatioNext: idealNext, deltaPct: deltaPct, status: st
+      });
+      const sc = dropPct - (st === 'short' ? 6 : 0);
+      if (sc < worstScore) { worstScore = sc; m.worstIdx = i; }
+    }
+    m.avgPullHpPct = avgCnt > 0 ? avgSum / avgCnt : 0;
+    activeModel = m;
+    syncRenderedCalSnapshot(cal);
+  }
+
+  function median(values) {
+    if (!values.length) return 0;
+    const a = values.slice().sort((x, y) => x - y);
+    const mid = a.length >> 1;
+    return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) * 0.5;
+  }
+
+  function robustEstimate(values) {
+    if (!values || values.length < 8) return { value: 0, madPct: Infinity, stable: false };
+    const med = median(values);
+    const deviations = values.map(v => Math.abs(v - med));
+    const mad = median(deviations);
+    const madPct = med > 0 ? (mad / med) * 100 : Infinity;
+    return { value: med, madPct, stable: med > 0 && madPct < 2.5 };
+  }
+
+  function getRadiusCalibration() {
+    const r = saved.radii && activeCarId ? saved.radii[activeCarId] : null;
+    if (!r) return { front: 0, rear: 0, frontN: 0, rearN: 0, frontMad: Infinity, rearMad: Infinity };
+    return { front: Number(r.front) || 0, rear: Number(r.rear) || 0, frontN: Number(r.frontN) || 0, rearN: Number(r.rearN) || 0, frontMad: Number(r.frontMad), rearMad: Number(r.rearMad) };
+  }
+
+  function sampleRadiusCalibration(c) {
+    if (!activeCarId || !c || !c.car || !c.state || !c.state.world || c.state.menu || c.state.paused) return false;
+    if (c.airborne || c.clutch > 0.05 || c.brake > 0.05 || c.handbrake > 0.05 || c.throttle < 0.25 || c.speedFwd < 10) return false;
+    const t = Number(c.time) || 0;
+    if (t - lastRadiusSampleTime < 0.12) return false;
+    const w = c.wheels || {};
+    const spin = Array.isArray(w.spin) ? w.spin : [];
+    const ground = Array.isArray(w.ground) ? w.ground : [true,true,true,true];
+    const slipL = Array.isArray(w.slipLong) ? w.slipLong : [0,0,0,0];
+    const slipT = Array.isArray(w.slipLat) ? w.slipLat : [0,0,0,0];
+    const acc = Array.isArray(c.accel) ? c.accel : [0,0,0];
+    if (Math.abs(acc[1] || 0) > 1.5 || Math.abs(c.steerAngle || 0) > 0.035) return false;
+    const vals = [[],[]];
+    for (let i=0;i<4;i++) {
+      if (!ground[i] || Math.abs(slipL[i] || 0) > 0.5 || Math.abs(slipT[i] || 0) > 0.5) return false;
+      const omega = Math.abs(Number(spin[i]) || 0);
+      if (omega < 10) return false;
+      const radius = c.speedFwd / omega;
+      if (!Number.isFinite(radius) || radius < 0.15 || radius > 0.6) return false;
+      vals[i<2?0:1].push(radius);
+    }
+    if (!vals[0].length || !vals[1].length) return false;
+    lastRadiusSampleTime = t;
+    const carR = saved.radii[activeCarId] || { frontSamples: [], rearSamples: [] };
+    carR.frontSamples = Array.isArray(carR.frontSamples) ? carR.frontSamples : [];
+    carR.rearSamples = Array.isArray(carR.rearSamples) ? carR.rearSamples : [];
+    carR.frontSamples.push(median(vals[0]));
+    carR.rearSamples.push(median(vals[1]));
+    if (carR.frontSamples.length > 50) carR.frontSamples.shift();
+    if (carR.rearSamples.length > 50) carR.rearSamples.shift();
+    const f = robustEstimate(carR.frontSamples);
+    const r = robustEstimate(carR.rearSamples);
+    carR.frontN = carR.frontSamples.length; carR.rearN = carR.rearSamples.length;
+    carR.front = f.stable ? f.value : 0; carR.rear = r.stable ? r.value : 0;
+    carR.frontMad = f.madPct; carR.rearMad = r.madPct;
+    saved.radii[activeCarId] = carR;
+    return true;
+  }
+
+  function wheelForceCoefficient(m, rearShareOverride) {
+    if (!m) return { ready: false, coefficient: 0, label: 'sin modelo' };
+    const r = getRadiusCalibration();
+    const fwd = m.drivetrain === 'FWD';
+    const rwd = m.drivetrain === 'RWD';
+    if (fwd) return r.front > 0 ? { ready:true, coefficient:m.fdFront/r.front, label:'ideal N · radio F calibrado' } : { ready:false, coefficient:0, label:'índice T×rel×FD · sin radio F' };
+    if (rwd) return r.rear > 0 ? { ready:true, coefficient:m.fdRear/r.rear, label:'ideal N · radio R calibrado' } : { ready:false, coefficient:0, label:'índice T×rel×FD · sin radio R' };
+    if (!(r.front > 0 && r.rear > 0)) return { ready:false, coefficient:0, label:'índice T×rel×FD · faltan radios AWD' };
+    const share = clamp(Number.isFinite(rearShareOverride) ? rearShareOverride : m.rearShare,0,1);
+    return { ready:true, coefficient:(1-share)*m.fdFront/r.front + share*m.fdRear/r.rear, label:'ideal N AWD · reparto nominal/dinámico' };
+  }
+
+  function sampleLiveCalib(c) {
+    sampleRadiusCalibration(c);
+    if (!activeModel || !latestCarInfo || !activeSig) return;
+    const g = c.gear;
+    if (g < 1 || g > activeModel.ratios.length) return;
+    if (!c.state || !c.state.world || c.state.menu || c.state.paused || c.airborne || c.clutch > 0.05 || c.brake > 0.05 || c.handbrake > 0.05) return;
+    if (c.throttle < 0.25 || c.speedFwd < 8 || c.rpm < activeModel.rpmIdle + 300) return;
+    const w = c.wheels || {};
+    const sL = Array.isArray(w.slipLong) ? w.slipLong : [0, 0, 0, 0];
+    const sT = Array.isArray(w.slipLat) ? w.slipLat : [0, 0, 0, 0];
+    const gd = Array.isArray(w.ground) ? w.ground : [true, true, true, true];
+    let maxSlip = 0;
+    for (let i = 0; i < 4; i++) {
+      if (!gd[i]) return;
+      maxSlip = Math.max(maxSlip, Math.abs(sL[i] || 0), Math.abs(sT[i] || 0));
+    }
+    if (maxSlip > 0.8) return;
+    const gi = g - 1;
+    const ratio = activeModel.specRatios[gi];
+    if (!(ratio > 0)) return;
+    const kInst = c.rpm / c.speedFwd;
+    const cInst = (c.speedFwd * ratio * activeModel.finalDrive) / c.rpm;
+    if (!Number.isFinite(kInst) || !Number.isFinite(cInst) || kInst < 10 || kInst > 900) return;
+
+    const cal = ensureCalib(activeSig);
+    const nowTime = Number(c.time) || 0;
+    const lastTime = Number(cal.lastSampleTime[gi]) || -Infinity;
+    if (nowTime - lastTime < 0.12) return;
+    cal.lastSampleTime[gi] = nowTime;
+
+    if (!Array.isArray(cal.kSamples[gi])) cal.kSamples[gi] = [];
+    cal.kSamples[gi].push(kInst);
+    if (cal.kSamples[gi].length > 40) cal.kSamples[gi].shift();
+    cal.n[gi] = cal.kSamples[gi].length;
+    const kStat = robustEstimate(cal.kSamples[gi]);
+    cal.k[gi] = kStat.stable ? kStat.value : 0;
+
+    if (!Array.isArray(cal.cSamples)) cal.cSamples = [];
+    cal.cSamples.push(cInst);
+    if (cal.cSamples.length > 60) cal.cSamples.shift();
+    cal.cN = cal.cSamples.length;
+    const cStat = robustEstimate(cal.cSamples);
+    cal.cCar = cStat.stable ? cStat.value : 0;
+
+    if (activeCarId && cal.cCar > 0 && cal.cN >= MIN_CCAR_SAMPLES) {
+      const prevCar = saved.carCCar[activeCarId];
+      if (!prevCar || cal.cN >= Math.min(200, prevCar.cN)) {
+        saved.carCCar[activeCarId] = { cCar: cal.cCar, cN: cal.cN, madPct: cStat.madPct };
+      }
+    }
+
+    const gearJustCal = cal.n[gi] === MIN_GEAR_SAMPLES && cal.k[gi] > 0;
+    const cCarJustCal = cal.cN === MIN_CCAR_SAMPLES && cal.cCar > 0;
+    const reachedRatioCheck = cfg.useMeasuredRatios && cal.n[gi] === 12 && cal.k[gi] > 0;
+    const now = performance.now();
+    let speedShifted = false;
+    const lastK = renderedGearK[gi] || 0;
+    if (cal.k[gi] > 0 && lastK > 0 && Math.abs(cal.k[gi] - lastK) / lastK > 0.002) speedShifted = true;
+    else if (cal.cCar > 0 && renderedCCar > 0 && Math.abs(cal.cCar - renderedCCar) / renderedCCar > 0.002) speedShifted = true;
+
+    if (speedShifted || gearJustCal || cCarJustCal || reachedRatioCheck) {
+      if (now - lastSpeedUiMs > 180) {
+        lastSpeedUiMs = now;
+        rebuildModel();
+        if (ui.showPanel && !elPanel.hidden) {
+          if (ui.tab === 'gear') renderGearTab();
+          else if (ui.tab === 'curve' && ui.graphMode === 'wheel') drawDynoGraph();
+          else if (ui.tab === 'spec') renderSpecTab();
+        }
+        syncRenderedCalSnapshot(cal);
+      }
+    }
+
+    lastKvDirty = true;
+    if (lastKvDirty && (((gearJustCal || cCarJustCal) && now - lastCalSaveMs > 1200) || now - lastCalSaveMs > 4000)) {
+      lastCalSaveMs = now;
+      lastKvDirty = false;
+      persistState();
+    }
+  }
+
+  function updateShifterHud(c) {
+    const ok = ui.showShifter && c && c.car && c.state && c.state.world && !c.state.menu && !c.state.paused &&
+      !c.state.photo && !c.state.drone && !c.state.skate && !c.state.replay && !c.state.cutscene;
+    elShifter.hidden = !ok;
+    if (!ok) return;
+    elShifter.classList.remove('pos-bottom-center', 'pos-top-center', 'pos-bottom-right', 'pos-top-right');
+    elShifter.classList.add('pos-' + cfg.shifterPos);
+    elShifter.style.setProperty('--sh-scale', String((cfg.shifterScale || 100) / 100));
+    const gear = c.gear;
+    elShGear.textContent = gear < 0 ? 'R' : (gear === 0 ? 'N' : String(gear));
+    elShRpmLive.textContent = Math.round(c.rpm || 0) + ' RPM';
+    elShSpd.textContent = String(fmtSpd(c.speed || 0));
+    elShSpdUnit.textContent = spdUnit();
+
+    const m = activeModel;
+    const maxG = m ? m.ratios.length : 6;
+    const rpmMin = m ? m.rpmMin : (c.rpmIdle || 900);
+    const hardMax = m ? m.hardMaxRpm : (c.rpmMax || c.rpmRedline || 8000);
+    const safeMax = m ? m.safeMaxRpm : Math.max(rpmMin + 400, hardMax - cfg.limiterMarginRpm);
+    let maxSlipLong = 0;
+    if (c.wheels && Array.isArray(c.wheels.slipLong)) {
+      for (let i = 0; i < 4; i++) maxSlipLong = Math.max(maxSlipLong, Math.abs(c.wheels.slipLong[i] || 0));
+    }
+    const spinning = maxSlipLong > 3.5;
+    const nosAct = false; // No se aplica un aporte NOS estimado a la curva ni al punto de cambio.
+    const gi = gear - 1;
+    let optR = safeMax;
+    let optReason = 'limit';
+    let isTop = false;
+    let downFloor = 0;
+    let downGain = 0;
+    let canDown = false;
+    if (m && gear >= 1 && gear <= maxG) {
+      if (gi < maxG - 1) {
+        const tr = nosAct ? m.transitionsNos[gi] : m.transitions[gi];
+        if (tr) { optR = tr.shiftRpm; optReason = tr.reason; }
+      } else {
+        isTop = true;
+        optR = hardMax;
+        optReason = 'top';
+      }
+      if (gear >= 2 && m.hasCurve && !c.state.countdown && !c.airborne && c.clutch < 0.25 &&
+          c.throttle >= cfg.downshiftMinThrottle / 100 && c.brake < 0.3 && c.speedFwd > 3) {
+        const pTr = m.transitions[gi - 1];
+        const gP = m.ratios[gi - 1];
+        const gK = m.ratios[gi];
+        downFloor = m.downFloors[gi] || 0;
+        if (pTr && gP > 0 && gK > 0 && gK < gP) {
+          const rDown = c.rpm * (gP / gK);
+          if (rDown <= pTr.shiftRpm * 0.96) {
+            const wC = torqueAt(m, c.rpm, nosAct) * gK;
+            const wP = torqueAt(m, rDown, nosAct) * gP;
+            if (wC > 1e-3) {
+              downGain = ((wP - wC) / wC) * 100;
+              if (downGain >= cfg.downshiftGainPct) canDown = true;
+            }
+          }
+        }
+      }
+    }
+    const leadSec = spinning || c.state.countdown ? 0 : (cfg.shiftLeadMs || 0) / 1000;
+    const trigR = Math.max(rpmMin + 300, optR - clamp(rpmRate, 0, 9000) * leadSec);
+    let mode = 'idle';
+    let cue = 'NEUTRO / ESPERA';
+    let dTxt = '--';
+    if (gear >= 1) {
+      const rem = Math.round(optR - c.rpm);
+      dTxt = isTop ? (rem >= 0 ? '-' + rem + ' MAX' : 'CORTE') : (rem > 0 ? '-' + rem + ' RPM' : '+' + Math.abs(rem) + ' RPM');
+      if (c.state.countdown) { cue = 'SALIDA'; }
+      else if (!isTop && c.rpm >= trigR && c.throttle > 0.1) { mode = 'shift'; cue = nosAct ? 'SUBIR - NOS' : (optReason === 'curve' ? 'SUBIR - CURVA' : 'SUBIR - CORTE'); }
+      else if (canDown) { mode = 'down'; cue = 'BAJAR +' + Math.round(downGain) + '% PAR'; }
+      else if (m && c.rpm >= m.bandLow && c.rpm <= optR) { mode = 'band'; cue = isTop ? 'EN BANDA - TOPE' : 'EN BANDA OPTIMA'; }
+      else if (c.rpm < (downFloor || (m ? m.bandLow : rpmMin + 1000))) { cue = 'BAJO REGIMEN'; }
+      else { cue = 'SUBIENDO...'; }
+    } else if (gear === -1) {
+      cue = 'MARCHA ATRAS';
+    }
+    elShifter.classList.remove('state-shift', 'state-down', 'state-band');
+    if (mode !== 'idle') elShifter.classList.add('state-' + mode);
+    elShRpmOpt.textContent = isTop ? 'MAX ' + Math.round(optR) : (gear >= 1 ? 'OPT ' + Math.round(optR) : 'OPT --');
+    elShCue.textContent = cue;
+    elShDelta.textContent = dTxt;
+
+    const barStart = m ? Math.max(rpmMin, m.bandLow - (optR - m.bandLow) * 1.1) : rpmMin + 1500;
+    const barEnd = Math.max(barStart + 400, optR);
+    const frac = gear >= 1 ? clamp((c.rpm - barStart) / (barEnd - barStart), 0, 1) : 0;
+    const lit = Math.round(frac * LED_COUNT);
+    flashTick = (flashTick + 1) % 8;
+    const fOff = (mode === 'shift' || mode === 'down') && flashTick >= 4;
+    for (let i = 0; i < LED_COUNT; i++) {
+      const ld = ledEls[i];
+      ld.className = 'sh-led';
+      if (mode === 'shift') {
+        ld.classList.add('lit-shift');
+        if (fOff) ld.classList.add('flash-off');
+      } else if (mode === 'down') {
+        if (i < 10 || i >= LED_COUNT - 10) ld.classList.add('lit-warn');
+        if (fOff) ld.classList.add('flash-off');
+      } else if (i < lit) {
+        const p = i / (LED_COUNT - 1);
+        ld.classList.add(p < 0.45 ? 'lit-low' : (p < 0.78 ? 'lit-band' : (p < 0.91 ? 'lit-warn' : 'lit-shift')));
+      }
+    }
+    if (gear !== upshiftBeepedGear && c.rpm < optR - 450) upshiftBeepedGear = -99;
+    if (!isRemote && cfg.beepEnabled && !ui.muted && !c.state.countdown && gear >= 1) {
+      const nowMs = performance.now();
+      if (mode === 'shift' && !isTop && upshiftBeepedGear !== gear) {
+        upshiftBeepedGear = gear;
+        api.beep(cfg.beepFreq, 55, cfg.beepGain, { type: 'square', freqEnd: Math.min(4000, cfg.beepFreq + 260) });
+      } else if (mode === 'down' && cfg.beepDownEnabled && nowMs - lastDownBeepMs > 1200) {
+        lastDownBeepMs = nowMs;
+        api.beep(Math.max(220, Math.round(cfg.beepFreq * 0.48)), 85, cfg.beepGain * 0.8, { type: 'triangle', freqEnd: Math.max(200, Math.round(cfg.beepFreq * 0.34)) });
+      }
+    }
+    const badges = [];
+    if (c.bop && c.bop.active) {
+      badges.push(mk('span', 'pill bop', 'BoP ' + String(c.bop.mode || '').toUpperCase() + ' E x' + Number(c.bop.engine).toFixed(2) + ' M x' + Number(c.bop.mass).toFixed(2)));
+    }
+    if (nosAct) badges.push(mk('span', 'pill nos', 'NOS EST'));
+    if (c.race && c.race.kind === 'dyno') badges.push(mk('span', 'pill dyno', 'DYNO'));
+    if (spinning) badges.push(mk('span', 'pill warn', 'SPIN'));
+    if (m && m.ratioSource === 'cal') badges.push(mk('span', 'pill good', 'CAL'));
+    if (ui.muted) badges.push(mk('span', 'pill bad', 'MUTE'));
+    elShBadges.replaceChildren.apply(elShBadges, badges);
+  }
+
+  function renderHeader() {
+    if (!latestCarInfo || !activeModel) {
+      elTpCarName.textContent = 'Sin vehiculo cargado';
+      elTpCarMeta.textContent = 'Esperando car-info...';
+      elTpBopPill.hidden = true;
+      elKpiHp.textContent = '--'; elKpiHpSub.textContent = '@ --';
+      elKpiTq.textContent = '--'; elKpiTqSub.textContent = '@ --';
+      elKpiMass.textContent = '--'; elKpiPtw.textContent = '--';
+      elKpiVmax.textContent = '--'; elKpiVmaxSub.textContent = 'Sin cal.';
+      elChipDot.className = 'chip-dot';
+      return;
+    }
+    const info = latestCarInfo;
+    const m = activeModel;
+    const setup = info.dyno && info.dyno.setup ? info.dyno.setup.toUpperCase() : '--';
+    elTpCarName.textContent = info.name || info.carModel || 'Vehiculo';
+    elTpCarMeta.textContent = (info.carModel || '') + ' - ' + (info.drivetrain || '--') + ' - ' + m.ratios.length + 'M - ' + setup + (info.dyno && info.dyno.custom ? ' CUSTOM' : '');
+    elTpBopPill.hidden = !m.bopActive;
+    if (m.bopActive) {
+      elTpBopPill.textContent = 'BoP ' + String(latestCar.bop.mode || 'ON').toUpperCase();
+      elChipDot.className = 'chip-dot bop';
+    } else {
+      elChipDot.className = 'chip-dot active';
+    }
+    elKpiHpLbl.textContent = 'Potencia (' + powUnit() + ')';
+    elKpiHp.textContent = fmtPow(m.peakPowWEff);
+    elKpiHpSub.textContent = m.bopActive ? 'Base ' + fmtPow(m.peakPowWBase) + ' @' + Math.round(m.peakPowRpm) : '@ ' + Math.round(m.peakPowRpm) + ' RPM';
+    elKpiTq.textContent = fmtTq(m.peakTqEff);
+    elKpiTqSub.textContent = m.bopActive ? 'Base ' + fmtTq(m.peakTqBase) + ' @' + Math.round(m.peakTqRpm) : '@ ' + Math.round(m.peakTqRpm) + ' RPM';
+    elKpiMass.textContent = m.massEff > 0 ? Math.round(m.massEff) + ' kg' : '--';
+    elKpiPtw.textContent = m.massEff > 0 && m.peakPowWEff > 0 ? (powNum(m.peakPowWEff) / (m.massEff / 1000)).toFixed(0) + ' ' + powUnit() + '/t' : '--';
+
+    const topI = m.ratios.length - 1;
+    const vInfo = topI >= 0 ? speedInfoAtRpm(m, topI, m.hardMaxRpm) : { mps: 0, src: 'none' };
+    const cal = saved.calibs[activeSig];
+    const calCount = countCalibratedGears(cal, m.ratios.length);
+    if (vInfo.mps > 0) {
+      elKpiVmax.textContent = (vInfo.src === 'gear' ? '' : '~') + fmtSpd(vInfo.mps) + ' ' + spdUnit();
+      if (vInfo.src === 'gear') elKpiVmaxSub.textContent = 'Real (' + calCount + '/' + m.ratios.length + 'M)';
+      else if (vInfo.src === 'ccar') elKpiVmaxSub.textContent = 'cCar (' + calCount + '/' + m.ratios.length + 'M)';
+      else elKpiVmaxSub.textContent = 'cCar auto';
+    } else {
+      elKpiVmax.textContent = '--';
+      elKpiVmaxSub.textContent = 'Sin cal.';
+    }
+  }
+
+  function renderGearTab() {
+    if (!latestCarInfo || !activeModel || activeModel.ratios.length === 0) {
+      elGearEmpty.hidden = false;
+      elGearContent.hidden = true;
+      return;
+    }
+    elGearEmpty.hidden = true;
+    elGearContent.hidden = false;
+    const m = activeModel;
+    const info = latestCarInfo;
+    const cal = saved.calibs[activeSig];
+    const fdA = Array.isArray(info.finalDrive) ? info.finalDrive : [m.finalDrive, m.finalDrive];
+    const fdSl = info.dyno && info.dyno.sliders ? info.dyno.sliders.finalDrive : null;
+    elGearFdLine.textContent = 'FD ' + Number(fdA[0] || 0).toFixed(2) + '/' + Number(fdA[1] || 0).toFixed(2) + (fdSl !== null ? ' (sl ' + signedFixed(fdSl, 2) + ')' : '') + (m.ratioSource === 'cal' ? ' CAL' : '');
+    const mis = computeMismatch(info, cal);
+    if (mis.maxAbs > 1.5) {
+      elGearCalAlert.hidden = false;
+      elGearCalAlert.textContent = 'Desfase detectado en pista (' + mis.maxAbs.toFixed(1) + '%) entre car-info y RPM/vel real. Revisa la pestana Vivo o activa Priorizar relaciones medidas en F9.';
+    } else if (!m.hasCurve) {
+      elGearCalAlert.hidden = false;
+      elGearCalAlert.textContent = 'Sin curva de par valida en car-info. El Smart Shifter usa el limitador.';
+    } else {
+      elGearCalAlert.hidden = true;
+    }
+    const rows = [];
+    const curG = latestCar ? latestCar.gear : 0;
+    const gSl = info.dyno && info.dyno.sliders && Array.isArray(info.dyno.sliders.gears) ? info.dyno.sliders.gears : [];
+    for (let i = 0; i < m.ratios.length; i++) {
+      const tr = document.createElement('tr');
+      if (curG === i + 1) tr.className = 'row-active';
+      const relCell = mk('td');
+      relCell.appendChild(document.createTextNode(m.ratios[i].toFixed(2)));
+      if (gSl[i] !== undefined) relCell.appendChild(mk('div', 'tag-dim', signedFixed(gSl[i], 2)));
+      if (i < m.ratios.length - 1) {
+        const ga = m.gearAnalysis[i];
+        const vInfo = speedInfoAtRpm(m, i, ga.shiftRpm);
+        const vCell = vInfo.mps > 0
+          ? mk('td', vInfo.src === 'gear' ? '' : 'tag-dim', (vInfo.src === 'gear' ? '' : '~') + fmtSpd(vInfo.mps))
+          : mk('td', 'tag-dim', '--');
+        const optCell = mk('td', ga.reason === 'curve' ? 'tag-ok' : '', Math.round(ga.shiftRpm) + ' ' + (ga.reason === 'curve' ? 'C' : 'L'));
+        const dropCell = mk('td');
+        dropCell.appendChild(document.createTextNode(String(Math.round(ga.dropRpm))));
+        dropCell.appendChild(mk('div', ga.dropHpPct < cfg.powerBandPct - 1.5 ? 'tag-warn' : 'tag-dim', ga.dropHpPct.toFixed(0) + '% HP'));
+        const recCell = mk('td');
+        if (ga.status === 'ok') {
+          recCell.appendChild(mk('span', 'tag-ok', 'OK'));
+          recCell.appendChild(mk('div', 'tag-dim', '~' + Math.round(ga.targetDrop)));
+        } else if (ga.status === 'tall') {
+          recCell.appendChild(mk('span', 'tag-warn', '+' + ga.deltaPct.toFixed(0) + '%'));
+          recCell.appendChild(mk('div', 'tag-dim', '->' + ga.idealRatioNext.toFixed(2) + ' (' + Math.round(ga.targetDrop) + ')'));
+        } else {
+          recCell.appendChild(mk('span', 'tag-bad', ga.deltaPct.toFixed(0) + '%'));
+          recCell.appendChild(mk('div', 'tag-dim', '->' + ga.idealRatioNext.toFixed(2) + ' (' + Math.round(ga.targetDrop) + ')'));
+        }
+        tr.appendChild(mk('td', '', (i + 1) + 'a'));
+        tr.appendChild(relCell);
+        tr.appendChild(optCell);
+        tr.appendChild(vCell);
+        tr.appendChild(dropCell);
+        tr.appendChild(recCell);
+      } else {
+        const vMaxInfo = speedInfoAtRpm(m, i, m.hardMaxRpm);
+        const vMaxCell = vMaxInfo.mps > 0
+          ? mk('td', vMaxInfo.src === 'gear' ? '' : 'tag-dim', (vMaxInfo.src === 'gear' ? '' : '~') + fmtSpd(vMaxInfo.mps))
+          : mk('td', 'tag-dim', '--');
+        tr.appendChild(mk('td', '', (i + 1) + 'a'));
+        tr.appendChild(relCell);
+        tr.appendChild(mk('td', 'tag-dim', String(Math.round(m.hardMaxRpm))));
+        tr.appendChild(vMaxCell);
+        tr.appendChild(mk('td', 'tag-dim', m.downFloors[i] > 0 ? 'Bajar ' + Math.round(m.downFloors[i]) : 'MAX'));
+        tr.appendChild(mk('td', 'tag-dim', 'Tope'));
+      }
+      rows.push(tr);
+    }
+    elGearTbody.replaceChildren.apply(elGearTbody, rows);
+
+    const calGears = countCalibratedGears(cal, m.ratios.length);
+    const carC = saved.carCCar[activeCarId];
+    const calNote = calGears === m.ratios.length
+      ? 'Vel. real (' + calGears + '/' + m.ratios.length + 'M)'
+      : (calGears > 0 || (carC && carC.cN >= MIN_CCAR_SAMPLES)
+        ? 'Vel. ' + calGears + '/' + m.ratios.length + 'M (~ = cCar)'
+        : 'Sin cal. vel.');
+    elGearBandInfo.textContent = 'Banda >=' + cfg.powerBandPct + '% HP: ' + Math.round(m.bandLow) + '-' + Math.round(m.bandHigh) + ' RPM | Media: ' + m.avgPullHpPct.toFixed(1) + '% | ' + calNote + ' | C=curva, L=corte.';
+
+    if (m.worstIdx >= 0 && m.gearAnalysis[m.worstIdx]) {
+      const w = m.gearAnalysis[m.worstIdx];
+      if (w.status === 'tall') {
+        elGearAdvice.textContent = 'Mayor perdida en ' + w.from + 'a->' + w.to + 'a: cambiando a ' + Math.round(w.shiftRpm) + ' caes a ' + Math.round(w.dropRpm) + ' RPM (' + w.dropHpPct.toFixed(0) + '% HP). Ideal: ~' + Math.round(w.targetDrop) + '. Acorta ' + w.to + 'a (+' + Math.abs(w.deltaPct).toFixed(0) + '%, hacia ' + w.idealRatioNext.toFixed(2) + ')' + (w.from === 1 ? ' o alarga un poco 1a.' : '.');
+      } else if (w.status === 'short') {
+        elGearAdvice.textContent = w.from + 'a->' + w.to + 'a queda muy cerrada: cae en ' + Math.round(w.dropRpm) + ' RPM (' + w.dropHpPct.toFixed(0) + '% HP). Alarga ' + w.to + 'a (' + w.deltaPct.toFixed(0) + '%, hacia ' + w.idealRatioNext.toFixed(2) + ').';
+      } else {
+        elGearAdvice.textContent = 'Escalonado equilibrado (pot. media ' + m.avgPullHpPct.toFixed(1) + '%). Ajusta el Final Drive para cuadrar velocidad maxima de la pista.';
+      }
+    } else {
+      elGearAdvice.textContent = 'Ajusta Final Drive y marchas en el test dinamico; los calculos se actualizan automaticamente.';
+    }
+    lastLiveGearHighlight = curG;
+  }
+
+  function renderCurveTable() {
+    if (!latestCarInfo || !activeModel || !latestCarInfo.curve) {
+      elCurvePointsTbody.replaceChildren();
+      return;
+    }
+    const rA = latestCarInfo.curve.rpm || [];
+    const tA = latestCarInfo.curve.torque || [];
+    const m = activeModel;
+    const nodes = [];
+    for (let i = 0; i < Math.min(rA.length, tA.length); i++) {
+      const r = Number(rA[i]) || 0;
+      const t = Number(tA[i]) || 0;
+      const tr = document.createElement('tr');
+      tr.appendChild(mk('td', '', Math.round(r)));
+      tr.appendChild(mk('td', '', fmtTq(t * m.bopEngine)));
+      tr.appendChild(mk('td', '', fmtPow(powFromTq(t * m.bopEngine, r))));
+      tr.appendChild(mk('td', 'tag-dim', m.bopActive ? 'x' + m.bopEngine.toFixed(2) : '1.00'));
+      nodes.push(tr);
+    }
+    elCurvePointsTbody.replaceChildren.apply(elCurvePointsTbody, nodes);
+    const repW = Number(latestCarInfo.power) || 0;
+    const spW = m.peakPowWBase || 0;
+    elCurveSrcNote.textContent = repW > 0 ? 'GAME: ' + fmtPow(repW) + (spW > 0 ? ' | Pico curva: ' + fmtPow(spW) + ' | Δ ' + signedFixed(((spW - repW) / repW) * 100, 1) + '%' : '') : 'GAME: --';
+  }
+
+  function syncDynoCanvas() {
+    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+    const w = Math.max(1, Math.round(dynoCanvas.clientWidth || 330));
+    const h = Math.max(1, Math.round(dynoCanvas.clientHeight || 158));
+    if (dynoCanvas.width !== Math.round(w * dpr) || dynoCanvas.height !== Math.round(h * dpr)) {
+      dynoCanvas.width = Math.round(w * dpr);
+      dynoCanvas.height = Math.round(h * dpr);
+    }
+    dynoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dynoSize = { w: w, h: h, dpr: dpr };
+  }
+
+  function drawDynoGraph() {
+    if (ui.tab !== 'curve' || !ui.showPanel || elPanel.hidden) return;
+    const w = dynoSize.w;
+    const h = dynoSize.h;
+    const ctx = dynoCtx;
+    ctx.setTransform(dynoSize.dpr, 0, 0, dynoSize.dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!activeModel || !activeModel.hasCurve) {
+      ctx.fillStyle = '#9aa5b5'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Sin curva dyno disponible', w / 2, h / 2);
+      elCurveLegend.replaceChildren();
+      return;
+    }
+    const m = activeModel;
+    const padL = 32; const padR = 10; const padT = 12; const padB = 20;
+    const pw = w - padL - padR; const ph = h - padT - padB;
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (ph * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+    }
+    if (ui.graphMode === 'engine') {
+      const xMin = m.curve[0][0];
+      const xMax = m.curve[m.curve.length - 1][0];
+      function xOf(r) { return padL + ((r - xMin) / Math.max(1, xMax - xMin)) * pw; }
+      const maxP = Math.max(10, powNum(m.peakPowWBase * Math.max(1, m.bopEngine)) * 1.12);
+      const tScale = cfg.torqueUnit === 'lbft' ? 0.73756215 : 1;
+      const maxT = Math.max(10, m.peakTqBase * Math.max(1, m.bopEngine) * tScale * 1.12);
+      function yP(watts) { return padT + ph - (powNum(watts) / maxP) * ph; }
+      function yT(nm) { return padT + ph - ((nm * tScale) / maxT) * ph; }
+      ctx.fillStyle = 'rgba(166,247,80,0.09)';
+      ctx.fillRect(xOf(m.bandLow), padT, Math.max(1, xOf(m.bandHigh) - xOf(m.bandLow)), ph);
+      if (m.bopActive) {
+        ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(195,139,255,0.55)'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 80; i++) {
+          const r = xMin + (xMax - xMin) * (i / 80);
+          const p = powFromTq(evalCurve(m.curve, r), r);
+          if (i === 0) ctx.moveTo(xOf(r), yP(p)); else ctx.lineTo(xOf(r), yP(p));
+        }
+        ctx.stroke(); ctx.restore();
+      }
+      ctx.strokeStyle = cfg.downColor || '#ffae34'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i <= 80; i++) {
+        const r = xMin + (xMax - xMin) * (i / 80);
+        if (i === 0) ctx.moveTo(xOf(r), yT(torqueAt(m, r, false))); else ctx.lineTo(xOf(r), yT(torqueAt(m, r, false)));
+      }
+      ctx.stroke();
+      ctx.strokeStyle = cfg.accentColor || '#a6f750'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= 80; i++) {
+        const r = xMin + (xMax - xMin) * (i / 80);
+        const p = powFromTq(torqueAt(m, r, false), r);
+        if (i === 0) ctx.moveTo(xOf(r), yP(p)); else ctx.lineTo(xOf(r), yP(p));
+      }
+      ctx.stroke();
+      const g = latestCar ? latestCar.gear : 1;
+      const tr = m.transitions[clamp((g >= 1 ? g : 1) - 1, 0, Math.max(0, m.ratios.length - 2))];
+      if (tr) {
+        ctx.strokeStyle = cfg.shiftColor || '#ff3b5c'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(xOf(tr.shiftRpm), padT); ctx.lineTo(xOf(tr.shiftRpm), padT + ph); ctx.stroke();
+        ctx.strokeStyle = '#58d5ff';
+        ctx.beginPath(); ctx.moveTo(xOf(tr.dropRpm), padT); ctx.lineTo(xOf(tr.dropRpm), padT + ph); ctx.stroke();
+      }
+      if (latestCar && latestCar.car) {
+        const cx = xOf(clamp(latestCar.rpm, xMin, xMax));
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + ph); ctx.stroke();
+      }
+      ctx.fillStyle = '#9aa5b5'; ctx.font = '9px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(Math.round(maxP) + powUnit(), 2, padT + 7);
+      ctx.fillText(String(Math.round(xMin)), padL, h - 5);
+      ctx.textAlign = 'right'; ctx.fillText(Math.round(xMax) + ' RPM', w - padR, h - 5);
+      elCurveLegend.replaceChildren(
+        mk('span', '', 'Potencia (' + powUnit() + ')'),
+        mk('span', '', 'Par (' + tqUnit() + ')'),
+        mk('span', 'tag-dim', 'Rojo: OPT | Azul: DROP')
+      );
+    } else {
+      const topI = m.ratios.length - 1;
+      const topInfo = topI >= 0 ? speedInfoAtRpm(m, topI, m.hardMaxRpm) : { mps: 0, src: 'none' };
+      const maxSpd = Math.max(20, topI >= 0 ? speedAtRpm(m, topI, m.hardMaxRpm) : (latestCarInfo.topSpeed || 80)) * 1.04;
+      const forceModel = wheelForceCoefficient(m);
+      const maxF = Math.max(10, m.peakTqEff * (m.ratios[0] || 1) * (forceModel.ready ? forceModel.coefficient : m.finalDrive) * 1.06);
+      function xV(mps) { return padL + (mps / maxSpd) * pw; }
+      function yF(f) { return padT + ph - (f / maxF) * ph; }
+      for (let i = 0; i < m.ratios.length; i++) {
+        const g = m.ratios[i];
+        if (!(g > 0)) continue;
+        ctx.strokeStyle = GEAR_COLORS[i % GEAR_COLORS.length];
+        ctx.lineWidth = latestCar && latestCar.gear === i + 1 ? 2.4 : 1.3;
+        ctx.globalAlpha = latestCar && latestCar.gear >= 1 && latestCar.gear !== i + 1 ? 0.55 : 0.95;
+        ctx.beginPath();
+        for (let s = 0; s <= 40; s++) {
+          const r = m.rpmMin + (m.hardMaxRpm - m.rpmMin) * (s / 40);
+          const vx = xV(speedAtRpm(m, i, r));
+          const fy = yF(torqueAt(m, r, false) * g * (forceModel.ready ? forceModel.coefficient : m.finalDrive));
+          if (s === 0) ctx.moveTo(vx, fy); else ctx.lineTo(vx, fy);
+        }
+        ctx.stroke();
+        if (i < m.transitions.length) {
+          const cx = xV(speedAtRpm(m, i, m.transitions[i].shiftRpm));
+          ctx.save(); ctx.setLineDash([2, 2]); ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + ph); ctx.stroke(); ctx.restore();
+        }
+      }
+      ctx.globalAlpha = 1;
+      if (latestCar && latestCar.car && latestCar.gear >= 1 && latestCar.gear <= m.ratios.length) {
+        const gi = latestCar.gear - 1;
+        const liveForceModel = wheelForceCoefficient(m, m.drivetrain === 'AWD' ? Number(latestCar.driveSplit) : undefined);
+        const curF = torqueAt(m, latestCar.rpm, false) * m.ratios[gi] * (liveForceModel.ready ? liveForceModel.coefficient : m.finalDrive);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(xV(clamp(latestCar.speed, 0, maxSpd)), yF(clamp(curF, 0, maxF)), 3.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#9aa5b5'; ctx.font = '9px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(forceModel.ready ? 'F ideal (N)' : 'Índice T×rel×FD', 2, padT + 7); ctx.fillText('0', padL, h - 5);
+      const axisPrefix = topInfo.mps > 0 ? (topInfo.src === 'gear' ? '' : '~') : 'est ';
+      ctx.textAlign = 'right'; ctx.fillText(axisPrefix + fmtSpd(maxSpd) + ' ' + spdUnit(), w - padR, h - 5);
+      const leg = [];
+      for (let i = 0; i < m.ratios.length; i++) {
+        const sp = mk('span', '', 'G' + (i + 1));
+        sp.style.color = GEAR_COLORS[i % GEAR_COLORS.length];
+        leg.push(sp);
+      }
+      leg.push(mk('span', 'tag-dim', forceModel.label));
+      leg.push(mk('span', 'tag-dim', 'linea: cruce'));
+      elCurveLegend.replaceChildren.apply(elCurveLegend, leg);
+    }
+  }
+
+  function renderSpecTab() {
+    if (!latestCarInfo || !activeModel) {
+      elSpecCore.replaceChildren(mk('span', 'tag-dim', 'Esperando car-info...'));
+      elSpecBop.replaceChildren(); elSpecUpgrades.replaceChildren(); elSpecSliders.replaceChildren();
+      return;
+    }
+    const info = latestCarInfo;
+    const m = activeModel;
+    const st = info.stance || {};
+    const cal = saved.calibs[activeSig];
+    const carC = saved.carCCar[activeCarId];
+    const cCarTxt = cal && cal.cCar > 0 ? cal.cCar.toFixed(5) + ' (n=' + cal.cN + ')' : (carC && carC.cCar > 0 ? carC.cCar.toFixed(5) + ' auto' : '--');
+    setKv(elSpecCore, [
+      ['Modelo', info.carModel || '--'],
+      ['carKey', String(info.carKey || 0)],
+      ['Traccion', (info.drivetrain || '--') + ' (' + Math.round((info.rearShare || 0) * 100) + '% R)'],
+      ['Rating', Number(info.rating || 0).toFixed(1)],
+      ['Masa base', Math.round(m.massBase) + ' kg'],
+      ['Peak game', fmtPow(info.power || 0)],
+      ['Marchas', m.ratios.length + ' + R(' + Number(info.reverseRatio || 0).toFixed(2) + ')'],
+      ['NOS / Boost', (info.nitrousMax || 0) + ' / ' + Number(info.boostMax || 0).toFixed(2)],
+      ['Ralenti/Corte', Math.round(m.rpmIdle) + ' / ' + Math.round(m.hardMaxRpm)],
+      ['Redline', Math.round(m.rpmRedline) + ' RPM'],
+      ['Stance F/R', st.on ? Number(st.frontCamber || 0).toFixed(1) + ' / ' + Number(st.rearCamber || 0).toFixed(1) : 'Stock'],
+      ['Ancho rueda', st.on ? (st.trackWidth || 100) + '%' : '100%'],
+      ['V. max spec', info.topSpeed > 0 ? fmtSpd(info.topSpeed) + ' ' + spdUnit() : '--'],
+      ['cCar medido', cCarTxt]
+    ]);
+    const bop = (latestCar && latestCar.bop) || { active: false, mode: 'off', source: 'none', engine: 1, nos: 1, mass: 1, yaw: 1, governorOff: false };
+    setKv(elSpecBop, [
+      ['Activo', bop.active ? 'SI' : 'NO', bop.active ? 'tag-warn' : 'tag-ok'],
+      ['Modo / Origen', (bop.mode || 'off') + ' / ' + (bop.source || 'none')],
+      ['Mult. Motor', 'x' + Number(bop.engine || 1).toFixed(3)],
+      ['Mult. Masa', 'x' + Number(bop.mass || 1).toFixed(3)],
+      ['Mult. NOS', 'x' + Number(bop.nos || 1).toFixed(3)],
+      ['Yaw / Gov', 'x' + Number(bop.yaw || 1).toFixed(2) + ' / ' + (bop.governorOff ? 'OFF' : 'ON')]
+    ]);
+    const up = info.upgrades || {};
+    const uniqArr = Array.isArray(up.uniques) ? up.uniques : [];
+    elSpecUniqCount.textContent = 'Unicas: ' + (up.uniqueCount || 0);
+    const upNodes = [];
+    for (let i = 0; i < UPG_KEYS.length; i++) {
+      const k = UPG_KEYS[i][0];
+      const lbl = UPG_KEYS[i][1];
+      const row = mk('div', 'upg-row');
+      const isU = uniqArr.indexOf(k) >= 0;
+      const lv = up[k] !== undefined ? 'Lv ' + up[k] : '--';
+      row.appendChild(mk('span', 'kv-k', lbl));
+      row.appendChild(mk('span', isU ? 'upg-u' : 'kv-v', isU ? lv + ' *' : lv));
+      upNodes.push(row);
+    }
+    elSpecUpgrades.replaceChildren.apply(elSpecUpgrades, upNodes);
+    const sl = info.dyno && info.dyno.sliders;
+    if (!sl) {
+      elSpecSliders.replaceChildren(mk('span', 'tag-dim', 'Sliders no disponibles.'));
+    } else {
+      setKv(elSpecSliders, [
+        ['Muelle F/R', signedFixed(sl.frontSprings, 2) + ' / ' + signedFixed(sl.rearSprings, 2)],
+        ['Amort. F/R', signedFixed(sl.frontShocks, 2) + ' / ' + signedFixed(sl.rearShocks, 2)],
+        ['Estab. F/R', signedFixed(sl.frontSwayBar, 2) + ' / ' + signedFixed(sl.rearSwayBar, 2)],
+        ['Altura F/R', signedFixed(sl.frontLowering, 2) + ' / ' + signedFixed(sl.rearLowering, 2)],
+        ['Direccion', signedFixed(sl.steeringRatio, 2)],
+        ['Final Drive', signedFixed(sl.finalDrive, 2)],
+        ['Frenos bias', signedFixed(sl.brakeBias, 2)],
+        ['Grip F/R', signedFixed(sl.frontTireGrip, 2) + ' / ' + signedFixed(sl.rearTireGrip, 2)],
+        ['Aero F/R', signedFixed(sl.frontDownforce, 2) + ' / ' + signedFixed(sl.rearDownforce, 2)],
+        ['NOS Dur/Par', signedFixed(sl.nosDuration, 2) + ' / ' + signedFixed(sl.nosTorque, 2)]
+      ]);
+      const extra = document.createElement('div');
+      extra.style.gridColumn = '1 / -1';
+      function arrStr(arr) {
+        if (!Array.isArray(arr)) return '--';
+        const out = [];
+        for (let i = 0; i < arr.length; i++) out.push(Number(arr[i]).toFixed(2));
+        return out.join('  ');
+      }
+      extra.appendChild(mk('div', 'arr-strip', 'ECU [9]: ' + arrStr(sl.ecu)));
+      extra.appendChild(mk('div', 'arr-strip', 'TURBO [9]: ' + arrStr(sl.turbo)));
+      elSpecSliders.appendChild(extra);
+    }
+  }
+
+  function renderLiveTab() {
+    const c = latestCar;
+    if (!c || !c.car) { setKv(elLiveEngine, [['Estado', 'Sin telemetria activa']]); return; }
+    const acc = Array.isArray(c.accel) ? c.accel : [0, 0, 0];
+    const nosMax = (latestCarInfo && latestCarInfo.nitrousMax) || 2;
+    const nosPct = nosMax > 0 ? Math.round((c.nitrous / nosMax) * 100) : 0;
+    setKv(elLiveEngine, [
+      ['RPM / Rate', Math.round(c.rpm) + ' (' + (rpmRate >= 0 ? '+' : '') + Math.round(rpmRate) + '/s)'],
+      ['Vel / Fwd', fmtSpd(c.speed) + ' / ' + fmtSpd(c.speedFwd) + ' ' + spdUnit()],
+      ['Gas / Freno', Math.round(c.throttle * 100) + '% / ' + Math.round(c.brake * 100) + '%'],
+      ['Embr / Carga', Math.round(c.clutch * 100) + '% / ' + Math.round(c.engineLoad * 100) + '%'],
+      ['Boost / Turbo', Number(c.boost).toFixed(2) + ' (' + c.turboState + ')'],
+      ['NOS / Burnout', nosPct + '%' + (c.nitrousOn ? ' ON' : '') + ' / ' + Math.round(c.burnout * 100) + '%'],
+      ['G Lon / Lat', ((acc[0] || 0) / 9.80665).toFixed(2) + 'G / ' + ((acc[1] || 0) / 9.80665).toFixed(2) + 'G'],
+      ['Slip / Rep R', ((c.slipAngle || 0) * 180 / Math.PI).toFixed(1) + ' deg / ' + Math.round((c.driveSplit || 0) * 100) + '%'],
+      ['Cambio / Modo', (c.manual ? 'Manual' : 'Auto') + ' - ' + c.race.kind],
+      ['Pista', c.race.name || c.district || c.map || '--']
+    ]);
+    const w = c.wheels || {};
+    for (let i = 0; i < 4; i++) {
+      const ref = liveWheelRefs[i];
+      const sL = (w.slipLong && w.slipLong[i]) || 0;
+      const sT = (w.slipLat && w.slipLat[i]) || 0;
+      const grip = w.grip && w.grip[i] !== undefined ? Number(w.grip[i]).toFixed(2) : '--';
+      const brk = w.hotBrakes && w.brakeTemp ? Math.round(w.brakeTemp[i] || 0) + ' C' : '--';
+      ref.surfEl.textContent = (w.surface && w.surface[i]) || '--';
+      ref.l1.textContent = 'Slip L:' + sL.toFixed(1) + ' T:' + sT.toFixed(1) + ' m/s';
+      ref.l2.textContent = 'Grip ' + grip + ' | Brk ' + brk;
+    }
+    if (latestCarInfo && activeModel) {
+      const cal = saved.calibs[activeSig];
+      const carC = saved.carCCar[activeCarId];
+      const mis = computeMismatch(latestCarInfo, cal);
+      const rows = [];
+      for (let i = 0; i < mis.rows.length; i++) {
+        const r = mis.rows[i];
+        const tr = document.createElement('tr');
+        const cls = r.deltaPct === null ? 'tag-dim' : (Math.abs(r.deltaPct) > 1.5 ? 'tag-warn' : 'tag-ok');
+        tr.appendChild(mk('td', '', (i + 1) + 'a'));
+        tr.appendChild(mk('td', '', r.n));
+        tr.appendChild(mk('td', '', r.specK > 0 ? r.specK.toFixed(1) : '--'));
+        tr.appendChild(mk('td', '', r.realK > 0 ? r.realK.toFixed(1) : '--'));
+        tr.appendChild(mk('td', cls, r.deltaPct === null ? '--' : signedFixed(r.deltaPct, 2) + '%'));
+        rows.push(tr);
+      }
+      elLiveCalTbody.replaceChildren.apply(elLiveCalTbody, rows);
+      const rad = getRadiusCalibration();
+      elLiveCalNote.textContent = 'k = RPM/(m/s). Calibración: 8+ muestras, MAD <2.5%. Radios F/R: ' + (rad.front ? rad.front.toFixed(3)+' m' : '--') + ' / ' + (rad.rear ? rad.rear.toFixed(3)+' m' : '--') + '. cCar n=' + (cal ? cal.cN : 0) + '. V.MAX y fuerza ideal requieren calibración estable.';
+    }
+  }
+
+  function renderStaticTabs() {
+    renderHeader();
+    renderGearTab();
+    renderCurveTable();
+    renderSpecTab();
+    if (ui.tab === 'curve') drawDynoGraph();
+  }
+
+  function updateVisibility() {
+    const inMenu = !latestCar || !latestCar.state || latestCar.state.menu || latestCar.state.paused;
+    const hideMenu = cfg.hideInMenus && inMenu;
+    const showP = ui.showPanel && !hideMenu;
+    elPanel.hidden = !showP;
+    elChip.hidden = showP || !cfg.showToggleChip || hideMenu;
+    elChipLabel.textContent = activeModel && latestCarInfo ? (latestCarInfo.carModel || 'TELEM / CAJA') : 'TELEM / CAJA';
+    const ms = layout && layout.menuSafeRect;
+    let topOff = 16;
+    if (ms && ms.w > 0 && ms.h > 0 && ms.x + ms.w > (layout.width || 1280) - 384 && ms.y < 120) {
+      topOff = Math.ceil(ms.y + ms.h + 12);
+    }
+    elPanel.style.top = topOff + 'px';
+    elPanel.style.maxHeight = Math.max(220, Math.min(560, Math.floor((layout.height || 720) * 0.72) - topOff)) + 'px';
+    elChip.style.top = topOff + 'px';
+    if (latestCar) updateShifterHud(latestCar);
+    if (showP) {
+      renderHeader();
+      if (ui.tab === 'gear') renderGearTab();
+      else if (ui.tab === 'curve') { syncDynoCanvas(); drawDynoGraph(); }
+      else if (ui.tab === 'spec') renderSpecTab();
+      else if (ui.tab === 'live') renderLiveTab();
+    }
+    if (!isRemote && typeof api.refreshInteractive === 'function') api.refreshInteractive();
+  }
+
+  function setTab(nextTab) {
+    ui.tab = nextTab;
+    for (let i = 0; i < tabBtns.length; i++) tabBtns[i].classList.toggle('active', tabBtns[i].dataset.tab === nextTab);
+    panes.gear.hidden = nextTab !== 'gear';
+    panes.curve.hidden = nextTab !== 'curve';
+    panes.spec.hidden = nextTab !== 'spec';
+    panes.live.hidden = nextTab !== 'live';
+    persistState();
+    if (nextTab === 'gear') renderGearTab();
+    else if (nextTab === 'curve') { syncDynoCanvas(); drawDynoGraph(); }
+    else if (nextTab === 'spec') renderSpecTab();
+    else if (nextTab === 'live') renderLiveTab();
+    if (!isRemote && typeof api.refreshInteractive === 'function') api.refreshInteractive();
+  }
+
+  function applyTheme() {
+    const rs = document.documentElement.style;
+    rs.setProperty('--accent', cfg.accentColor || '#a6f750');
+    rs.setProperty('--shift', cfg.shiftColor || '#ff3b5c');
+    rs.setProperty('--down', cfg.downColor || '#ffae34');
+  }
+
+  function applySettings(next, isInit) {
+    const prevS = cfg.showShifter;
+    const prevP = cfg.showPanel;
+    cfg = Object.assign({}, DEFAULT_CFG, next || {});
+    if (!isInit) {
+      if (cfg.showShifter !== prevS) ui.showShifter = Boolean(cfg.showShifter);
+      if (cfg.showPanel !== prevP) ui.showPanel = Boolean(cfg.showPanel);
+      persistState();
+    }
+    applyTheme();
+    rebuildModel();
+    renderStaticTabs();
+    if (ui.tab === 'live') renderLiveTab();
+    updateVisibility();
+  }
+
+  function clearCalib() {
+    if (activeSig && saved.calibs[activeSig]) delete saved.calibs[activeSig];
+    if (activeCarId && saved.carCCar[activeCarId]) delete saved.carCCar[activeCarId];
+    renderedGearK = [];
+    renderedCCar = 0;
+    lastSpeedUiMs = 0;
+    lastCalSaveMs = 0;
+    lastKvDirty = false;
+    persistState();
+    rebuildModel();
+    renderStaticTabs();
+    if (ui.tab === 'live') renderLiveTab();
+  }
+
+  elChipBtn.addEventListener('click', () => { ui.showPanel = true; persistState(); updateVisibility(); });
+  elTpHide.addEventListener('click', () => { ui.showPanel = false; persistState(); updateVisibility(); });
+  for (let i = 0; i < tabBtns.length; i++) {
+    tabBtns[i].addEventListener('click', (ev) => {
+      const t = ev.currentTarget && ev.currentTarget.dataset ? ev.currentTarget.dataset.tab : '';
+      if (t) setTab(t);
+    });
+  }
+  btnGraphEngine.addEventListener('click', () => {
+    ui.graphMode = 'engine';
+    btnGraphEngine.classList.add('active'); btnGraphWheel.classList.remove('active');
+    persistState(); drawDynoGraph();
+  });
+  btnGraphWheel.addEventListener('click', () => {
+    ui.graphMode = 'wheel';
+    btnGraphWheel.classList.add('active'); btnGraphEngine.classList.remove('active');
+    persistState(); drawDynoGraph();
+  });
+  btnResetCal.addEventListener('click', clearCalib);
+
+  api.on('settings', (next) => applySettings(next, false));
+  api.on('action', (k) => { if (k === 'resetCalib') clearCalib(); });
+  api.on('hotkey', (id) => {
+    if (id === 'toggle-shifter') { ui.showShifter = !ui.showShifter; persistState(); updateVisibility(); }
+    else if (id === 'toggle-panel') { ui.showPanel = !ui.showPanel; persistState(); updateVisibility(); }
+    else if (id === 'cycle-tab') {
+      const ord = ['gear', 'curve', 'spec', 'live'];
+      setTab(ord[(ord.indexOf(ui.tab) + 1) % ord.length]);
+    } else if (id === 'toggle-beep') {
+      ui.muted = !ui.muted; persistState();
+      if (latestCar) updateShifterHud(latestCar);
+    }
+  });
+  api.on('layout', (l) => {
+    if (!l) return;
+    layout = l; isRemote = Boolean(l.remote);
+    updateVisibility();
+    if (ui.tab === 'curve') { syncDynoCanvas(); drawDynoGraph(); }
+  });
+  api.on('car-info', (info) => {
+    if (!info) return;
+    latestCarInfo = info;
+    rebuildModel(); renderStaticTabs();
+    if (ui.tab === 'live') renderLiveTab();
+    updateVisibility();
+  });
+  api.on('car', (c) => {
+    if (!c) return;
+    latestCar = c;
+    const dt = Number(c.dt) || 0;
+    if (c.car && dt > 0 && c.time > prevTime && c.time - prevTime < 0.5) {
+      rpmRate = rpmRate * 0.65 + ((c.rpm - prevRpm) / (c.time - prevTime)) * 0.35;
+    } else if (dt === 0) {
+      rpmRate = 0;
+    }
+    prevRpm = c.rpm || 0; prevTime = c.time || 0;
+    const bop = c.bop || {};
+    const bopKey = (bop.active ? '1' : '0') + '|' + Number(bop.engine || 1).toFixed(4) + '|' + Number(bop.mass || 1).toFixed(4) + '|' + Number(bop.nos || 1).toFixed(4);
+    const limKey = Math.round(c.rpmIdle || 0) + '|' + Math.round(c.rpmRedline || 0) + '|' + Math.round(c.rpmMax || 0);
+    if (bopKey !== lastBopKey || (c.car && limKey !== lastLimKey && (c.rpmMax > 0 || c.rpmRedline > 0))) {
+      lastBopKey = bopKey;
+      if (c.car) lastLimKey = limKey;
+      if (latestCarInfo) { rebuildModel(); renderStaticTabs(); }
+    }
+    if (c.car && !c.state.menu && !c.state.paused) sampleLiveCalib(c);
+    updateShifterHud(c);
+    const now = performance.now();
+    if (ui.showPanel && !elPanel.hidden) {
+      if (ui.tab === 'curve' && now - lastPanelRenderMs > 33) { lastPanelRenderMs = now; drawDynoGraph(); }
+      else if (ui.tab === 'live' && now - lastPanelRenderMs > 80) { lastPanelRenderMs = now; renderLiveTab(); }
+      else if (ui.tab === 'gear' && c.gear !== lastLiveGearHighlight) renderGearTab();
+    }
+  });
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => { syncDynoCanvas(); drawDynoGraph(); });
+    ro.observe(dynoCanvas);
+  }
+  window.addEventListener('resize', () => { syncDynoCanvas(); drawDynoGraph(); updateVisibility(); });
+  if (!isRemote && typeof api.observeInteractive === 'function') {
+    api.observeInteractive(elPanel);
+    api.observeInteractive(elChip);
+  }
+
+  applyTheme();
+  btnGraphEngine.classList.toggle('active', ui.graphMode === 'engine');
+  btnGraphWheel.classList.toggle('active', ui.graphMode === 'wheel');
+  setTab(ui.tab);
+  applySettings(api.settings || {}, true);
+  syncDynoCanvas();
+})();
+</script>
+</body>
+</html>
