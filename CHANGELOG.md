@@ -1,3 +1,9 @@
+## En desarrollo — corrección de superficies y muestras en el aire
+- «Mapas y Zonas» deja de superponer la línea azul de recorrido: el mapa representa únicamente las superficies detectadas por las ruedas.
+- El indicador explícito airborne se persiste por muestra con migración SQLite aditiva.
+- Solo las ruedas con contacto confirmado aportan terreno; muestras airborne o sin ninguna rueda apoyada no crean celdas.
+- «Recorridos» conserva su representación actual.
+
 ## En desarrollo — mejoras visuales de mapas y recorridos
 - Mapas ampliables por tarjeta.
 - Superficies sin bordes y con suavizado gaussiano leve.
