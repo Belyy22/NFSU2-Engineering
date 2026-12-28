@@ -696,7 +696,7 @@ class Store:
             # for the dashboard; full-resolution samples remain in drive_samples.
             raw=self.db.execute("""SELECT ds.spatial_json,ds.recorded_at,sm.wheel_surface_json,sm.wheel_ground_json
                 FROM drive_samples ds JOIN drive_runs r ON r.id=ds.run_id
-                JOIN samples sm ON sm.id=ds.sample_id
+                LEFT JOIN samples sm ON sm.id=ds.sample_id
                 WHERE COALESCE(r.map,'(mapa no identificado)')=?
                   AND COALESCE(CAST(r.track AS TEXT),'—')=? AND ds.spatial_json!='{}'
                 ORDER BY ds.recorded_at ASC""",key).fetchall()
@@ -755,7 +755,8 @@ class Store:
             d["terrain_wheel_observations"]=sum(c["wheel_observations"] for c in cells)
             d["terrain_surface_legend"]={}
             for cell in cells:
-                k=cell["surface"]; d["terrain_surface_legend"][k]=d["terrain_surface_legend"].get(k,0)+cell["wheel_observations"]
+                for surface_name,count in cell["surface_counts"].items():
+                    d["terrain_surface_legend"][surface_name]=d["terrain_surface_legend"].get(surface_name,0)+count
             if len(points)>600:
                 stride=(len(points)-1)/599
                 points=[points[round(i*stride)] for i in range(600)]
