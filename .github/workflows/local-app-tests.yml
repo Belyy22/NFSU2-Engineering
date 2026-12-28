@@ -84,6 +84,7 @@ jobs:
           Copy-Item "application/VERSION.txt" $package -Force
           Copy-Item "application/INSTALAR-PRUEBAS.ps1" $package -Force
           Copy-Item "application/INSTALAR-0.7.0-ALPHA.bat" $package -Force
+          Copy-Item "application/INICIAR.bat" $package -Force
           Copy-Item "application/INICIAR-PRUEBAS.bat" $package -Force
           Copy-Item "application/REINICIAR-BASE-PRUEBAS.bat" $package -Force
           Copy-Item "application/PAQUETE-PRUEBAS-0.7.0-ALPHA.md" $package -Force
@@ -92,23 +93,27 @@ jobs:
           @'
           NFSU2 ENGINEERING 0.7.0-ALPHA
 
-          1. Extrae esta carpeta completa en una ubicacion fija.
-          2. Ejecuta INSTALAR-0.7.0-ALPHA.bat.
-          3. Selecciona la carpeta de la extension NFSU2 Engineering Local Bridge que esta cargada.
-          4. Selecciona la carpeta de U2 Mod Loader que contiene su manifest.json.
-          5. Abre brave://extensions (o chrome://extensions) y pulsa Recargar en Bridge y U2 Mod Loader.
-          6. Recarga nfsu2.xyz y verifica el complemento con Alt+Shift+M.
-          7. Ejecuta INICIAR-PRUEBAS.bat. El panel abre en http://127.0.0.1:8765.
+          ACTUALIZACION CON DATOS EXISTENTES
+          1. Detene el servicio anterior y realiza una copia de seguridad de:
+             %LOCALAPPDATA%\NFSU2Engineering
+          2. Extrae esta carpeta completa en una ubicacion fija.
+          3. Ejecuta INSTALAR-0.7.0-ALPHA.bat y selecciona las extensiones ya cargadas.
+          4. Recarga NFSU2 Engineering Bridge y U2 Mod Loader en el navegador.
+          5. Ejecuta INICIAR.bat para usar la base habitual:
+             %LOCALAPPDATA%\NFSU2Engineering\engineering.sqlite3
+          6. Abre http://127.0.0.1:8765.
 
-          La base de datos de prueba es independiente y se guarda bajo:
+          PRUEBAS AISLADAS OPCIONALES
+          INICIAR-PRUEBAS.bat usa una base separada en:
           %TEMP%\NFSU2Engineering-Test-Corregido\NFSU2Engineering
-
-          Para reiniciar solamente esos datos, cierra el servicio y ejecuta
-          REINICIAR-BASE-PRUEBAS.bat.
+          No utiliza ni modifica la base habitual. REINICIAR-BASE-PRUEBAS.bat
+          reinicia solamente esa base temporal.
 
           No desinstales extensiones ni borres sus datos del navegador.
           Consulta PAQUETE-PRUEBAS-0.7.0-ALPHA.md para los detalles.
           '@ | Set-Content -Path (Join-Path $package "LEEME.txt") -Encoding UTF8
+
+          if (-not (Test-Path (Join-Path $package "INICIAR.bat"))) { throw "Falta el lanzador de actualizacion con datos existentes" }
 
           # Validate the service from the exact folder structure shipped to the user.
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "NFSU2Engineering-Package-SmokeTest"
