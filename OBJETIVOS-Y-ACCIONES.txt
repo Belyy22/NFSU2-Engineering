@@ -264,3 +264,13 @@ AJUSTE DE BANCO DE PRUEBAS Y REFERENCIA DEFAULT — DICIEMBRE 2026
 - Si el Default es incompatible con el paquete o perfil activo, se conserva visible el historial observado, pero se bloquea la estimación comparativa entre referencias incompatibles.
 - Límite de lectura: hasta 200.000 muestras aptas y 2.000 configuraciones recientes; el panel indica truncamiento. Las muestras fuera de esa ventana no se consideran en los promedios.
 - Pruebas automatizadas: historial descriptivo disponible aunque el paquete/perfil actual no tenga muestras; selección de configuración predominante; aislamiento entre configuraciones; aceleración longitudinal y lateral permanecen como magnitudes diferentes.
+
+
+DIAGNÓSTICO DE CAPTURA EN BANCO DE PRUEBAS — DICIEMBRE 2026
+------------------------------------------------------------
+- Mostrar por separado muestras brutas, muestras aptas por calidad y muestras aptas que además tienen episodio utilizable para entrenamiento.
+- Exponer el desglose de motivos de calidad tanto para todo el vehículo como para el paquete mecánico/perfil Dyno actuales: impacto fuerte, recuperación postimpacto, contacto leve, aire, contacto insuficiente, autopiloto, repetición y muestras válidas.
+- El contador «aptas por calidad» no debe confundirse con muestras realmente cargadas para comparaciones. Las muestras también necesitan episodio, actividad admitida y contexto compatible.
+- Mostrar contextos candidatos y su clasificación según los umbrales actuales: mínimo 8 muestras y 0,60 segundos. Informar por separado los contextos descartados por cantidad insuficiente y por duración insuficiente, además de episodios únicos aptos.
+- Mantener los criterios de calidad de conducción: derrapes intensos, yaw elevado, trompos y contravolante no se descartan por sí mismos. El impacto y su breve ventana de recuperación siguen siendo las exclusiones temporales.
+- Esta actualización añade observabilidad; no reduce todavía los umbrales ni altera la clasificación histórica. Primero se debe identificar dónde se pierden los datos en la instalación real.
