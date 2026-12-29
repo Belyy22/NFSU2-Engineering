@@ -96,6 +96,16 @@ class PredictionEngineTests(unittest.TestCase):
         self.assertEqual(grip["unit"], "feed")
         self.assertEqual(grip["contributions"][0]["status"], "quantified")
 
+
+    def test_consistent_zero_effect_is_reported_as_neutral(self):
+        configs, samples = fixture_data()
+        result = predict_effects(configs, samples,
+                                 {"frontSprings": 0.0, "rearSprings": 0.0},
+                                 {"frontSprings": 0.5, "rearSprings": 0.0})
+        stability = next(item for item in result["effects"] if item["metric"] == "yaw_rate_variability_dps")
+        self.assertEqual(stability["combined_status"], "unchanged")
+        self.assertEqual(stability["contributions"][0]["trend"], "=")
+
     def test_ineligible_and_short_episodes_do_not_contribute(self):
         configs, samples = fixture_data()
         samples = [dict(row, quality_eligible=0) for row in samples]
