@@ -8,7 +8,7 @@ from pathlib import Path
 SERVICE_DIR = Path(__file__).resolve().parents[1] / "service"
 sys.path.insert(0, str(SERVICE_DIR))
 
-from prediction_engine import predict_effects, summarize_observed_behavior
+from prediction_engine import predict_effects, summarize_observed_behavior, classify_scope_identity
 
 
 def fixture_data():
@@ -137,6 +137,16 @@ class PredictionEngineTests(unittest.TestCase):
         self.assertTrue(result["effects"])
         self.assertTrue(all(item["contributions"][0]["status"] == "unchanged"
                             for item in result["effects"]))
+
+    def test_capture_scope_identity_classifies_package_and_profile_mismatches(self):
+        self.assertEqual(classify_scope_identity("build-a", "circuit", "build-a", "circuit"),
+                         "paquete y perfil actuales")
+        self.assertEqual(classify_scope_identity("build-a", "circuit", "build-a", "street"),
+                         "mismo paquete; otro perfil")
+        self.assertEqual(classify_scope_identity("build-a", "circuit", "build-b", "circuit"),
+                         "mismo perfil; otro paquete")
+        self.assertEqual(classify_scope_identity("build-a", "circuit", "build-b", "street"),
+                         "paquete y perfil diferentes")
 
     def test_episode_qualification_diagnostics_explain_each_threshold(self):
         from prediction_engine import summarize_episode_qualification
