@@ -364,5 +364,5 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
         "qualified_contexts": len(outcomes),
         "qualified_episodes": len({episode_id for slot in outcomes.values() for episode_id in slot["episode_ids"]}),
         "note": ("Se estiman efectos individuales. No se suman cuando hay varios parámetros modificados: "
-                 "la interacción conjunta requiere comparaciones históricas de esa combinación."),
+                 "la interacción conjunta requiere comparaciones históricas de esa combinación. Para ampliar evidencia: repetir la misma maniobra, mapa, superficie y dispositivo con Default y al menos dos valores alternativos de un único parámetro; reunir al menos dos episodios aptos por configuración."),
     }
