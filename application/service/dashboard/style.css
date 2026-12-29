@@ -648,3 +648,18 @@ body:after{opacity:.12;filter:blur(30px);mix-blend-mode:screen;background:radial
 .bench-metric-result b{font-size:.88rem;color:var(--amber);font-variant-numeric:tabular-nums}
 .bench-metric-result>small{font-size:.67rem;color:var(--muted);line-height:1.35}
 @media(max-width:720px){.bench-metric-row{grid-template-columns:1fr;gap:5px}.bench-metric-result{text-align:left}.bench-reference .panel-head{align-items:flex-start;flex-direction:column}}
+
+
+/* Side-by-side observed telemetry and parameter estimate: one row per metric. */
+.bench-subheading{margin:12px 0 2px;color:#e5a84b;font-size:.68rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.bench-comparison-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,.7fr) minmax(150px,.85fr);gap:12px;padding:7px 3px;border-bottom:1px solid rgba(218,160,75,.25);color:var(--muted);font-size:.62rem;font-weight:750;letter-spacing:.08em;text-align:right}
+.bench-comparison-head span:first-child{text-align:left}
+.bench-comparison-row{grid-template-columns:minmax(0,1fr) minmax(110px,.7fr) minmax(150px,.85fr)}
+.bench-comparison-row .bench-metric-result{min-width:0}
+@media(max-width:720px){
+ .bench-comparison-head{grid-template-columns:1fr 1fr}
+ .bench-comparison-head span:first-child{display:none}
+ .bench-comparison-row{grid-template-columns:1fr 1fr;gap:7px}
+ .bench-comparison-row .bench-metric-name{grid-column:1/-1}
+ .bench-comparison-row .bench-metric-result{text-align:left}
+}
