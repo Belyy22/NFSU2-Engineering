@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from auth import AuthManager, extension_origin
 from analysis_engine import summarize_interactions, segment_interaction_windows
-from prediction_engine import predict_effects
+from prediction_engine import predict_effects, summarize_observed_behavior
 
 APP_NAME = "NFSU2 Engineering Local"
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -1422,66 +1422,94 @@ class Handler(BaseHTTPRequestHandler):
                 current=STORE.current_vehicle()
                 if not current.get("detected") or not current.get("baseline"):
                     return self._json(409,{"error":"Se necesita un vehículo detectado y un Default confirmado."})
-                if (current["baseline"].get("build_compatible") is False
-                    or current["baseline"].get("profile_compatible") is False):
-                    mismatch = ("otro perfil Dyno" if current["baseline"].get("profile_compatible") is False
-                                else "otro paquete mecánico")
-                    return self._json(200,{"available":False,"effects":[],
-                        "note":"El Default se conserva, pero pertenece a "+mismatch+". Guardá una referencia para el paquete y perfil actuales desde el Banco de pruebas antes de estimar sus efectos.",
-                        "sample_rows_used":0,"qualified_configurations":0,"qualified_episodes":0,
-                        "qualified_contexts":0,"matched_pair_count":0})
-                cache_key=(current["vehicle_key"],current["build_hash"],current["profile"])
+
+                # Load this vehicle's history independently of the current package/profile.
+                # Descriptive telemetry can survive package/profile changes; causal
+                # comparisons remain strictly scoped to the exact current package/profile.
+                cache_key=("vehicle-history",current["vehicle_key"])
                 cached=_BENCH_DATA_CACHE.get(cache_key)
                 if cached and time.time()-cached["loaded_at"]<5:
-                    config_rows,sample_rows,training_counts=cached["configs"],cached["samples"],cached["counts"]
+                    config_rows,sample_rows,history_counts=cached["configs"],cached["samples"],cached["counts"]
                 else:
-                    config_rows=STORE.db.execute("""SELECT c.id,c.sliders_json
+                    config_rows=STORE.db.execute("""SELECT c.id,c.config_hash,c.build_hash,c.profile,
+                               c.sliders_json,c.last_seen
                         FROM configs c JOIN vehicles v ON v.id=c.vehicle_id
-                        WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
+                        WHERE v.vehicle_key=?
                         ORDER BY c.last_seen DESC LIMIT 2000""",
-                        cache_key).fetchall()
+                        (current["vehicle_key"],)).fetchall()
                     sample_rows=STORE.db.execute("""SELECT * FROM (
                         SELECT s.config_id,s.episode_id,s.received_at,s.activity,s.speed_kmh,
                                s.throttle,s.brake,s.steer_angle_deg,s.slip_angle_deg,s.yaw_rate_dps,
                                s.pitch_rate_dps,s.roll_rate_dps,s.lat_g,s.lon_g,
                                s.front_slip_lat,s.rear_slip_lat,s.front_slip_long,s.rear_slip_long,
                                s.front_grip,s.rear_grip,s.front_susp,s.rear_susp,s.ground_count,
-                               s.surface,s.input_device,s.map,s.quality_eligible,s.quality_reason
+                               s.surface,s.input_device,s.map,s.quality_eligible,s.quality_reason,
+                               c.config_hash,c.build_hash,c.profile
                         FROM samples s JOIN configs c ON c.id=s.config_id
                         JOIN vehicles v ON v.id=c.vehicle_id
-                        WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
-                          AND s.quality_eligible=1 AND s.episode_id IS NOT NULL
+                        WHERE v.vehicle_key=? AND s.quality_eligible=1
+                          AND s.episode_id IS NOT NULL
                           AND s.activity NOT IN ('impact','airborne/contact','stopped')
                         ORDER BY s.received_at DESC LIMIT 200000
-                    ) ORDER BY received_at ASC""",cache_key).fetchall()
+                    ) ORDER BY received_at ASC""",(current["vehicle_key"],)).fetchall()
                     config_rows=[dict(row) for row in config_rows]
                     sample_rows=[dict(row) for row in sample_rows]
                     counts_row=STORE.db.execute("""SELECT COUNT(*) raw_samples,
+                        SUM(CASE WHEN s.quality_eligible=1 THEN 1 ELSE 0 END) eligible_samples,
                         SUM(CASE WHEN s.quality_eligible=1 AND s.episode_id IS NOT NULL
-                            AND s.activity NOT IN ('impact','airborne/contact','stopped') THEN 1 ELSE 0 END) eligible_samples,
+                            AND s.activity NOT IN ('impact','airborne/contact','stopped') THEN 1 ELSE 0 END) training_samples,
                         COUNT(DISTINCT s.config_id) configurations
                         FROM samples s JOIN configs c ON c.id=s.config_id
                         JOIN vehicles v ON v.id=c.vehicle_id
-                        WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?""",cache_key).fetchone()
-                    training_counts={key:int(counts_row[key] or 0) for key in ("raw_samples","eligible_samples","configurations")}
+                        WHERE v.vehicle_key=?""",(current["vehicle_key"],)).fetchone()
+                    history_counts={key:int(counts_row[key] or 0) for key in
+                                    ("raw_samples","eligible_samples","training_samples","configurations")}
                     _BENCH_DATA_CACHE.clear()
-                    _BENCH_DATA_CACHE[cache_key]={"loaded_at":time.time(),"configs":config_rows,"samples":sample_rows,"counts":training_counts}
+                    _BENCH_DATA_CACHE[cache_key]={"loaded_at":time.time(),"configs":config_rows,
+                                                  "samples":sample_rows,"counts":history_counts}
+
+                current_configs=[row for row in config_rows
+                    if row.get("build_hash")==current.get("build_hash")
+                    and row.get("profile")==current.get("profile")]
+                current_ids={int(row["id"]) for row in current_configs}
+                current_samples=[row for row in sample_rows
+                    if int(row.get("config_id") or -1) in current_ids]
+                baseline=current["baseline"]
+                compatible=(baseline.get("build_compatible") is not False
+                            and baseline.get("profile_compatible") is not False)
+                prediction_configs=current_configs if compatible else []
+                prediction_samples=current_samples if compatible else []
                 result=predict_effects(
-                    config_rows,sample_rows,
-                    current["baseline"].get("sliders") or {},
-                    body["proposed"])
+                    prediction_configs,prediction_samples,
+                    baseline.get("sliders") or {},body["proposed"])
+                observed=summarize_observed_behavior(
+                    config_rows,sample_rows,current.get("build_hash"),current.get("profile"))
+                result["observed_behavior"]=observed
                 result["scope"]={"vehicle_key":current["vehicle_key"],"build_hash":current["build_hash"],
-                                 "profile":current["profile"],"baseline_id":current["baseline"].get("id")}
-                result["sample_rows_used"]=len(sample_rows)
-                result["raw_samples_total"]=training_counts["raw_samples"]
-                result["eligible_samples_total"]=training_counts["eligible_samples"]
-                result["configurations_available"]=training_counts["configurations"]
+                                 "profile":current["profile"],"baseline_id":baseline.get("id"),
+                                 "baseline_compatible":compatible}
+                result["sample_rows_used"]=len(prediction_samples)
+                result["raw_samples_total"]=history_counts["raw_samples"]
+                result["eligible_samples_total"]=history_counts["eligible_samples"]
+                result["configurations_available"]=history_counts["configurations"]
                 result["configurations_loaded"]=len(config_rows)
+                result["current_scope_samples"]=len(current_samples)
+                result["current_scope_eligible_samples"]=len(current_samples)
+                result["current_scope_configurations"]=len(current_configs)
+                result["history_samples_loaded"]=len(sample_rows)
                 result["training_cache_seconds"]=5
-                result["truncated"]=training_counts["eligible_samples"]>len(sample_rows)
-                result["configs_truncated"]=training_counts["configurations"]>len(config_rows)
-                if training_counts["raw_samples"] and not training_counts["eligible_samples"]:
-                    result["note"]="Hay "+str(training_counts["raw_samples"])+" muestras guardadas para este paquete y perfil, pero ninguna es elegible para el motor predictivo. Hay que revisar la clasificación de calidad y la generación de episodios."
+                result["truncated"]=history_counts["training_samples"]>len(sample_rows)
+                result["configs_truncated"]=history_counts["configurations"]>len(config_rows)
+                if not compatible:
+                    mismatch=("otro perfil Dyno" if baseline.get("profile_compatible") is False
+                              else "otro paquete mecánico")
+                    result["note"]="El Default pertenece a "+mismatch+". No se estiman efectos entre paquetes/perfiles incompatibles. Se muestra por separado el comportamiento histórico observado del vehículo."
+                elif not current_samples and sample_rows:
+                    result["note"]="No hay muestras en el paquete y perfil actuales. El historial de otras configuraciones se conserva en comportamiento observado, pero no se usa para atribuir efectos a estos reglajes."
+                elif not history_counts["raw_samples"]:
+                    result["note"]="No hay muestras guardadas para este vehículo en esta base de datos."
+                elif history_counts["raw_samples"] and not history_counts["eligible_samples"]:
+                    result["note"]="Hay muestras guardadas para este vehículo, pero ninguna está marcada como elegible. Se debe revisar la clasificación de calidad y la generación de episodios."
                 return self._json(200,result)
             except Exception as exc:
                 logging.exception("Bench prediction failed")
