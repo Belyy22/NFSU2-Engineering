@@ -206,16 +206,18 @@ def _same_except(left: Mapping[str, float], right: Mapping[str, float], changed_
 def _matched_config_pairs(configs: list[dict], outcomes: dict, key: str) -> list[dict]:
     """Build parameter-isolated configuration/context pairs once per proposal."""
     pairs = []
+    contexts_by_config: dict[Any, set] = defaultdict(set)
+    for config_id, context in outcomes:
+        contexts_by_config[config_id].add(context)
     for index, left in enumerate(configs):
-        for right in configs[index + 1:]:
+        for right in configs[index + 1:]
             a, b = left["sliders"], right["sliders"]
             if not _same_except(a, b, key):
                 continue
             av, bv = a.get(key), b.get(key)
             if av is None or bv is None or abs(bv - av) <= EPSILON:
                 continue
-            contexts = set(context for config_id, context in outcomes if config_id == left["id"])
-            contexts &= set(context for config_id, context in outcomes if config_id == right["id"])
+            contexts = contexts_by_config[left["id"]] & contexts_by_config[right["id"]]
             for context in contexts:
                 l = outcomes.get((left["id"], context))
                 r = outcomes.get((right["id"], context))
