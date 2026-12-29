@@ -66,6 +66,7 @@ function flattenCamber(value,prefix='stance'){
 function renderReadGroup(title,entries){if(!entries.length)return '';return `<section class="setting-group"><div class="setting-group-head"><h3>${esc(title)}</h3><span>${entries.length} ${entries.length===1?'parámetro':'parámetros'}</span></div><div class="slider-grid">${entries.map(([k,v])=>`<div class="slider-read"><span>${esc(label(k))}</span><strong>${fmt(v,3)}</strong><div class="track"><i style="left:${((v+1)/2)*100}%"></i></div></div>`).join('')}</div></section>`}
 function renderCurrent(){const c=data.current;if(!c?.detected){$('currentMeta').innerHTML='';$('currentSliders').innerHTML='<div class="empty">Esperando una muestra válida del vehículo.</div>';$('configIdentity').textContent='—';return}
  $('currentMeta').innerHTML=[['Vehículo',c.display_name||c.model],['Reglaje Dyno activo',c.profile],['Tipo de carrera',c.race_kind||'No informado por el feed'],['Mapa / zona',`${c.map||'—'} / ${c.area||'—'}`],['Pista',c.track_name||`Track ${c.track??'—'}`],['Última detección',date(c.received_at)]].map(([k,v])=>`<div><label>${esc(k)}</label><strong>${esc(v)}</strong></div>`).join('');
+ const currentEntries=flattenSliders(c.sliders);
  const groups=groupedEntries(currentEntries);
  const camber=flattenCamber(c.car_info?.stance);
  if(camber.length)groups.Camber=camber;
@@ -91,8 +92,8 @@ function renderBenchBaseline(){
  const rows=currentGroupOrder.filter(g=>g!=='Camber').map(g=>{const keys=new Set((groups[g]||[]).map(x=>x[0]));const items=diffs.filter(d=>keys.has(d.key));return items.length?'<section class="baseline-diff-group"><h4>'+esc(g)+'</h4>'+items.map(d=>'<div class="baseline-diff-row"><span>'+esc(label(d.key))+'</span><span>Default '+fmt(d.base,3)+'</span><span>Actual '+fmt(d.current,3)+'</span><b class="'+(d.delta>0?'positive':'negative')+'">'+(d.delta>0?'+':'')+fmt(d.delta,3)+'</b></div>').join('')+'</section>':''}).join('');
  $('baselineDiff').innerHTML='<div class="baseline-diff-summary"><strong>'+diffs.length+'</strong> parámetros distintos del Default</div>'+(rows||'<div class="empty">La configuración actual coincide con el Default.</div>');
 }
-function setupBench(){const c=data.current;if(!c?.detected){$('benchControls').innerHTML='<div class="empty">Esperando la configuración real del vehículo.</div>';return}
- const baseline=c.baseline;if(!baseline){$('benchControls').innerHTML='<div class="empty">Guardá primero una configuración de fábrica como Default para habilitar la simulación comparativa.</div>';$('benchNotice').textContent='Sin Default confirmado: no se puede comparar ni simular resultados respecto al original.';return}
+function setupBench(){renderBenchBaseline();const c=data.current;if(!c?.detected){$('benchControls').innerHTML='<div class="empty">Esperando la configuración real del vehículo.</div>';return}
+ const baseline=c.baseline;if(!baseline){$('benchControls').innerHTML='<div class="empty">Guardá el Default desde esta pestaña para habilitar las propuestas.</div>';$('benchNotice').textContent='Primero guardá una referencia Default desde el Banco de pruebas.';return}
  const baseEntries=flattenSliders(baseline.sliders);const baseMap=new Map(baseEntries);const entries=flattenSliders(c.sliders).filter(([k])=>groupForKey(k)!=='hidden'&&baseMap.has(k)).map(([k])=>[k,baseMap.get(k)]);
  if(!entries.length){$('benchControls').innerHTML='<div class="empty">No hay parámetros coincidentes entre Default y Actual.</div>';return}
  $('benchNotice').textContent='Comparación contra Default: el análisis describe efectos de conducción, no califica el reglaje. Las estimaciones dependen de pruebas históricas equivalentes.';
