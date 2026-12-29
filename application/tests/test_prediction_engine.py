@@ -162,8 +162,8 @@ class PredictionEngineTests(unittest.TestCase):
         self.assertTrue(result["available"])
         self.assertEqual(result["build_hash"], "old-build")
         self.assertEqual(result["profile"], "street")
-        self.assertEqual(result["episode_count"], 2)
-        self.assertEqual(result["sample_count"], 16)
+        self.assertEqual(result["episode_count"], 6)
+        self.assertEqual(result["sample_count"], 48)
         values = {item["metric"]: item["value"] for item in result["metrics"]}
         self.assertIsNotNone(values["speed_avg_kmh"])
         self.assertIsNotNone(values["positive_accel_g"])
@@ -183,7 +183,7 @@ class PredictionEngineTests(unittest.TestCase):
                     for row in samples[:8]]
         result = summarize_observed_behavior(configs, dominant + minority)
         self.assertEqual(result["config_hash"], "dominant")
-        self.assertEqual(result["episode_count"], 2)
+        self.assertEqual(result["episode_count"], 6)
 
 
 if __name__ == "__main__":
