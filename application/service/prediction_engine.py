@@ -283,6 +283,16 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
         nearest = item["left_metric"] if abs(item["left_value"] - base_value) <= abs(item["right_value"] - base_value) else item["right_metric"]
         baseline_metrics.append(nearest)
     baseline_metric = median(baseline_metrics)
+    no_change_tolerance = max(abs(baseline_metric) * .002, .001)
+    if pair_count >= 2 and max(abs(value * delta) for value in slopes) <= no_change_tolerance:
+        return {
+            "status": "unchanged", "trend": "=",
+            "delta": 0.0, "percent": 0.0, "baseline_value": baseline_metric,
+            "confidence": "media" if pair_count >= 3 else "baja",
+            "pair_count": pair_count, "independent_episode_count": episode_count,
+            "observed_levels": levels, "context_count": len({item["context"] for item in pairs}),
+            "reason": "No se detecta una variación relevante dentro de la resolución de las mediciones.",
+        }
     if direction_share >= .8 and pair_count >= 3 and levels >= 3 and relative_spread <= .5:
         confidence = "alta" if pair_count >= 5 and len(unique_config_ids) >= 4 and levels >= 4 and relative_spread <= .25 else "media"
         status = "quantified"
