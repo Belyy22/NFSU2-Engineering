@@ -124,8 +124,8 @@ function renderBenchPredictions(result){
   const multi=(result.changed_parameters||[]).length>1;
   let value='',detail='';
   if(multi){
-   value='<b>Sin estimación combinada</b>';
-   detail='Se modificaron varios parámetros; todavía no hay un modelo multivariable validado para separar sus efectos conjuntos.';
+   value='<b>Sin estimación conjunta</b>';
+   detail='';
   }else if(item.status==='quantified'){
    const sign=item.trend==='+'?'+':item.trend==='-'?'−':'';
    value='<b>'+sign+fmt(Math.abs(item.delta||0),2)+' '+esc(effect.unit)+'</b>'+(item.percent===null?'':'<small>'+sign+fmt(Math.abs(item.percent),1)+'%</small>');
@@ -137,7 +137,7 @@ function renderBenchPredictions(result){
    value='<b>= Sin cambio detectado</b>';detail='La variación queda dentro de la resolución de las mediciones.';
   }else{
    value='<b>Sin estimación</b>';
-   detail=esc(item.reason||'No hay comparaciones históricas equivalentes.');
+   detail='';
   }
   return '<article class="bench-metric-row"><div class="bench-metric-name"><strong>'+esc(effect.label)+'</strong><small>'+esc(effect.category)+'</small></div><div class="bench-metric-result">'+value+'<small>'+detail+'</small></div></article>';
  }).join('');
