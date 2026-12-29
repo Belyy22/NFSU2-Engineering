@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from auth import AuthManager, extension_origin
 from analysis_engine import summarize_interactions, segment_interaction_windows
-from prediction_engine import predict_effects, summarize_observed_behavior
+from prediction_engine import predict_effects, summarize_observed_behavior, summarize_episode_qualification
 
 APP_NAME = "NFSU2 Engineering Local"
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -1464,9 +1464,20 @@ class Handler(BaseHTTPRequestHandler):
                         WHERE v.vehicle_key=?""",(current["vehicle_key"],)).fetchone()
                     history_counts={key:int(counts_row[key] or 0) for key in
                                     ("raw_samples","eligible_samples","training_samples","configurations")}
+                    quality_rows=STORE.db.execute("""SELECT COALESCE(NULLIF(s.quality_reason,''),'sin motivo') reason,
+                               COUNT(*) total,
+                               SUM(CASE WHEN s.quality_eligible=1 THEN 1 ELSE 0 END) eligible
+                        FROM samples s JOIN configs c ON c.id=s.config_id
+                        JOIN vehicles v ON v.id=c.vehicle_id
+                        WHERE v.vehicle_key=? GROUP BY COALESCE(NULLIF(s.quality_reason,''),'sin motivo')
+                        ORDER BY total DESC""",(current["vehicle_key"],)).fetchall()
+                    quality_breakdown=[{"reason":row["reason"],"total":int(row["total"] or 0),
+                                        "eligible":int(row["eligible"] or 0)} for row in quality_rows]
                     _BENCH_DATA_CACHE.clear()
                     _BENCH_DATA_CACHE[cache_key]={"loaded_at":time.time(),"configs":config_rows,
-                                                  "samples":sample_rows,"counts":history_counts}
+                                                  "samples":sample_rows,"counts":history_counts,
+                                                  "quality":quality_breakdown}
+                quality_breakdown=cached["quality"] if cached and time.time()-cached["loaded_at"]<5 else quality_breakdown
 
                 current_configs=[row for row in config_rows
                     if row.get("build_hash")==current.get("build_hash")
@@ -1474,6 +1485,35 @@ class Handler(BaseHTTPRequestHandler):
                 current_ids={int(row["id"]) for row in current_configs}
                 current_samples=[row for row in sample_rows
                     if int(row.get("config_id") or -1) in current_ids]
+                scope_where="""v.vehicle_key=? AND c.build_hash=? AND c.profile=?"""
+                scope_args=(current["vehicle_key"],current.get("build_hash"),current.get("profile"))
+                scope_counts=STORE.db.execute("""SELECT COUNT(*) raw_samples,
+                        SUM(CASE WHEN s.quality_eligible=1 THEN 1 ELSE 0 END) eligible_samples,
+                        SUM(CASE WHEN s.quality_eligible=1 AND s.episode_id IS NOT NULL
+                            AND s.activity NOT IN ('impact','airborne/contact','stopped') THEN 1 ELSE 0 END) training_samples,
+                        COUNT(DISTINCT s.config_id) configurations
+                    FROM samples s JOIN configs c ON c.id=s.config_id
+                    JOIN vehicles v ON v.id=c.vehicle_id WHERE """+scope_where,scope_args).fetchone()
+                scope_quality_rows=STORE.db.execute("""SELECT COALESCE(NULLIF(s.quality_reason,''),'sin motivo') reason,
+                        COUNT(*) total,
+                        SUM(CASE WHEN s.quality_eligible=1 THEN 1 ELSE 0 END) eligible
+                    FROM samples s JOIN configs c ON c.id=s.config_id
+                    JOIN vehicles v ON v.id=c.vehicle_id WHERE """+scope_where+"""
+                    GROUP BY COALESCE(NULLIF(s.quality_reason,''),'sin motivo')
+                    ORDER BY total DESC""",scope_args).fetchall()
+                scope_quality=[{"reason":row["reason"],"total":int(row["total"] or 0),
+                                "eligible":int(row["eligible"] or 0)} for row in scope_quality_rows]
+                scope_episode_groups=STORE.db.execute("""SELECT s.config_id,s.episode_id,s.activity,
+                        COALESCE(s.surface,'unknown') surface,COALESCE(s.input_device,'unknown') input_device,
+                        COALESCE(s.map,'unknown') map,COUNT(*) sample_count,
+                        MIN(s.received_at) first_at,MAX(s.received_at) last_at
+                    FROM samples s JOIN configs c ON c.id=s.config_id
+                    JOIN vehicles v ON v.id=c.vehicle_id WHERE """+scope_where+"""
+                      AND s.quality_eligible=1 AND s.episode_id IS NOT NULL
+                      AND s.activity NOT IN ('impact','airborne/contact','stopped')
+                    GROUP BY s.config_id,s.episode_id,s.activity,surface,input_device,map""",
+                    scope_args).fetchall()
+                episode_diagnostics=summarize_episode_qualification([dict(row) for row in scope_episode_groups])
                 baseline=current["baseline"]
                 compatible=(baseline.get("build_compatible") is not False
                             and baseline.get("profile_compatible") is not False)
@@ -1493,10 +1533,17 @@ class Handler(BaseHTTPRequestHandler):
                 result["eligible_samples_total"]=history_counts["eligible_samples"]
                 result["configurations_available"]=history_counts["configurations"]
                 result["configurations_loaded"]=len(config_rows)
-                result["current_scope_samples"]=len(current_samples)
-                result["current_scope_eligible_samples"]=len(current_samples)
-                result["current_scope_configurations"]=len(current_configs)
+                result["current_scope_samples"]=int(scope_counts["raw_samples"] or 0)
+                result["current_scope_eligible_samples"]=int(scope_counts["eligible_samples"] or 0)
+                result["current_scope_training_samples"]=int(scope_counts["training_samples"] or 0)
+                result["current_scope_configurations"]=int(scope_counts["configurations"] or 0)
                 result["history_samples_loaded"]=len(sample_rows)
+                result["quality_diagnostics"]={"vehicle":quality_breakdown,"current_scope":scope_quality,
+                    "episode_qualification":episode_diagnostics,
+                    "minimum_episode_samples":8,"minimum_episode_seconds":0.60,
+                    "current_scope_raw_samples":int(scope_counts["raw_samples"] or 0),
+                    "current_scope_eligible_samples":int(scope_counts["eligible_samples"] or 0),
+                    "current_scope_training_samples":int(scope_counts["training_samples"] or 0)}
                 result["training_cache_seconds"]=5
                 result["truncated"]=history_counts["training_samples"]>len(sample_rows)
                 result["configs_truncated"]=history_counts["configurations"]>len(config_rows)
