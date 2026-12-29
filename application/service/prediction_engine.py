@@ -156,6 +156,34 @@ METRIC_META = {
 }
 
 
+def summarize_episode_qualification(groups: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """Explain episode qualification without changing the quality filter."""
+    candidate_contexts = qualified_contexts = 0
+    too_few_samples = too_short_duration = 0
+    qualified_ids: set[Any] = set()
+    for row in groups:
+        candidate_contexts += 1
+        count = int(_num(row.get("sample_count")) or 0)
+        first_at, last_at = _num(row.get("first_at")), _num(row.get("last_at"))
+        duration = max(0.0, (last_at - first_at)) if first_at is not None and last_at is not None else 0.0
+        if count < MIN_EPISODE_SAMPLES:
+            too_few_samples += 1
+            continue
+        if duration < MIN_EPISODE_SECONDS:
+            too_short_duration += 1
+            continue
+        qualified_contexts += 1
+        if row.get("episode_id") is not None:
+            qualified_ids.add(row["episode_id"])
+    return {
+        "candidate_contexts": candidate_contexts,
+        "qualified_contexts": qualified_contexts,
+        "qualified_episodes": len(qualified_ids),
+        "too_few_samples_contexts": too_few_samples,
+        "too_short_duration_contexts": too_short_duration,
+    }
+
+
 def _config_episode_data(samples: Iterable[Mapping[str, Any]]) -> dict:
     grouped: dict[tuple, list[Mapping[str, Any]]] = defaultdict(list)
     for sample in samples:
