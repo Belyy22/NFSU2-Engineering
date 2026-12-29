@@ -326,8 +326,8 @@ OBSERVED_METRICS = (
     ("lateral_g_per_steer_deg", "Mordida lateral por ángulo de dirección", "g por °"),
     ("lateral_g_abs", "Aceleración lateral", "g"),
     ("slip_angle_abs_deg", "Ángulo de derrape", "°"),
-    ("front_slip_lat_abs", "Deslizamiento lateral delantero", "feed"),
-    ("rear_slip_lat_abs", "Deslizamiento lateral trasero", "feed"),
+    ("front_slip_lat_abs", "Deslizamiento lateral delantero", "m/s"),
+    ("rear_slip_lat_abs", "Deslizamiento lateral trasero", "m/s"),
     ("front_grip_feed", "Agarre delantero", "feed"),
     ("rear_grip_feed", "Agarre trasero", "feed"),
     ("roll_rate_abs_dps", "Velocidad de balanceo", "°/s"),
@@ -407,8 +407,8 @@ def summarize_observed_behavior(config_rows: Iterable[Mapping[str, Any]],
         }
 
     ordered = sorted(groups.values(), key=lambda item: (
-        item["build_hash"] == preferred_build_hash and item["profile"] == preferred_profile,
         item["episode_count"], item["sample_count"],
+        item["build_hash"] == preferred_build_hash and item["profile"] == preferred_profile,
     ), reverse=True)
     selected = ordered[0]
     metrics = []
