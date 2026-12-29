@@ -252,3 +252,15 @@ AJUSTE DE BANCO DE PRUEBAS Y REFERENCIA DEFAULT — DICIEMBRE 2026
 - Si existen miles de muestras pero proceden de una sola configuración, no se puede inferir el efecto de cambiar un slider. La app debe explicar esa limitación, no mostrar una repetición de «0 pares» en cada métrica.
 - El análisis amplía su ventana a 200.000 muestras elegibles y hasta 2.000 configuraciones por vehículo/paquete/perfil. La caché de entrenamiento evita repetir la consulta durante cada movimiento del control.
 - Si hay varios parámetros propuestos, esta versión no suma sus efectos individuales ni presenta una predicción conjunta no validada. El siguiente paso del motor es un modelo multivariable validado con datos de configuraciones que varíen de forma suficiente e independiente.
+
+
+## Banco de pruebas — separar historial observado y estimación (28/12/2026)
+
+- La consulta de historial descriptivo se realiza por identidad estricta del vehículo ('vehicle_key'), sin perder muestras porque cambien el paquete mecánico ('build_hash') o el perfil Dyno ('profile').
+- La telemetría descriptiva selecciona la configuración histórica predominante por episodios aptos y calcula promedios de sus episodios. No mezcla configuraciones distintas en una misma estadística.
+- La sección Comportamiento observado muestra valores medidos (velocidad, aceleraciones longitudinal/lateral, giro, respuesta por dirección, derrape, deslizamientos laterales, agarre del feed, balanceo, cabeceo y frenada). Son descripciones históricas, no predicciones ni efectos causales.
+- La sección Efecto estimado del reglaje continúa usando exclusivamente configuraciones y muestras del paquete y perfil actuales. No se reutilizan datos de otro paquete/perfil para cuantificar efectos.
+- El panel diferencia contadores del historial completo del vehículo y de la combinación actual de paquete/perfil. El historial de otras configuraciones no debe aparecer como cero solo porque la consulta predictiva exacta esté vacía.
+- Si el Default es incompatible con el paquete o perfil activo, se conserva visible el historial observado, pero se bloquea la estimación comparativa entre referencias incompatibles.
+- Límite de lectura: hasta 200.000 muestras aptas y 2.000 configuraciones recientes; el panel indica truncamiento. Las muestras fuera de esa ventana no se consideran en los promedios.
+- Pruebas automatizadas: historial descriptivo disponible aunque el paquete/perfil actual no tenga muestras; selección de configuración predominante; aislamiento entre configuraciones; aceleración longitudinal y lateral permanecen como magnitudes diferentes.
