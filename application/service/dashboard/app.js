@@ -96,7 +96,9 @@ function setupBench(){renderBenchBaseline();const c=data.current;if(!c?.detected
  const baseline=c.baseline;if(!baseline){$('benchControls').innerHTML='<div class="empty">Guardá el Default desde esta pestaña para habilitar las propuestas.</div>';$('benchNotice').textContent='Primero guardá una referencia Default desde el Banco de pruebas.';return}
  const baseEntries=flattenSliders(baseline.sliders);const baseMap=new Map(baseEntries);const entries=flattenSliders(c.sliders).filter(([k])=>groupForKey(k)!=='hidden'&&baseMap.has(k)).map(([k])=>[k,baseMap.get(k)]);
  if(!entries.length){$('benchControls').innerHTML='<div class="empty">No hay parámetros coincidentes entre Default y Actual.</div>';return}
- $('benchNotice').textContent='Comparación contra Default: el análisis describe efectos de conducción, no califica el reglaje. Las estimaciones dependen de pruebas históricas equivalentes.';
+ $('benchNotice').textContent=baseline.build_compatible===false
+  ?'El Default se conserva, pero pertenece a otro paquete mecánico. Guardá una referencia para el paquete actual antes de calcular efectos.'
+  :'Comparación contra Default: se muestran efectos de conducción, sin calificar el reglaje. Las estimaciones dependen de pruebas históricas equivalentes.';
  for(const [k,v] of entries)if(!(k in proposed))proposed[k]=Number(v);
  const groups=groupedEntries(entries);
  $('benchControls').innerHTML=currentGroupOrder.filter(g=>g!=='Camber').map(g=>{const items=groups[g]||[];return items.length?'<section class="bench-setting-group"><div class="setting-group-head"><h3>'+esc(g)+'</h3><span>'+items.length+' controles</span></div><div class="bench-controls">'+items.map(([k,v])=>benchControl(k,v)).join('')+'</div></section>':''}).join('');
