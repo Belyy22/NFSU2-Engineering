@@ -329,7 +329,19 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
         if key in baseline and key in proposal and abs(baseline[key] - proposal[key]) > EPSILON
     )
     if not changed:
-        return {"available": True, "changed_parameters": [], "effects": [], "note": "La propuesta coincide con Default."}
+        return {
+            "available": True, "changed_parameters": [],
+            "effects": [
+                {"metric": metric, "label": label, "unit": unit, "category": category,
+                 "contributions": [{"status": "unchanged", "trend": "=", "confidence": "—",
+                                    "reason": "La propuesta coincide con Default."}],
+                 "combined_status": "unchanged"}
+                for metric, (label, unit, category) in METRIC_META.items()
+            ],
+            "qualified_configurations": 0, "qualified_contexts": 0,
+            "qualified_episodes": 0, "matched_pair_count": 0,
+            "note": "La propuesta coincide con Default; no hay ningún cambio de reglaje que estimar.",
+        }
 
     configs = []
     for row in config_rows:
