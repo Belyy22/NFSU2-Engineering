@@ -126,7 +126,7 @@ function renderBenchPredictions(result){
   const multi=(result.changed_parameters||[]).length>1;
   let value='',detail='';
   if(multi){
-   value='<b>Sin estimación conjunta</b>';
+   value='<b>—</b>';
    detail='';
   }else if(item.status==='quantified'){
    const sign=item.trend==='+'?'+':item.trend==='-'?'−':'';
@@ -137,9 +137,9 @@ function renderBenchPredictions(result){
    value='<b>'+(item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'= sin cambio')+'</b>';
    detail='Confianza '+esc(item.confidence||'baja');
   }else if(item.status==='unchanged'){
-   value='<b>= Sin cambio detectado</b>';detail='La variación queda dentro de la resolución de las mediciones.';
+   value='<b>=</b>';detail='';
   }else{
-   value='<b>Sin estimación</b>';
+   value='<b>'+(item.status==='out_of_range'?'Fuera de rango':item.status==='inconsistent'?'Inconsistente':'—')+'</b>';
    detail='';
   }
   return '<div class="bench-metric-row"><div class="bench-metric-name"><strong>'+esc(effect.label)+'</strong></div><div class="bench-metric-result">'+value+(detail?'<small>'+detail+'</small>':'')+'</div></div>';
