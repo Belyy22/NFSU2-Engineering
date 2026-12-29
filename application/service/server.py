@@ -1434,7 +1434,7 @@ class Handler(BaseHTTPRequestHandler):
                     config_rows=STORE.db.execute("""SELECT c.id,c.sliders_json
                         FROM configs c JOIN vehicles v ON v.id=c.vehicle_id
                         WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
-                        ORDER BY c.last_seen DESC LIMIT 500""",
+                        ORDER BY c.last_seen DESC LIMIT 2000""",
                         cache_key).fetchall()
                     sample_rows=STORE.db.execute("""SELECT * FROM (
                         SELECT s.config_id,s.episode_id,s.received_at,s.activity,s.speed_kmh,
@@ -1448,7 +1448,7 @@ class Handler(BaseHTTPRequestHandler):
                         WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
                           AND s.quality_eligible=1 AND s.episode_id IS NOT NULL
                           AND s.activity NOT IN ('impact','airborne/contact','stopped')
-                        ORDER BY s.received_at DESC LIMIT 50000
+                        ORDER BY s.received_at DESC LIMIT 200000
                     ) ORDER BY received_at ASC""",cache_key).fetchall()
                     config_rows=[dict(row) for row in config_rows]
                     sample_rows=[dict(row) for row in sample_rows]
@@ -1462,7 +1462,7 @@ class Handler(BaseHTTPRequestHandler):
                                  "profile":current["profile"],"baseline_id":current["baseline"].get("id")}
                 result["sample_rows_used"]=len(sample_rows)
                 result["training_cache_seconds"]=5
-                result["truncated"]=len(sample_rows)>=50000
+                result["truncated"]=len(sample_rows)>=200000
                 return self._json(200,result)
             except Exception as exc:
                 logging.exception("Bench prediction failed")
