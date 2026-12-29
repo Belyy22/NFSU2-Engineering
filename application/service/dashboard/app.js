@@ -66,16 +66,6 @@ function flattenCamber(value,prefix='stance'){
 function renderReadGroup(title,entries){if(!entries.length)return '';return `<section class="setting-group"><div class="setting-group-head"><h3>${esc(title)}</h3><span>${entries.length} ${entries.length===1?'parámetro':'parámetros'}</span></div><div class="slider-grid">${entries.map(([k,v])=>`<div class="slider-read"><span>${esc(label(k))}</span><strong>${fmt(v,3)}</strong><div class="track"><i style="left:${((v+1)/2)*100}%"></i></div></div>`).join('')}</div></section>`}
 function renderCurrent(){const c=data.current;if(!c?.detected){$('currentMeta').innerHTML='';$('currentSliders').innerHTML='<div class="empty">Esperando una muestra válida del vehículo.</div>';$('configIdentity').textContent='—';return}
  $('currentMeta').innerHTML=[['Vehículo',c.display_name||c.model],['Reglaje Dyno activo',c.profile],['Tipo de carrera',c.race_kind||'No informado por el feed'],['Mapa / zona',`${c.map||'—'} / ${c.area||'—'}`],['Pista',c.track_name||`Track ${c.track??'—'}`],['Última detección',date(c.received_at)]].map(([k,v])=>`<div><label>${esc(k)}</label><strong>${esc(v)}</strong></div>`).join('');
- const baseline=c.baseline;const fresh=(Date.now()/1000-Number(c.received_at||0))<=30;$('baselineStatus').textContent=baseline?`Default confirmado · guardado ${date(baseline.captured_at)} · origen config #${baseline.source_config_id}. Podés reemplazarlo cuando la lectura actual sea reciente.`:'Sin Default confirmado para este vehículo, paquete mecánico y reglaje Dyno. Guardalo únicamente cuando el auto esté de fábrica.';$('saveBaseline').disabled=!fresh;$('saveBaseline').textContent=baseline?'Cambiar Default':'Guardar como Default';$('saveBaseline').title=fresh?'Usa la última configuración detectada.':'Esperando una lectura reciente del juego fuera del Dyno.';
- const currentEntries=flattenSliders(c.sliders);
- if(!baseline){$('baselineDiff').innerHTML='<div class="empty">Todavía no hay un Default confirmado. Cuando guardes la configuración de fábrica, acá vas a ver qué parámetros cambiaron y cuánto se apartan del original.</div>';}
- else{
-  const baseMap=new Map(flattenSliders(baseline.sliders));
-  const diffs=currentEntries.filter(([k,v])=>baseMap.has(k)&&Math.abs(v-baseMap.get(k))>.0005).map(([k,v])=>({key:k,current:v,base:baseMap.get(k),delta:v-baseMap.get(k)}));
-  const groups=groupedEntries(diffs.map(d=>[d.key,d.current]));
-  const rows=currentGroupOrder.filter(g=>g!=='Camber').map(g=>{const keys=new Set((groups[g]||[]).map(x=>x[0]));const items=diffs.filter(d=>keys.has(d.key));return items.length?'<section class="baseline-diff-group"><h4>'+esc(g)+'</h4>'+items.map(d=>'<div class="baseline-diff-row"><span>'+esc(label(d.key))+'</span><span>Default '+fmt(d.base,3)+'</span><span>Actual '+fmt(d.current,3)+'</span><b class="'+(d.delta>0?'positive':'negative')+'">'+(d.delta>0?'+':'')+fmt(d.delta,3)+'</b></div>').join('')+'</section>':''}).join('');
-  $('baselineDiff').innerHTML='<div class="baseline-diff-summary"><strong>'+diffs.length+'</strong> parámetros distintos del Default</div>'+(rows||'<div class="empty">La configuración actual coincide con los valores guardados como Default.</div>');
- }
  const groups=groupedEntries(currentEntries);
  const camber=flattenCamber(c.car_info?.stance);
  if(camber.length)groups.Camber=camber;
@@ -83,6 +73,24 @@ function renderCurrent(){const c=data.current;if(!c?.detected){$('currentMeta').
  $('configIdentity').textContent=`${c.vehicle_key} · ${c.profile} · config #${c.config_id}`;
 }
 function benchControl(k,base){const actual=valFor(actualSliders(),k),p=Number(proposed[k]??base),changed=Math.abs(p-base)>.0001;return `<div class="bench-control ${changed?'changed':''}"><div class="control-top"><button class="param-name" data-param="${esc(k)}">${esc(label(k))}</button><span class="actual-value">ACTUAL ${fmt(actual,2)}</span><strong class="proposal-value">${fmt(p,2)}</strong></div><small class="subline">DEFAULT ${fmt(base,2)}</small><input type="range" min="-1" max="1" step="0.01" value="${p}" data-slider="${esc(k)}" aria-label="Propuesta ${esc(label(k))}"><div class="range-labels"><span>-1.00</span><span>0</span><span>+1.00</span></div><div class="mini-track"><i class="actual-marker" style="left:${(actual+1)*50}%"></i><i class="proposal-marker" style="left:${(p+1)*50}%"></i></div></div>`}
+function renderBenchBaseline(){
+ const c=data.current;if(!c?.detected){$('baselineStatus').textContent='Esperando la configuración real del vehículo.';$('saveBaseline').disabled=true;$('baselineDiff').innerHTML='<div class="empty">Esperando configuración.</div>';return}
+ const baseline=c.baseline;const fresh=(Date.now()/1000-Number(c.received_at||0))<=30;
+ const compatible=baseline?.build_compatible!==false;
+ $('baselineStatus').textContent=baseline
+  ?(compatible?`Default confirmado · guardado ${date(baseline.captured_at)} · origen config #${baseline.source_config_id}.`:`Default conservado de otro paquete mecánico · guardado ${date(baseline.captured_at)}. Sigue disponible como referencia, pero no se usa para predecir este paquete.`)
+  :'Todavía no hay un Default para este vehículo y perfil. Guardalo únicamente cuando esté en la configuración que querés tomar como referencia.';
+ $('saveBaseline').disabled=!fresh;
+ $('saveBaseline').textContent=baseline?(compatible?'Cambiar Default':'Guardar Default de este paquete'):'Guardar Default';
+ $('saveBaseline').title=fresh?'Guarda la configuración detectada como referencia del Banco de pruebas.':'Esperando una lectura reciente del juego fuera del Dyno.';
+ const currentEntries=flattenSliders(c.sliders);
+ if(!baseline){$('baselineDiff').innerHTML='<div class="empty">Cuando guardes el Default, acá vas a ver cuánto se aparta el vehículo de la referencia.</div>';return}
+ const baseMap=new Map(flattenSliders(baseline.sliders));
+ const diffs=currentEntries.filter(([k,v])=>baseMap.has(k)&&Math.abs(v-baseMap.get(k))>.0005).map(([k,v])=>({key:k,current:v,base:baseMap.get(k),delta:v-baseMap.get(k)}));
+ const groups=groupedEntries(diffs.map(d=>[d.key,d.current]));
+ const rows=currentGroupOrder.filter(g=>g!=='Camber').map(g=>{const keys=new Set((groups[g]||[]).map(x=>x[0]));const items=diffs.filter(d=>keys.has(d.key));return items.length?'<section class="baseline-diff-group"><h4>'+esc(g)+'</h4>'+items.map(d=>'<div class="baseline-diff-row"><span>'+esc(label(d.key))+'</span><span>Default '+fmt(d.base,3)+'</span><span>Actual '+fmt(d.current,3)+'</span><b class="'+(d.delta>0?'positive':'negative')+'">'+(d.delta>0?'+':'')+fmt(d.delta,3)+'</b></div>').join('')+'</section>':''}).join('');
+ $('baselineDiff').innerHTML='<div class="baseline-diff-summary"><strong>'+diffs.length+'</strong> parámetros distintos del Default</div>'+(rows||'<div class="empty">La configuración actual coincide con el Default.</div>');
+}
 function setupBench(){const c=data.current;if(!c?.detected){$('benchControls').innerHTML='<div class="empty">Esperando la configuración real del vehículo.</div>';return}
  const baseline=c.baseline;if(!baseline){$('benchControls').innerHTML='<div class="empty">Guardá primero una configuración de fábrica como Default para habilitar la simulación comparativa.</div>';$('benchNotice').textContent='Sin Default confirmado: no se puede comparar ni simular resultados respecto al original.';return}
  const baseEntries=flattenSliders(baseline.sliders);const baseMap=new Map(baseEntries);const entries=flattenSliders(c.sliders).filter(([k])=>groupForKey(k)!=='hidden'&&baseMap.has(k)).map(([k])=>[k,baseMap.get(k)]);
@@ -107,26 +115,35 @@ function buildProposalSliders(baseline){
 }
 function renderBenchPredictions(result){
  const host=$('benchPredictionResults');if(!host)return;
- const effects=result.effects||[];
+ if(result.available===false){host.innerHTML='<p class="bench-effect-empty">'+esc(result.note||'No hay evidencia compatible para esta referencia.')+'</p>';return}
+ const visibleMetrics=new Set(['speed_avg_kmh','positive_accel_g','yaw_rate_abs_dps','yaw_response_dps_per_deg','lateral_g_per_steer_deg','lateral_g_abs','slip_angle_abs_deg','front_slip_lat_abs','rear_slip_lat_abs','front_grip_feed','rear_grip_feed','roll_rate_abs_dps','pitch_rate_abs_dps','braking_decel_g']);
+ const effects=(result.effects||[]).filter(effect=>visibleMetrics.has(effect.metric));
  const cards=effects.map(effect=>{
-  const parts=(effect.contributions||[]).map(item=>{
+  const item=(effect.contributions||[])[0]||{};
+  const multi=(result.changed_parameters||[]).length>1;
+  let value='',detail='';
+  if(multi){
+   value='<b>Sin estimación combinada</b>';
+   detail='Se modificaron varios parámetros; todavía no hay un modelo multivariable validado para separar sus efectos conjuntos.';
+  }else if(item.status==='quantified'){
    const sign=item.trend==='+'?'+':item.trend==='-'?'−':'';
-   let value=item.status==='quantified'
-    ?(item.delta===null?'':`<b>${sign}${fmt(Math.abs(item.delta),2)} ${esc(effect.unit)}</b>${item.percent===null?'':`<small>(${sign}${fmt(Math.abs(item.percent),1)}%)</small>`}`)
-    :item.status==='trend'
-     ?`<b>${item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'Sin cambio detectado'}</b>`
-     :item.status==='unchanged'?'<b>= Sin cambio detectado</b>':`<b>Sin estimación</b><small>${esc(item.reason||'Evidencia insuficiente.')}</small>`;
-   return `<div class="bench-effect-contribution"><span>${esc(label(item.parameter))}</span><div>${value}<small>Confianza ${esc(item.confidence||'baja')} · ${fmt(item.pair_count||0,0)} pares · ${fmt(item.independent_episode_count||0,0)} episodios · ${fmt(item.context_count||0,0)} contextos</small></div></div>`;
-  }).join('');
-  const empty=effect.combined_status==='unavailable'
-   ?'<p class="bench-effect-empty">Sin estimación: faltan comparaciones equivalentes.</p>'
-   :effect.combined_status==='not_estimated'
-    ?'<p class="bench-effect-empty">Hay efectos individuales, pero no se calcula el resultado combinado: faltan pruebas de esta interacción.</p>':'';
-  return `<article class="bench-effect-card"><div class="bench-effect-title"><strong>${esc(effect.label)}</strong><span class="bench-effect-category">${esc(effect.category)}</span></div>${parts||empty}</article>`;
+   value='<b>'+sign+fmt(Math.abs(item.delta||0),2)+' '+esc(effect.unit)+'</b>'+(item.percent===null?'':'<small>'+sign+fmt(Math.abs(item.percent),1)+'%</small>');
+   detail='Confianza '+esc(item.confidence||'baja');
+  }else if(item.status==='trend'){
+   value='<b>'+(item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'= sin cambio')+'</b>';
+   detail='Confianza '+esc(item.confidence||'baja');
+  }else if(item.status==='unchanged'){
+   value='<b>= Sin cambio detectado</b>';detail='La variación queda dentro de la resolución de las mediciones.';
+  }else{
+   value='<b>Sin estimación</b>';
+   detail=esc(item.reason||'No hay comparaciones históricas equivalentes.');
+  }
+  return '<article class="bench-metric-row"><div class="bench-metric-name"><strong>'+esc(effect.label)+'</strong><small>'+esc(effect.category)+'</small></div><div class="bench-metric-result">'+value+'<small>'+detail+'</small></div></article>';
  }).join('');
- const scope=result.truncated?' · historial limitado a las 50.000 muestras más recientes':'';
- const combinedNote=(result.changed_parameters||[]).length>1?'<p class="bench-effect-empty">Se muestran contribuciones individuales; el efecto combinado no se estima sin pruebas de interacción.</p>':'';
- host.innerHTML=`<div class="bench-results-head"><span class="eyebrow">EFECTOS SOBRE LA CONDUCCIÓN</span><small>${fmt(result.sample_rows_used||0,0)} muestras analizadas${scope}</small></div>${combinedNote}${cards||'<div class="empty">La propuesta coincide con Default.</div>'}<p class="micro">${esc(result.note||'')}</p>`;
+ const scope=result.truncated?' · historial limitado a las 50.000 muestras elegibles más recientes':'';
+ const evidence=`${fmt(result.sample_rows_used||0,0)} muestras elegibles · ${fmt(result.qualified_configurations||0,0)} configuraciones · ${fmt(result.qualified_episodes||0,0)} episodios · ${fmt(result.qualified_contexts||0,0)} contextos · ${fmt(result.matched_pair_count||0,0)} comparaciones${scope}`;
+ const noResults=cards||'<p class="bench-effect-empty">No hay indicadores disponibles para esta propuesta.</p>';
+ host.innerHTML='<div class="bench-results-head"><span class="eyebrow">RESPUESTA DEL VEHÍCULO</span><small>'+evidence+'</small></div><div class="bench-metric-list">'+noResults+'</div><p class="micro">'+esc(result.note||'')+'</p>';
 }
 function requestBenchPrediction(){
  const c=data.current;if(!c?.detected||!c.baseline)return;
@@ -383,4 +400,4 @@ document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=
 document.querySelectorAll('.view').forEach(view=>{const back=document.createElement('button');back.type='button';back.className='view-back secondary';back.textContent='← Inicio';back.addEventListener('click',()=>switchTab('home'));view.insertBefore(back,view.firstChild);});['filterActivity','filterMap','filterArea','filterVehicle'].forEach(id=>$(id).addEventListener('change',renderEpisodes));$('refresh').addEventListener('click',refresh);$('refreshMaps').addEventListener('click',loadMaps);$('refreshInteractions').addEventListener('click',loadInteractions);$('refreshLearningCoverage').addEventListener('click',loadLearningCoverage);$('runLearningDiagnostics').addEventListener('click',loadLearningDiagnostics);$('interactionVehicleSelect').addEventListener('change',()=>{interactionVehicleKey=$('interactionVehicleSelect').value||null;data.interactions=null;loadInteractions()});$('runPlay').addEventListener('click',toggleRunPlayback);$('runReset').addEventListener('click',()=>{stopRunTimer();runState.elapsed=0;renderRunFrame()});$('searchRuns').addEventListener('click',()=>searchRuns(true));$('resetRunSearch').addEventListener('click',()=>{$('runSearchText').value='';$('runMinDuration').value='30';$('runFromDate').value='';$('runToDate').value='';searchRuns(false)});$('runSearchText').addEventListener('keydown',event=>{if(event.key==='Enter')searchRuns(true)});$('closeRunPlayer').addEventListener('click',()=>{stopRunTimer();const player=$('runPlayerPanel'),list=$('runsListPanel');player.classList.add('run-player-leaving');window.setTimeout(()=>{player.classList.remove('run-player-opening','run-player-leaving');player.hidden=true;list.hidden=false;list.classList.remove('runs-list-leaving');},280);});$('runSeek').addEventListener('input',()=>{if(!runState.detail)return;stopRunTimer();const a=runState.detail.samples||[];const total=a.length?Number(a[a.length-1].recorded_at)-Number(a[0].recorded_at):0;runState.elapsed=total*Number($('runSeek').value)/1000;renderRunFrame()});$('resetBench').addEventListener('click',()=>{proposed={};renderBench();toast('Propuesta restaurada al Default.')});$('backup').addEventListener('click',async()=>{try{const r=await fetch('/api/backup',{method:'POST',cache:'no-store'});if(!r.ok)throw new Error(String(r.status));await r.json();toast('Copia creada correctamente.')}catch(e){toast('No se pudo crear la copia.')}});refresh();searchRuns(false);loadLauncherIcons().catch(error=>console.warn('Iconos del launcher:',error));setInterval(refresh,5000);
 $('showPairing').addEventListener('click',async()=>{const result=$('pairingResult');try{renderPairingCode(await get('/api/pairing'));}catch(error){result.hidden=false;result.textContent=`No se pudo obtener el código: ${String(error)}`;}});
 
-$('saveBaseline').addEventListener('click',async()=>{const c=data.current;if(!c?.detected)return;const replace=!!c.baseline;const message=replace?'Vas a reemplazar el Default guardado por la configuración que el juego acaba de reportar. El Default anterior se conservará en el historial. Confirmás que esta configuración es realmente la de fábrica?':'Confirmás que este vehículo está exactamente con los reglajes originales de fábrica?';if(!confirm(message))return;try{const response=await fetch('/api/tuning-baseline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({config_id:c.config_id,source_timestamp:c.received_at,replace,confirm:'I_CONFIRM_FACTORY_DEFAULT'}),cache:'no-store'});const body=await response.json();if(!response.ok)throw new Error(body.error||'No se pudo guardar');toast(replace?'Default reemplazado; el anterior quedó archivado.':'Default guardado para este vehículo.');await refresh();}catch(error){toast(String(error.message||error));}});
+$('saveBaseline').addEventListener('click',async()=>{const c=data.current;if(!c?.detected)return;const replace=!!(c.baseline&&c.baseline.build_compatible!==false);const message=replace?'Vas a reemplazar el Default de este paquete. El anterior se conservará en el historial. Confirmás que esta configuración es la que querés usar como referencia?':'Vas a guardar la configuración actual como Default para este paquete y perfil. Confirmás que esta es la referencia que querés conservar?';if(!confirm(message))return;try{const response=await fetch('/api/tuning-baseline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({config_id:c.config_id,source_timestamp:c.received_at,replace,confirm:'I_CONFIRM_FACTORY_DEFAULT'}),cache:'no-store'});const body=await response.json();if(!response.ok)throw new Error(body.error||'No se pudo guardar');toast(replace?'Default reemplazado; el anterior quedó archivado.':'Default guardado para este paquete.');await refresh();}catch(error){toast(String(error.message||error));}});
