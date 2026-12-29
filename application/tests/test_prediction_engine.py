@@ -50,6 +50,25 @@ class PredictionEngineTests(unittest.TestCase):
         self.assertEqual(contribution["confidence"], "media")
         self.assertEqual(contribution["pair_count"], 3)
 
+    def test_configs_with_different_driving_contexts_can_be_compared(self):
+        configs, samples = fixture_data()
+        # Each setup was driven in different activity/surface/device/map contexts.
+        # A comparison must not require an identical context to recur.
+        for row in samples:
+            config_id = row["config_id"]
+            row["activity"] = {1: "acceleration", 2: "turn-left", 3: "braking"}[config_id]
+            row["surface"] = f"surface-{config_id}"
+            row["input_device"] = f"device-{config_id}"
+            row["map"] = f"map-{config_id}"
+        result = predict_effects(
+            configs, samples,
+            {"frontSprings": 0.0, "rearSprings": 0.0},
+            {"frontSprings": 0.5, "rearSprings": 0.0})
+        speed = next(item for item in result["effects"] if item["metric"] == "speed_avg_kmh")
+        self.assertEqual(speed["contributions"][0]["status"], "quantified")
+        self.assertEqual(speed["contributions"][0]["pair_count"], 3)
+        self.assertGreater(result["qualified_contexts"], 0)
+
     def test_no_comparable_configuration_returns_no_estimate(self):
         configs, samples = fixture_data()
         result = predict_effects(configs, samples,
