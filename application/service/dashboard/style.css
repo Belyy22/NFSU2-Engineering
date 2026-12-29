@@ -686,3 +686,7 @@ body:after{opacity:.12;filter:blur(30px);mix-blend-mode:screen;background:radial
 .bench-scope-row>b{color:#e0b16c;font-variant-numeric:tabular-nums}
 .bench-diagnostics-foot{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);font-size:10px;line-height:1.55;color:#aab0b6}
 @media(max-width:700px){.bench-diagnostics-grid{grid-template-columns:1fr}}
+
+/* Banco: acciones de referencia Actual / Default */
+.bench-toolbar-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.bench-toolbar-actions button{font-size:10px;padding:7px 10px}
