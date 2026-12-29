@@ -8,7 +8,7 @@ from pathlib import Path
 SERVICE_DIR = Path(__file__).resolve().parents[1] / "service"
 sys.path.insert(0, str(SERVICE_DIR))
 
-from prediction_engine import predict_effects
+from prediction_engine import predict_effects, summarize_observed_behavior
 
 
 def fixture_data():
@@ -146,6 +146,44 @@ class PredictionEngineTests(unittest.TestCase):
                                  {"frontSprings": 0.5, "rearSprings": 0.0})
         speed = next(item for item in result["effects"] if item["metric"] == "speed_avg_kmh")
         self.assertEqual(speed["combined_status"], "unavailable")
+
+
+    def test_vehicle_history_describes_dominant_setup_even_when_current_scope_is_empty(self):
+        configs = [
+            {"id": 1, "config_hash": "historic-config", "build_hash": "old-build",
+             "profile": "street", "sliders_json": json.dumps({"frontSprings": 0.4})},
+            {"id": 2, "config_hash": "current-config", "build_hash": "new-build",
+             "profile": "circuit", "sliders_json": json.dumps({"frontSprings": 0.0})},
+        ]
+        _, samples = fixture_data()
+        samples = [dict(row, config_id=1) for row in samples]
+        result = summarize_observed_behavior(
+            configs, samples, preferred_build_hash="new-build", preferred_profile="circuit")
+        self.assertTrue(result["available"])
+        self.assertEqual(result["build_hash"], "old-build")
+        self.assertEqual(result["profile"], "street")
+        self.assertEqual(result["episode_count"], 2)
+        self.assertEqual(result["sample_count"], 16)
+        values = {item["metric"]: item["value"] for item in result["metrics"]}
+        self.assertIsNotNone(values["speed_avg_kmh"])
+        self.assertIsNotNone(values["positive_accel_g"])
+        self.assertIsNotNone(values["lateral_g_abs"])
+        self.assertNotEqual(values["positive_accel_g"], values["lateral_g_abs"])
+
+    def test_observed_behavior_does_not_mix_different_configurations(self):
+        configs = [
+            {"id": 1, "config_hash": "dominant", "build_hash": "build-a",
+             "profile": "street", "sliders_json": json.dumps({"frontSprings": 0.2})},
+            {"id": 2, "config_hash": "minority", "build_hash": "build-b",
+             "profile": "street", "sliders_json": json.dumps({"frontSprings": -0.8})},
+        ]
+        _, samples = fixture_data()
+        dominant = [dict(row, config_id=1) for row in samples]
+        minority = [dict(row, config_id=2, episode_id=1000 + row["episode_id"])
+                    for row in samples[:8]]
+        result = summarize_observed_behavior(configs, dominant + minority)
+        self.assertEqual(result["config_hash"], "dominant")
+        self.assertEqual(result["episode_count"], 2)
 
 
 if __name__ == "__main__":
