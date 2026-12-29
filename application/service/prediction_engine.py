@@ -210,7 +210,7 @@ def _matched_config_pairs(configs: list[dict], outcomes: dict, key: str) -> list
     for config_id, context in outcomes:
         contexts_by_config[config_id].add(context)
     for index, left in enumerate(configs):
-        for right in configs[index + 1:]
+        for right in configs[index + 1:]:
             a, b = left["sliders"], right["sliders"]
             if not _same_except(a, b, key):
                 continue
