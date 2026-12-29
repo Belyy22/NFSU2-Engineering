@@ -97,8 +97,8 @@ function setupBench(){renderBenchBaseline();const c=data.current;if(!c?.detected
  const baseMap=new Map(flattenSliders(baseline.sliders));const entries=flattenSliders(c.sliders).filter(([k])=>groupForKey(k)!=='hidden'&&baseMap.has(k));
  if(!entries.length){$('benchControls').innerHTML='<div class="empty">No hay parámetros coincidentes entre Default y Actual.</div>';return}
  $('benchNotice').textContent=baseline.build_compatible===false||baseline.profile_compatible===false
-  ?'El Default se conserva como referencia, pero pertenece a otro paquete o perfil. Guardá uno para la configuración actual antes de calcular efectos.'
-  :'Comparación contra Default: se muestran efectos de conducción, sin calificar el reglaje. Las estimaciones dependen de pruebas históricas equivalentes.';
+  ?'El Default pertenece a otro paquete o perfil y se conserva solo como referencia. La estimación se calcula desde Actual hacia Propuesto dentro del paquete activo.'
+  :'Default y Actual se muestran por separado. La estimación compara configuraciones que difieren en un único slider; no exige repetir la misma actividad, superficie, mapa o dispositivo.';
  for(const [k,v] of entries)if(!(k in proposed))proposed[k]=Number(v);
  const groups=groupedEntries(entries);
  $('benchControls').innerHTML=currentGroupOrder.filter(g=>g!=='Camber').map(g=>{const items=groups[g]||[];return items.length?'<section class="bench-setting-group"><div class="setting-group-head"><h3>'+esc(g)+'</h3><span>'+items.length+' controles</span></div><div class="bench-controls">'+items.map(([k,v])=>benchControl(k,v)).join('')+'</div></section>':''}).join('');
@@ -160,7 +160,7 @@ function renderBenchPredictions(result){
  const diagnostics='<section class="bench-diagnostics"><div class="bench-diagnostics-title">DIAGNÓSTICO DE CAPTURA Y ELEGIBILIDAD</div>'+identitySummary+scopeTable+'<div class="bench-diagnostics-grid"><div><b>Historial del vehículo</b><small>'+fmt(result.raw_samples_total||0,0)+' brutas · '+fmt(result.eligible_samples_total||0,0)+' aptas por calidad</small>'+qualityRows(q.vehicle)+'</div><div><b>Paquete y perfil actuales</b><small>'+fmt(q.current_scope_raw_samples||0,0)+' brutas · '+fmt(scopeEligible,0)+' aptas · '+fmt(scopeTraining,0)+' con episodio</small>'+qualityRows(q.current_scope)+'</div></div><div class="bench-diagnostics-foot">Contextos candidatos: '+fmt(epi.candidate_contexts||0,0)+' · aptos: '+fmt(epi.qualified_contexts||0,0)+' · descartados por menos de '+fmt(q.minimum_episode_samples||8,0)+' muestras: '+fmt(epi.too_few_samples_contexts||0,0)+' · duración inferior a '+fmt(q.minimum_episode_seconds||0.6,2)+' s: '+fmt(epi.too_short_duration_contexts||0,0)+'. Episodios aptos únicos: '+fmt(epi.qualified_episodes||0,0)+'.</div></section>';
  host.innerHTML='<div class="bench-results-head"><span class="eyebrow">HISTORIAL DEL VEHÍCULO</span><small>'+historyEvidence+'</small></div>'+
   '<h4 class="bench-subheading">RESPUESTA DEL VEHÍCULO</h4><p class="micro">'+observedScope+'</p>'+
-  '<div class="bench-comparison-head"><span>INDICADOR</span><span>MEDIDO</span><span>EFECTO VS DEFAULT</span></div>'+
+  '<div class="bench-comparison-head"><span>INDICADOR</span><span>MEDIDO</span><span>CAMBIO ESTIMADO VS ACTUAL</span></div>'+
   '<div class="bench-metric-list">'+(rows||'<p class="bench-effect-empty">No hay indicadores disponibles.</p>')+'</div>'+
   diagnostics+
   '<p class="micro">'+comparisonEvidence+truncation+'</p><p class="micro">'+esc(result.note||'')+'</p>'+
@@ -171,7 +171,7 @@ function requestBenchPrediction(){
  if(benchPredictionTimer)window.clearTimeout(benchPredictionTimer);
  const request=++benchPredictionRequest;
  const proposal=buildProposalSliders(c.sliders);
- const host=$('benchPredictionResults');if(host)host.innerHTML='<p class="muted">Comparando telemetría histórica equivalente…</p>';
+ const host=$('benchPredictionResults');if(host)host.innerHTML='<p class="muted">Analizando episodios históricos del paquete activo…</p>';
  benchPredictionTimer=window.setTimeout(async()=>{
   try{
    const response=await fetch('/api/bench/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proposed:proposal}),cache:'no-store'});
