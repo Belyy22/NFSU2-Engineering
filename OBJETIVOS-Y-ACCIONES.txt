@@ -237,3 +237,18 @@ IMPLEMENTACIÓN INICIAL DEL MOTOR PREDICTIVO — COMPARACIONES EMPAREJADAS
 - Si no hay pares comparables, las pruebas son inconsistentes o el valor propuesto está fuera del rango observado, mostrar «Sin estimación» con el motivo. No reemplazar la ausencia de evidencia por explicaciones mecánicas genéricas.
 - Esta etapa es un modelo empírico local y conservador, no una identificación causal completa. La siguiente evolución debe incorporar diseños de pruebas controladas, interacciones multivariables y validación fuera de muestra, midiendo el error entre predicción y conducción real.
 
+
+
+AJUSTE DE BANCO DE PRUEBAS Y REFERENCIA DEFAULT — DICIEMBRE 2026
+-----------------------------------------------------------------
+- «Reglajes actuales» es solo lectura de la configuración detectada. No administra, crea ni reemplaza el Default.
+- El Default se guarda y administra desde «Banco de pruebas». Cambiar sliders en el juego no modifica la referencia guardada.
+- El Default sigue visible cuando cambia el paquete mecánico del vehículo. La app distingue Default compatible del mismo paquete y Default conservado de otro paquete; no calcula predicciones cruzando paquetes mecánicos incompatibles.
+- La referencia continúa separada por vehículo y perfil Dyno. Al guardar un Default para un paquete nuevo, se crea su referencia sin borrar la del paquete anterior.
+- El Banco presenta una sola fila por efecto de conducción. No repite el nombre de cada slider debajo de cada métrica ni duplica contadores de evidencia.
+- Indicadores visibles: velocidad media, aceleración longitudinal, velocidad de giro, respuesta de giro por dirección, mordida lateral por dirección, aceleración lateral, ángulo de derrape, deslizamiento lateral delantero/trasero, agarre delantero/trasero, velocidad de balanceo/cabeceo y desaceleración al frenar.
+- Aceleración longitudinal y lateral son magnitudes distintas: la primera describe cambio de velocidad hacia delante/atrás; la segunda describe aceleración transversal durante giro o derrape.
+- La evidencia se resume una sola vez para todo el panel: muestras elegibles, configuraciones, episodios, contextos y pares comparables.
+- Si existen miles de muestras pero proceden de una sola configuración, no se puede inferir el efecto de cambiar un slider. La app debe explicar esa limitación, no mostrar una repetición de «0 pares» en cada métrica.
+- El análisis amplía su ventana a 200.000 muestras elegibles y hasta 2.000 configuraciones por vehículo/paquete/perfil. La caché de entrenamiento evita repetir la consulta durante cada movimiento del control.
+- Si hay varios parámetros propuestos, esta versión no suma sus efectos individuales ni presenta una predicción conjunta no validada. El siguiente paso del motor es un modelo multivariable validado con datos de configuraciones que varíen de forma suficiente e independiente.
