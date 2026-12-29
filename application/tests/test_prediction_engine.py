@@ -135,7 +135,7 @@ class PredictionEngineTests(unittest.TestCase):
                                  {"frontSprings": 0.5, "rearSprings": 0.0})
         self.assertEqual(result["qualified_configurations"], 1)
         self.assertEqual(result["matched_pair_count"], 0)
-        self.assertIn("misma configuración", result["note"])
+        self.assertIn("mismo vehículo y paquete", result["note"])
 
     def test_two_axis_acceleration_metrics_remain_distinct(self):
         configs, samples = fixture_data()
