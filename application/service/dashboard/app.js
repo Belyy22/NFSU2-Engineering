@@ -120,41 +120,40 @@ function renderBenchPredictions(result){
  const host=$('benchPredictionResults');if(!host)return;
  const visibleMetrics=new Set(['speed_avg_kmh','positive_accel_g','yaw_rate_abs_dps','yaw_response_dps_per_deg','lateral_g_per_steer_deg','lateral_g_abs','slip_angle_abs_deg','front_slip_lat_abs','rear_slip_lat_abs','front_grip_feed','rear_grip_feed','roll_rate_abs_dps','pitch_rate_abs_dps','braking_decel_g']);
  const effects=(result.effects||[]).filter(effect=>visibleMetrics.has(effect.metric));
- const cards=effects.map(effect=>{
+ const observed=result.observed_behavior||{};
+ const observedByMetric=new Map((observed.metrics||[]).map(metric=>[metric.metric,metric]));
+ const rows=effects.map(effect=>{
+  const measured=observedByMetric.get(effect.metric);
+  const measuredUnit=measured?.unit==='feed'?'':' '+(measured?.unit||'');
+  const measuredValue=measured?.value==null?'—':fmt(measured.value,2)+measuredUnit;
   const item=(effect.contributions||[])[0]||{};
   const multi=(result.changed_parameters||[]).length>1;
-  let value='',detail='';
-  if(multi){value='<b>—</b>';}
+  let estimate='<b>—</b>',detail='';
+  if(multi){detail='Efecto conjunto sin modelo validado';}
   else if(item.status==='quantified'){
    const sign=item.trend==='+'?'+':item.trend==='-'?'−':'';
    const unit=effect.unit==='feed'?'':' '+effect.unit;
-   value='<b>'+sign+fmt(Math.abs(item.delta||0),2)+unit+'</b>'+(item.percent===null?'':'<small>'+sign+fmt(Math.abs(item.percent),1)+'%</small>');
+   estimate='<b>'+sign+fmt(Math.abs(item.delta||0),2)+unit+'</b>'+(item.percent===null?'':'<small>'+sign+fmt(Math.abs(item.percent),1)+'%</small>');
    detail='Confianza '+esc(item.confidence||'baja');
   }else if(item.status==='trend'){
-   value='<b>'+(item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'= sin cambio')+'</b>';
+   estimate='<b>'+(item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'= sin cambio')+'</b>';
    detail='Confianza '+esc(item.confidence||'baja');
-  }else if(item.status==='unchanged'){value='<b>=</b>';}
-  else{value='<b>'+(item.status==='out_of_range'?'Fuera de rango':item.status==='inconsistent'?'Inconsistente':'—')+'</b>';}
-  return '<div class="bench-metric-row"><div class="bench-metric-name"><strong>'+esc(effect.label)+'</strong></div><div class="bench-metric-result">'+value+(detail?'<small>'+detail+'</small>':'')+'</div></div>';
- }).join('');
- const observed=result.observed_behavior||{};
- const observedRows=(observed.metrics||[]).map(metric=>{
-  const unit=metric.unit==='feed'?'':' '+metric.unit;
-  const value=metric.value==null?'—':fmt(metric.value,2)+unit;
-  return '<div class="bench-metric-row"><div class="bench-metric-name"><strong>'+esc(metric.label)+'</strong></div><div class="bench-metric-result"><b>'+value+'</b><small>'+fmt(metric.episode_count||0,0)+' episodios</small></div></div>';
+  }else if(item.status==='unchanged'){estimate='<b>=</b>';}
+  else{estimate='<b>'+(item.status==='out_of_range'?'Fuera de rango':item.status==='inconsistent'?'Inconsistente':'—')+'</b>';detail=item.reason?esc(item.reason):'';}
+  return '<div class="bench-metric-row bench-comparison-row"><div class="bench-metric-name"><strong>'+esc(effect.label)+'</strong></div><div class="bench-metric-result"><b>'+measuredValue+'</b><small>'+(measured?fmt(measured.episode_count||0,0)+' episodios':'Sin datos')+'</small></div><div class="bench-metric-result">'+estimate+(detail?'<small>'+detail+'</small>':'')+'</div></div>';
  }).join('');
  const observedScope=observed.available
-  ?'Configuración histórica: '+esc(observed.profile||'perfil desconocido')+' · '+fmt(observed.sample_count||0,0)+' muestras aptas · '+fmt(observed.episode_count||0,0)+' episodios · '+fmt(observed.context_count||0,0)+' contextos · paquete '+esc(String(observed.build_hash||'').slice(0,8)||'—')
-  :'No hay episodios completos suficientes para calcular estos promedios.';
+  ?'Configuración histórica predominante: '+esc(observed.profile||'perfil desconocido')+' · '+fmt(observed.sample_count||0,0)+' muestras · '+fmt(observed.episode_count||0,0)+' episodios aptos · '+fmt(observed.context_count||0,0)+' contextos · paquete '+esc(String(observed.build_hash||'').slice(0,8)||'—')
+  :'No hay episodios completos suficientes para calcular promedios descriptivos.';
  const historyEvidence='Historial del vehículo: '+fmt(result.raw_samples_total||0,0)+' muestras totales · '+fmt(result.eligible_samples_total||0,0)+' aptas · '+fmt(result.configurations_available||0,0)+' configuraciones';
  const comparisonEvidence='Comparación actual: '+fmt(result.current_scope_eligible_samples||0,0)+' muestras aptas cargadas · '+fmt(result.current_scope_configurations||0,0)+' configuraciones · '+fmt(result.qualified_episodes||0,0)+' episodios aptos · '+fmt(result.qualified_contexts||0,0)+' contextos · '+fmt(result.matched_pair_count||0,0)+' pares comparables';
  const truncation=result.truncated?' · historial limitado a las 200.000 muestras elegibles más recientes':'';
- const noResults=cards||'<p class="bench-effect-empty">No hay estimación disponible para esta propuesta.</p>';
  host.innerHTML='<div class="bench-results-head"><span class="eyebrow">HISTORIAL DEL VEHÍCULO</span><small>'+historyEvidence+'</small></div>'+
-  '<h4 class="bench-subheading">COMPORTAMIENTO OBSERVADO</h4><p class="micro">'+observedScope+'</p>'+
-  (observedRows?'<div class="bench-metric-list">'+observedRows+'</div>':'<p class="bench-effect-empty">'+observedScope+'</p>')+
-  '<h4 class="bench-subheading">EFECTO ESTIMADO DEL REGLAJE</h4><p class="micro">'+comparisonEvidence+truncation+'</p>'+
-  '<div class="bench-metric-list">'+noResults+'</div><p class="micro">'+esc(result.note||'')+'</p><p class="micro">Los valores observados describen una configuración histórica predominante; no son predicciones. Las cifras de agarre son lecturas directas del feed, no coeficientes físicos calibrados.</p>';
+  '<h4 class="bench-subheading">RESPUESTA DEL VEHÍCULO</h4><p class="micro">'+observedScope+'</p>'+
+  '<div class="bench-comparison-head"><span>INDICADOR</span><span>MEDIDO</span><span>EFECTO VS DEFAULT</span></div>'+
+  '<div class="bench-metric-list">'+(rows||'<p class="bench-effect-empty">No hay indicadores disponibles.</p>')+'</div>'+
+  '<p class="micro">'+comparisonEvidence+truncation+'</p><p class="micro">'+esc(result.note||'')+'</p>'+
+  '<p class="micro">La columna Medido describe la configuración histórica predominante; no es una predicción. Las cifras de agarre son lecturas directas del feed, no coeficientes físicos calibrados.</p>';
 }
 function requestBenchPrediction(){
  const c=data.current;if(!c?.detected||!c.baseline)return;
