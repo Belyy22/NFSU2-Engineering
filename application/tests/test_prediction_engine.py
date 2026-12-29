@@ -138,6 +138,21 @@ class PredictionEngineTests(unittest.TestCase):
         self.assertTrue(all(item["contributions"][0]["status"] == "unchanged"
                             for item in result["effects"]))
 
+    def test_episode_qualification_diagnostics_explain_each_threshold(self):
+        from prediction_engine import summarize_episode_qualification
+        groups = [
+            {"episode_id": 1, "sample_count": 8, "first_at": 0.0, "last_at": 0.6},
+            {"episode_id": 2, "sample_count": 7, "first_at": 1.0, "last_at": 2.0},
+            {"episode_id": 3, "sample_count": 8, "first_at": 3.0, "last_at": 3.5},
+            {"episode_id": 4, "sample_count": 8, "first_at": 4.0, "last_at": 4.7},
+        ]
+        result = summarize_episode_qualification(groups)
+        self.assertEqual(result["candidate_contexts"], 4)
+        self.assertEqual(result["qualified_contexts"], 2)
+        self.assertEqual(result["qualified_episodes"], 2)
+        self.assertEqual(result["too_few_samples_contexts"], 1)
+        self.assertEqual(result["too_short_duration_contexts"], 1)
+
     def test_ineligible_and_short_episodes_do_not_contribute(self):
         configs, samples = fixture_data()
         samples = [dict(row, quality_eligible=0) for row in samples]
