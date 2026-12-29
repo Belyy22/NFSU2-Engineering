@@ -358,11 +358,31 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
             effects.append({"metric": metric, "label": label, "unit": unit, "category": category,
                             "contributions": [], "combined_status": "unavailable"})
 
+    qualified_configurations = len({config_id for config_id, _ in outcomes})
+    qualified_contexts = len(outcomes)
+    qualified_episodes = len({episode_id for slot in outcomes.values() for episode_id in slot["episode_ids"]})
+    matched_config_pairs = {
+        (min(pair["left_id"], pair["right_id"]), max(pair["left_id"], pair["right_id"]))
+        for pairs in matched_pairs.values() for pair in pairs
+    }
+    matched_pair_count = len(matched_config_pairs)
+    if not sample_rows:
+        note = "No hay muestras elegibles para entrenar comparaciones en este paquete y perfil."
+    elif not outcomes:
+        note = "Hay telemetría, pero no episodios que cumplan los mínimos de duración y muestras. Las muestras aisladas no bastan para atribuir cambios a un reglaje."
+    elif matched_pair_count == 0:
+        note = ("Hay telemetría y configuraciones registradas, pero no existen pares históricos comparables que permitan aislar los parámetros modificados. "
+                "Miles de muestras de una misma configuración describen cómo se comporta, pero no permiten saber qué cambiaría al mover un slider. "
+                "Se necesitan pruebas del mismo vehículo y paquete con cambios de reglaje registrados.")
+    elif len(changed) > 1:
+        note = "Hay comparaciones históricas individuales, pero el efecto conjunto de varios sliders no se suma: todavía falta validar un modelo multivariable."
+    else:
+        note = "Estimación empírica local basada en configuraciones y episodios comparables. No equivale a una prueba causal controlada."
     return {
         "available": True, "changed_parameters": changed, "effects": effects,
-        "qualified_configurations": len({config_id for config_id, _ in outcomes}),
-        "qualified_contexts": len(outcomes),
-        "qualified_episodes": len({episode_id for slot in outcomes.values() for episode_id in slot["episode_ids"]}),
-        "note": ("Se estiman efectos individuales. No se suman cuando hay varios parámetros modificados: "
-                 "la interacción conjunta requiere comparaciones históricas de esa combinación. Para ampliar evidencia: repetir la misma maniobra, mapa, superficie y dispositivo con Default y al menos dos valores alternativos de un único parámetro; reunir al menos dos episodios aptos por configuración."),
+        "qualified_configurations": qualified_configurations,
+        "qualified_contexts": qualified_contexts,
+        "qualified_episodes": qualified_episodes,
+        "matched_pair_count": matched_pair_count,
+        "note": note,
     }
