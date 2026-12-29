@@ -73,7 +73,7 @@ function renderCurrent(){const c=data.current;if(!c?.detected){$('currentMeta').
  $('currentSliders').innerHTML=currentGroupOrder.map(g=>renderReadGroup(g,groups[g]||[])).join('')||'<div class="empty">El feed todavía no reportó reglajes compatibles con estas secciones.</div>';
  $('configIdentity').textContent=`${c.vehicle_key} · ${c.profile} · config #${c.config_id}`;
 }
-function benchControl(k,base){const actual=valFor(actualSliders(),k),p=Number(proposed[k]??base),changed=Math.abs(p-base)>.0001;return `<div class="bench-control ${changed?'changed':''}"><div class="control-top"><button class="param-name" data-param="${esc(k)}">${esc(label(k))}</button><span class="actual-value">ACTUAL ${fmt(actual,2)}</span><strong class="proposal-value">${fmt(p,2)}</strong></div><small class="subline">DEFAULT ${fmt(base,2)}</small><input type="range" min="-1" max="1" step="0.01" value="${p}" data-slider="${esc(k)}" aria-label="Propuesta ${esc(label(k))}"><div class="range-labels"><span>-1.00</span><span>0</span><span>+1.00</span></div><div class="mini-track"><i class="actual-marker" style="left:${(actual+1)*50}%"></i><i class="proposal-marker" style="left:${(p+1)*50}%"></i></div></div>`}
+function benchControl(k,base){const actual=valFor(actualSliders(),k),p=Number(proposed[k]??actual),changed=Math.abs(p-actual)>.0001;return `<div class="bench-control ${changed?'changed':''}"><div class="control-top"><button class="param-name" data-param="${esc(k)}">${esc(label(k))}</button><span class="actual-value">ACTUAL ${fmt(actual,2)}</span><strong class="proposal-value">${fmt(p,2)}</strong></div><small class="subline">DEFAULT ${fmt(base,2)}</small><input type="range" min="-1" max="1" step="0.01" value="${p}" data-slider="${esc(k)}" aria-label="Propuesta ${esc(label(k))}"><div class="range-labels"><span>-1.00</span><span>0</span><span>+1.00</span></div><div class="mini-track"><i class="actual-marker" style="left:${(actual+1)*50}%"></i><i class="proposal-marker" style="left:${(p+1)*50}%"></i></div></div>`}
 function renderBenchBaseline(){
  const c=data.current;if(!c?.detected){$('baselineStatus').textContent='Esperando la configuración real del vehículo.';$('saveBaseline').disabled=true;$('baselineDiff').innerHTML='<div class="empty">Esperando configuración.</div>';return}
  const baseline=c.baseline;const fresh=(Date.now()/1000-Number(c.received_at||0))<=30;
@@ -94,7 +94,7 @@ function renderBenchBaseline(){
 }
 function setupBench(){renderBenchBaseline();const c=data.current;if(!c?.detected){$('benchControls').innerHTML='<div class="empty">Esperando la configuración real del vehículo.</div>';return}
  const baseline=c.baseline;if(!baseline){$('benchControls').innerHTML='<div class="empty">Guardá el Default desde esta pestaña para habilitar las propuestas.</div>';$('benchNotice').textContent='Primero guardá una referencia Default desde el Banco de pruebas.';return}
- const baseEntries=flattenSliders(baseline.sliders);const baseMap=new Map(baseEntries);const entries=flattenSliders(c.sliders).filter(([k])=>groupForKey(k)!=='hidden'&&baseMap.has(k)).map(([k])=>[k,baseMap.get(k)]);
+ const baseMap=new Map(flattenSliders(baseline.sliders));const entries=flattenSliders(c.sliders).filter(([k])=>groupForKey(k)!=='hidden'&&baseMap.has(k));
  if(!entries.length){$('benchControls').innerHTML='<div class="empty">No hay parámetros coincidentes entre Default y Actual.</div>';return}
  $('benchNotice').textContent=baseline.build_compatible===false||baseline.profile_compatible===false
   ?'El Default se conserva como referencia, pero pertenece a otro paquete o perfil. Guardá uno para la configuración actual antes de calcular efectos.'
@@ -102,13 +102,13 @@ function setupBench(){renderBenchBaseline();const c=data.current;if(!c?.detected
  for(const [k,v] of entries)if(!(k in proposed))proposed[k]=Number(v);
  const groups=groupedEntries(entries);
  $('benchControls').innerHTML=currentGroupOrder.filter(g=>g!=='Camber').map(g=>{const items=groups[g]||[];return items.length?'<section class="bench-setting-group"><div class="setting-group-head"><h3>'+esc(g)+'</h3><span>'+items.length+' controles</span></div><div class="bench-controls">'+items.map(([k,v])=>benchControl(k,v)).join('')+'</div></section>':''}).join('');
- $('benchControls').querySelectorAll('input[data-slider]').forEach(el=>el.addEventListener('input',()=>{const k=el.dataset.slider;proposed[k]=Number(el.value);selectedParam=k;const card=el.closest('.bench-control');const base=valFor(baseline.sliders,k);card.classList.toggle('changed',Math.abs(proposed[k]-base)>.0001);card.querySelector('.proposal-value').textContent=fmt(proposed[k],2);card.querySelector('.proposal-marker').style.left=((proposed[k]+1)*50)+'%';renderEffect();}));
+ $('benchControls').querySelectorAll('input[data-slider]').forEach(el=>el.addEventListener('input',()=>{const k=el.dataset.slider;proposed[k]=Number(el.value);selectedParam=k;const card=el.closest('.bench-control');const base=valFor(baseline.sliders,k);card.classList.toggle('changed',Math.abs(proposed[k]-valFor(actualSliders(),k))>.0001);card.querySelector('.proposal-value').textContent=fmt(proposed[k],2);card.querySelector('.proposal-marker').style.left=((proposed[k]+1)*50)+'%';renderEffect();}));
  $('benchControls').querySelectorAll('button[data-param]').forEach(el=>el.addEventListener('click',()=>{selectedParam=el.dataset.param;renderEffect();}));
  if(!selectedParam||!entries.some(([k])=>k===selectedParam))selectedParam=entries[0][0];renderEffect();
 }
 let benchPredictionTimer=null,benchPredictionRequest=0;
-function buildProposalSliders(baseline){
- const result=JSON.parse(JSON.stringify(baseline||{}));
+function buildProposalSliders(actual){
+ const result=JSON.parse(JSON.stringify(actual||{}));
  for(const [path,value] of Object.entries(proposed)){
   const match=/^([^\.]+)\.(\d+)$/.exec(path);
   if(match&&Array.isArray(result[match[1]]))result[match[1]][Number(match[2])]=value;
@@ -170,7 +170,7 @@ function requestBenchPrediction(){
  const c=data.current;if(!c?.detected||!c.baseline)return;
  if(benchPredictionTimer)window.clearTimeout(benchPredictionTimer);
  const request=++benchPredictionRequest;
- const proposal=buildProposalSliders(c.baseline.sliders);
+ const proposal=buildProposalSliders(c.sliders);
  const host=$('benchPredictionResults');if(host)host.innerHTML='<p class="muted">Comparando telemetría histórica equivalente…</p>';
  benchPredictionTimer=window.setTimeout(async()=>{
   try{
