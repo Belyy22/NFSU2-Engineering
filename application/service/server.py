@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from auth import AuthManager, extension_origin
 from analysis_engine import summarize_interactions, segment_interaction_windows
-from prediction_engine import predict_effects, summarize_observed_behavior, summarize_episode_qualification
+from prediction_engine import predict_effects, summarize_observed_behavior, summarize_episode_qualification, classify_scope_identity
 
 APP_NAME = "NFSU2 Engineering Local"
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -1514,6 +1514,52 @@ class Handler(BaseHTTPRequestHandler):
                     GROUP BY s.config_id,s.episode_id,s.activity,surface,input_device,map""",
                     scope_args).fetchall()
                 episode_diagnostics=summarize_episode_qualification([dict(row) for row in scope_episode_groups])
+                # Expose the exact identity used for this query and every recorded
+                # package/profile scope for this vehicle. This is diagnostic only:
+                # it never broadens the causal comparison scope.
+                scope_identity_rows=STORE.db.execute("""SELECT c.build_hash,c.profile,
+                        COUNT(DISTINCT c.id) configurations,COUNT(s.id) raw_samples,
+                        SUM(CASE WHEN s.quality_eligible=1 THEN 1 ELSE 0 END) eligible_samples,
+                        SUM(CASE WHEN s.quality_eligible=1 AND s.episode_id IS NOT NULL
+                            AND s.activity NOT IN ('impact','airborne/contact','stopped') THEN 1 ELSE 0 END) training_samples,
+                        MAX(s.received_at) latest_sample_at,MAX(c.last_seen) latest_config_at
+                    FROM configs c JOIN vehicles v ON v.id=c.vehicle_id
+                    LEFT JOIN samples s ON s.config_id=c.id
+                    WHERE v.vehicle_key=?
+                    GROUP BY c.build_hash,c.profile
+                    ORDER BY latest_sample_at DESC,latest_config_at DESC""",
+                    (current["vehicle_key"],)).fetchall()
+                scope_identity=[]
+                for row in scope_identity_rows:
+                    scope_identity.append({
+                        "build_hash":row["build_hash"],"profile":row["profile"],
+                        "match":classify_scope_identity(current.get("build_hash"),current.get("profile"),
+                                                        row["build_hash"],row["profile"]),
+                        "configurations":int(row["configurations"] or 0),
+                        "raw_samples":int(row["raw_samples"] or 0),
+                        "eligible_samples":int(row["eligible_samples"] or 0),
+                        "training_samples":int(row["training_samples"] or 0),
+                        "latest_sample_at":row["latest_sample_at"],
+                        "latest_config_at":row["latest_config_at"]})
+                car_info=current.get("car_info") or {}
+                upgrades=car_info.get("upgrades") or {}
+                gears=car_info.get("gears")
+                gear_ratios=car_info.get("gearRatios")
+                result["capture_identity"]={
+                    "vehicle_key":current.get("vehicle_key"),
+                    "config_id":current.get("config_id"),
+                    "source":current.get("source"),
+                    "build_hash":current.get("build_hash"),
+                    "profile":current.get("profile"),
+                    "components":{
+                        "drivetrain_present":bool(car_info.get("drivetrain")),
+                        "upgrades_count":len(upgrades) if isinstance(upgrades,(dict,list)) else 0,
+                        "gears_count":len(gears) if isinstance(gears,(dict,list)) else (1 if gears is not None else 0),
+                        "gear_ratios_count":len(gear_ratios) if isinstance(gear_ratios,(dict,list)) else (1 if gear_ratios is not None else 0),
+                        "mass_present":car_info.get("mass") is not None
+                    },
+                    "scopes":scope_identity
+                }
                 baseline=current["baseline"]
                 compatible=(baseline.get("build_compatible") is not False
                             and baseline.get("profile_compatible") is not False)
