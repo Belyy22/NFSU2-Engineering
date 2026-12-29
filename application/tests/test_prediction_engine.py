@@ -127,6 +127,17 @@ class PredictionEngineTests(unittest.TestCase):
         self.assertIn("positive_accel_g", metrics)
         self.assertIn("lateral_g_abs", metrics)
 
+
+    def test_default_proposal_keeps_single_compact_metric_list(self):
+        configs, samples = fixture_data()
+        result = predict_effects(configs, samples,
+                                 {"frontSprings": 0.0, "rearSprings": 0.0},
+                                 {"frontSprings": 0.0, "rearSprings": 0.0})
+        self.assertEqual(result["changed_parameters"], [])
+        self.assertTrue(result["effects"])
+        self.assertTrue(all(item["contributions"][0]["status"] == "unchanged"
+                            for item in result["effects"]))
+
     def test_ineligible_and_short_episodes_do_not_contribute(self):
         configs, samples = fixture_data()
         samples = [dict(row, quality_eligible=0) for row in samples]
