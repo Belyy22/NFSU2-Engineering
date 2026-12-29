@@ -1545,6 +1545,14 @@ class Handler(BaseHTTPRequestHandler):
                 upgrades=car_info.get("upgrades") or {}
                 gears=car_info.get("gears")
                 gear_ratios=car_info.get("gearRatios")
+                baseline=current["baseline"]
+                compatible=(baseline.get("build_compatible") is not False
+                            and baseline.get("profile_compatible") is not False)
+                prediction_configs=current_configs if compatible else []
+                prediction_samples=current_samples if compatible else []
+                result=predict_effects(
+                    prediction_configs,prediction_samples,
+                    baseline.get("sliders") or {},body["proposed"])
                 result["capture_identity"]={
                     "vehicle_key":current.get("vehicle_key"),
                     "config_id":current.get("config_id"),
@@ -1560,14 +1568,6 @@ class Handler(BaseHTTPRequestHandler):
                     },
                     "scopes":scope_identity
                 }
-                baseline=current["baseline"]
-                compatible=(baseline.get("build_compatible") is not False
-                            and baseline.get("profile_compatible") is not False)
-                prediction_configs=current_configs if compatible else []
-                prediction_samples=current_samples if compatible else []
-                result=predict_effects(
-                    prediction_configs,prediction_samples,
-                    baseline.get("sliders") or {},body["proposed"])
                 observed=summarize_observed_behavior(
                     config_rows,sample_rows,current.get("build_hash"),current.get("profile"))
                 result["observed_behavior"]=observed
