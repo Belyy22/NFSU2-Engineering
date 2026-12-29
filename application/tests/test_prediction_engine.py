@@ -106,6 +106,27 @@ class PredictionEngineTests(unittest.TestCase):
         self.assertEqual(stability["combined_status"], "unchanged")
         self.assertEqual(stability["contributions"][0]["trend"], "=")
 
+
+    def test_thousands_of_samples_from_one_setup_do_not_claim_slider_effect(self):
+        configs, samples = fixture_data()
+        samples = [dict(row, config_id=1, episode_id=900 + (row["episode_id"] % 2))
+                   for row in samples]
+        result = predict_effects(configs[:1], samples,
+                                 {"frontSprings": 0.0, "rearSprings": 0.0},
+                                 {"frontSprings": 0.5, "rearSprings": 0.0})
+        self.assertEqual(result["qualified_configurations"], 1)
+        self.assertEqual(result["matched_pair_count"], 0)
+        self.assertIn("misma configuración", result["note"])
+
+    def test_two_axis_acceleration_metrics_remain_distinct(self):
+        configs, samples = fixture_data()
+        result = predict_effects(configs, samples,
+                                 {"frontSprings": 0.0, "rearSprings": 0.0},
+                                 {"frontSprings": 0.5, "rearSprings": 0.0})
+        metrics = {item["metric"] for item in result["effects"]}
+        self.assertIn("positive_accel_g", metrics)
+        self.assertIn("lateral_g_abs", metrics)
+
     def test_ineligible_and_short_episodes_do_not_contribute(self):
         configs, samples = fixture_data()
         samples = [dict(row, quality_eligible=0) for row in samples]
