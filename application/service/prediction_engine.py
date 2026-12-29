@@ -198,6 +198,12 @@ def summarize_episode_qualification(groups: Iterable[Mapping[str, Any]]) -> dict
 
 
 def _config_episode_data(samples: Iterable[Mapping[str, Any]]) -> dict:
+    """Aggregate qualified episode responses per configuration, not per exact context.
+
+    Activity, surface, input device and map remain recorded as descriptive strata,
+    but a configuration comparison does not require the same context to recur.
+    Each qualified episode-context segment contributes one metric observation.
+    """
     grouped: dict[tuple, list[Mapping[str, Any]]] = defaultdict(list)
     for sample in samples:
         if not sample.get("quality_eligible") or sample.get("episode_id") is None:
@@ -211,7 +217,7 @@ def _config_episode_data(samples: Iterable[Mapping[str, Any]]) -> dict:
         )
         grouped[key].append(sample)
 
-    result: dict[tuple, dict] = {}
+    result: dict[Any, dict] = {}
     for key, rows in grouped.items():
         times = [_num(row.get("received_at")) for row in rows]
         times = [value for value in times if value is not None]
@@ -219,17 +225,25 @@ def _config_episode_data(samples: Iterable[Mapping[str, Any]]) -> dict:
         if len(rows) < MIN_EPISODE_SAMPLES or duration < MIN_EPISODE_SECONDS:
             continue
         metrics = _episode_metrics(rows, str(key[2] or "unknown"))
-        if metrics:
-            context = key[2:]
-            config_id = key[0]
-            slot = result.setdefault((config_id, context), {"episodes": 0, "episode_ids": set(), "metrics": defaultdict(list)})
-            slot["episodes"] += 1
-            slot["episode_ids"].add(key[1])
-            for name, value in metrics.items():
-                slot["metrics"][name].append(value)
+        if not metrics:
+            continue
+        config_id = key[0]
+        slot = result.setdefault(config_id, {
+            "episodes": 0, "episode_ids": set(), "contexts": set(),
+            "metrics": defaultdict(list),
+        })
+        slot["episodes"] += 1
+        slot["episode_ids"].add(key[1])
+        slot["contexts"].add(key[2:])
+        for name, value in metrics.items():
+            slot["metrics"][name].append(value)
 
     for slot in result.values():
-        slot["metrics"] = {name: mean(values) for name, values in slot["metrics"].items() if values}
+        # Equal weight per qualified episode-context segment; long sessions do
+        # not dominate merely because they emitted more telemetry samples.
+        slot["metrics"] = {
+            name: mean(values) for name, values in slot["metrics"].items() if values
+        }
     return result
 
 
@@ -245,11 +259,13 @@ def _same_except(left: Mapping[str, float], right: Mapping[str, float], changed_
 
 
 def _matched_config_pairs(configs: list[dict], outcomes: dict, key: str) -> list[dict]:
-    """Build parameter-isolated configuration/context pairs once per proposal."""
+    """Pair configs that differ only in one slider, across their own episodes.
+
+    No exact activity/surface/map/device overlap is required. Other slider
+    values remain fixed so the parameter contrast is not confounded by another
+    recorded slider change.
+    """
     pairs = []
-    contexts_by_config: dict[Any, set] = defaultdict(set)
-    for config_id, context in outcomes:
-        contexts_by_config[config_id].add(context)
     for index, left in enumerate(configs):
         for right in configs[index + 1:]:
             a, b = left["sliders"], right["sliders"]
@@ -258,17 +274,16 @@ def _matched_config_pairs(configs: list[dict], outcomes: dict, key: str) -> list
             av, bv = a.get(key), b.get(key)
             if av is None or bv is None or abs(bv - av) <= EPSILON:
                 continue
-            contexts = contexts_by_config[left["id"]] & contexts_by_config[right["id"]]
-            for context in contexts:
-                l = outcomes.get((left["id"], context))
-                r = outcomes.get((right["id"], context))
-                if not l or not r:
-                    continue
-                pairs.append({
-                    "left_id": left["id"], "right_id": right["id"],
-                    "left_value": av, "right_value": bv,
-                    "left": l, "right": r, "context": context,
-                })
+            l = outcomes.get(left["id"])
+            r = outcomes.get(right["id"])
+            if not l or not r:
+                continue
+            pairs.append({
+                "left_id": left["id"], "right_id": right["id"],
+                "left_value": av, "right_value": bv,
+                "left": l, "right": r,
+                "contexts": l["contexts"] | r["contexts"],
+            })
     return pairs
 
 
@@ -285,9 +300,10 @@ def _paired_slopes(matched_pairs: list[dict], metric: str) -> list[dict]:
             "left_value": item["left_value"], "right_value": item["right_value"],
             "left_metric": left["metrics"][metric], "right_metric": right["metrics"][metric],
             "episode_ids": left["episode_ids"] | right["episode_ids"],
-            "context": item["context"],
+            "contexts": item["contexts"],
         })
     return pairs
+
 
 def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, float],
                     proposal: Mapping[str, float], key: str, metric: str,
@@ -301,7 +317,7 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
 
     pairs = _paired_slopes(matched_pairs, metric)
     if not pairs:
-        return {"status": "unavailable", "reason": "No hay configuraciones históricas comparables que difieran únicamente en este parámetro."}
+        return {"status": "unavailable", "reason": "No hay configuraciones del mismo vehículo y paquete que aíslen este parámetro manteniendo los demás sliders constantes."}
 
     observed_values = [value for item in pairs for value in (item["left_value"], item["right_value"])]
     low, high = min(observed_values), max(observed_values)
@@ -331,7 +347,7 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
             "delta": 0.0, "percent": 0.0, "baseline_value": baseline_metric,
             "confidence": "media" if pair_count >= 3 else "baja",
             "pair_count": pair_count, "independent_episode_count": episode_count,
-            "observed_levels": levels, "context_count": len({item["context"] for item in pairs}),
+            "observed_levels": levels, "context_count": len({context for item in pairs for context in item["contexts"]}),
             "reason": "No se detecta una variación relevante dentro de la resolución de las mediciones.",
         }
     if direction_share >= .8 and pair_count >= 3 and levels >= 3 and relative_spread <= .5:
@@ -341,7 +357,7 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
         confidence = "baja"
         status = "trend"
     else:
-        return {"status": "inconsistent", "reason": "Las comparaciones equivalentes no muestran una dirección consistente."}
+        return {"status": "inconsistent", "reason": "Las comparaciones entre configuraciones no muestran una dirección consistente."}
 
     percent = (raw_delta / abs(baseline_metric) * 100) if abs(baseline_metric) > EPSILON else None
     return {
@@ -350,8 +366,8 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
         "percent": percent if status == "quantified" else None,
         "baseline_value": baseline_metric, "confidence": confidence,
         "pair_count": pair_count, "independent_episode_count": episode_count,
-        "observed_levels": levels, "context_count": len({item["context"] for item in pairs}),
-        "activities": sorted({str(item["context"][0]) for item in pairs}),
+        "observed_levels": levels, "context_count": len({context for item in pairs for context in item["contexts"]}),
+        "activities": sorted({str(context[0]) for item in pairs for context in item["contexts"]}),
         "direction_consistency": direction_share,
         "relative_slope_spread": relative_spread,
         "reason": "Estimación basada en comparaciones históricas emparejadas; no equivale a una prueba causal controlada.",
@@ -521,8 +537,8 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
              "combined_status": "unchanged"}
             for metric, (label, unit, category) in METRIC_META.items()
         ]
-    qualified_configurations = len({config_id for config_id, _ in outcomes})
-    qualified_contexts = len(outcomes)
+    qualified_configurations = len(outcomes)
+    qualified_contexts = sum(len(slot["contexts"]) for slot in outcomes.values())
     qualified_episodes = len({episode_id for slot in outcomes.values() for episode_id in slot["episode_ids"]})
     matched_config_pairs = {
         (min(pair["left_id"], pair["right_id"]), max(pair["left_id"], pair["right_id"]))
@@ -536,9 +552,9 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
     elif not outcomes:
         note = "Hay telemetría, pero no episodios que cumplan los mínimos de duración y muestras. Las muestras aisladas no bastan para atribuir cambios a un reglaje."
     elif matched_pair_count == 0:
-        note = ("Hay telemetría y configuraciones registradas, pero no existen pares históricos comparables que permitan aislar los parámetros modificados. "
-                "Miles de muestras de una misma configuración describen cómo se comporta, pero no permiten saber qué cambiaría al mover un slider. "
-                "Se necesitan pruebas del mismo vehículo y paquete con cambios de reglaje registrados.")
+        note = ("Hay telemetría y episodios aptos, pero no existen configuraciones del mismo vehículo y paquete que permitan aislar el slider modificado. "
+                "No se exige repetir la misma actividad, superficie, mapa o dispositivo: se agregan episodios independientes por configuración. "
+                "Para atribuir una diferencia a un slider, los demás parámetros registrados deben permanecer constantes entre las configuraciones comparadas.")
     elif len(changed) > 1:
         note = "Hay comparaciones históricas individuales, pero el efecto conjunto de varios sliders no se suma: todavía falta validar un modelo multivariable."
     else:
