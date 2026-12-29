@@ -56,10 +56,19 @@ class TuningBaselineLookupTests(unittest.TestCase):
         self.assertTrue(baseline["build_compatible"])
         self.assertEqual(baseline["sliders"], {"frontSprings": 0.7})
 
-    def test_defaults_do_not_leak_between_dynoprofiles(self):
+    def test_other_dynoprofile_default_remains_visible_but_incompatible(self):
         self.add_baseline("old-package", profile="drift", captured_at=10)
         baseline = self.store.get_tuning_baseline("mustang", "new-package", "street")
-        self.assertIsNone(baseline)
+        self.assertIsNotNone(baseline)
+        self.assertFalse(baseline["profile_compatible"])
+
+    def test_matching_profile_precedes_newer_other_profile(self):
+        self.add_baseline("old-package", profile="street", captured_at=5)
+        self.add_baseline("new-package", profile="drift", captured_at=20)
+        baseline = self.store.get_tuning_baseline("mustang", "newer-package", "street")
+        self.assertEqual(baseline["profile"], "street")
+        self.assertFalse(baseline["build_compatible"])
+        self.assertTrue(baseline["profile_compatible"])
 
 
 if __name__ == "__main__":
