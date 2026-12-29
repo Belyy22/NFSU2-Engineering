@@ -156,6 +156,19 @@ METRIC_META = {
 }
 
 
+def classify_scope_identity(current_build: str, current_profile: str,
+                            candidate_build: str, candidate_profile: str) -> str:
+    same_build = str(current_build or "") == str(candidate_build or "")
+    same_profile = str(current_profile or "") == str(candidate_profile or "")
+    if same_build and same_profile:
+        return "paquete y perfil actuales"
+    if same_build:
+        return "mismo paquete; otro perfil"
+    if same_profile:
+        return "mismo perfil; otro paquete"
+    return "paquete y perfil diferentes"
+
+
 def summarize_episode_qualification(groups: Iterable[Mapping[str, Any]]) -> dict[str, int]:
     """Explain episode qualification without changing the quality filter."""
     candidate_contexts = qualified_contexts = 0
