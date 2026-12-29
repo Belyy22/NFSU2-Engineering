@@ -1,7 +1,7 @@
 (() => {
   const KEY = '__nfsu2EngineeringBridgeController';
   const existing = window[KEY];
-  if (existing && existing.version === 4) {
+  if (existing && existing.version === 5) {
     existing.reconnect();
     return;
   }
@@ -70,6 +70,7 @@
       nfsu2: 'car', v: c.v, frame: c.frame, time: c.time, dt: c.dt,
       car: c.car, state: c.state, units: c.units,
       carModel: c.carModel, carKey: c.carKey,
+      upgrades: c.upgrades, gears: c.gears, gearRatios: c.gearRatios,
       speed: c.speed, speedFwd: c.speedFwd, rpm: c.rpm, gear: c.gear,
       throttle: c.throttle, brake: c.brake, handbrake: c.handbrake, clutch: c.clutch,
       steer: c.steer, steerAngle: c.steerAngle, slipAngle: c.slipAngle,
@@ -182,7 +183,8 @@
     sample._spatialKeys = feedKeys;
     sample._feedProbe = feedProbe;
     sample._receivedAt = Date.now() / 1000;
-    sample._carInfo = carInfo ? { carKey: carInfo.carKey, carModel: carInfo.carModel, name: carInfo.name, drivetrain: carInfo.drivetrain, mass: carInfo.mass, power: carInfo.power, dyno: carInfo.dyno } : null;
+    sample._carInfo = carInfo ? { carKey: carInfo.carKey, carModel: carInfo.carModel, name: carInfo.name, drivetrain: carInfo.drivetrain, mass: carInfo.mass, power: carInfo.power,
+      upgrades: carInfo.upgrades, gears: carInfo.gears, gearRatios: carInfo.gearRatios, dyno: carInfo.dyno } : null;
     pending.push(sample);
     acceptedCount++;
     if (pending.length > 18000) pending.splice(0, pending.length - 18000);
@@ -268,7 +270,7 @@
     stop();
   }
 
-  const controller = { version: 4, reconnect, stop };
+  const controller = { version: 5, reconnect, stop };
   window[KEY] = controller;
   window.__nfsu2EngineeringBridgeInstalled = true;
   window.addEventListener('message', onMessage, false);

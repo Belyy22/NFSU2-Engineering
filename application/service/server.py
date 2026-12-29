@@ -1280,6 +1280,12 @@ class Store:
             "stored_scope_sample_count": stored_count, "analyzed_sample_count": len(samples),
             "truncated": stored_count > len(samples), "episode_count": episode_count,
             "window_count": len(all_windows), "displayed_window_count": min(250, len(all_windows)),
+            "analysis_layers": {
+                "instantaneous": sum(1 for window in all_windows if window.get("analysis_layer") == "instantaneous"),
+                "prolonged": sum(1 for window in all_windows if window.get("analysis_layer") == "prolonged"),
+                "fragments_retained": sum(1 for window in all_windows if window.get("is_fragment")),
+                "boundary_seconds": 10.0
+            },
             "quality_breakdown": quality,
             "summary": {
                 "method": "observed control combinations grouped by vehicle build/profile, relative speed, surface and input device",

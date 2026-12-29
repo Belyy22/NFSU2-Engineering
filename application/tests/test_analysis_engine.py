@@ -12,6 +12,7 @@ from analysis_engine import (
     speed_partition,
     summarize_interactions,
     segment_interaction_windows,
+    classify_temporal_window,
 )
 
 
@@ -30,6 +31,22 @@ class SpeedPartitionTests(unittest.TestCase):
     def test_invalid_speed_reference_returns_no_partition(self):
         self.assertIsNone(speed_partition(80, None))
         self.assertIsNone(speed_partition(80, 0))
+
+
+class TemporalLayerTests(unittest.TestCase):
+    def test_ten_second_boundary_is_instantaneous(self):
+        self.assertEqual(classify_temporal_window(0)["layer"], "instantaneous")
+        self.assertEqual(classify_temporal_window(10)["layer"], "instantaneous")
+        self.assertEqual(classify_temporal_window(10.001)["layer"], "prolonged")
+
+    def test_temporal_classification_does_not_discard_short_fragments(self):
+        windows = segment_interaction_windows([
+            {"episode_id": 1, "received_at": 1.0, "speed_kmh": 80},
+            {"episode_id": 1, "received_at": 1.1, "speed_kmh": 82},
+        ], 200)
+        self.assertEqual(len(windows), 1)
+        self.assertEqual(windows[0]["analysis_layer"], "instantaneous")
+        self.assertTrue(windows[0]["is_fragment"])
 
 
 class InteractionSummaryTests(unittest.TestCase):

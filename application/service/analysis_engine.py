@@ -180,6 +180,20 @@ def summarize_interactions(samples: Iterable[Mapping[str, Any]],
     }
 
 
+def classify_temporal_window(duration_s: Any) -> dict[str, Any]:
+    """Classify a measured response window without imposing a sample-count gate.
+
+    The 10-second boundary is a descriptive analysis tier, not a claim that
+    every maneuver ends at that time. Short fragments remain valid observations.
+    """
+    duration = _number(duration_s)
+    if duration is None or duration < 0:
+        return {"layer": "unknown", "label": "Duración no disponible"}
+    if duration <= 10.0:
+        return {"layer": "instantaneous", "label": "Respuesta corta · 0–10 s"}
+    return {"layer": "prolonged", "label": "Comportamiento prolongado · >10 s"}
+
+
 def segment_interaction_windows(samples: Iterable[Mapping[str, Any]],
                                 max_speed_reference_kmh: float,
                                 micro_fraction: float = 1 / 20,
@@ -252,9 +266,13 @@ def segment_interaction_windows(samples: Iterable[Mapping[str, Any]],
         end_partition = speed_partition(end_speed, max_speed_reference_kmh, micro_fraction)
         start_signature = signatures[0] if signatures else "unknown"
         end_signature = signatures[-1] if signatures else "unknown"
+        temporal_layer = classify_temporal_window(duration)
         output.append({
             "episode_id": first.get("episode_id"), "sample_count": len(rows),
-            "duration_s": duration, "is_fragment": len(rows) < 3 or duration < 0.15,
+            "duration_s": duration, "analysis_layer": temporal_layer["layer"],
+            "analysis_layer_label": temporal_layer["label"],
+            "analysis_threshold_seconds": 10.0,
+            "is_fragment": len(rows) < 3 or duration < 0.15,
             "start_at": valid_times[0] if valid_times else None,
             "end_at": valid_times[-1] if valid_times else None,
             "speed_band_start": start_partition["broad_band"] if start_partition else None,

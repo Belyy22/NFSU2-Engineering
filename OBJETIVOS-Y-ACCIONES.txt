@@ -284,3 +284,14 @@ IDENTIDAD DE CAPTURA Y ALCANCES HISTÓRICOS — DICIEMBRE 2026
 - La lista es diagnóstica. No amplía el alcance causal ni mezcla perfiles o paquetes: las predicciones continúan limitadas al vehículo, build_hash y perfil exactos.
 - Los datos históricos no se migran, reetiquetan ni borran. Esta actualización no cambia los umbrales de calidad, episodios ni comparabilidad.
 - Se agregan pruebas para distinguir coincidencia exacta, mismo paquete con otro perfil, mismo perfil con otro paquete y doble discrepancia.
+
+
+SEPARACIÓN TEMPORAL DE RESPUESTAS Y CORRECCIÓN DE IDENTIDAD DE CAPTURA — DICIEMBRE 2026
+--------------------------------------------------------------------------------------
+- El puente debe conservar dentro de cada muestra todos los campos que intervienen en la identidad mecánica: drivetrain, upgrades, gears, gearRatios y mass. No reducir _carInfo omitiendo esos componentes; el servidor calcula build_hash a partir de ellos.
+- El controlador del puente usa una versión interna independiente (actualizada a 5) para que una reinyección sustituya un controlador 4 que ya permanezca activo en la página, en lugar de reconectar código antiguo.
+- Las ventanas temporales se clasifican descriptivamente en respuestas cortas (0–10 segundos) y comportamientos prolongados (>10 segundos). La frontera de 10 segundos no es un filtro de calidad ni una afirmación de que toda maniobra termine en ese plazo.
+- Las ventanas cortas, incluso fragmentos con pocas muestras, se conservan como observaciones; su cantidad no las convierte automáticamente en pruebas causales independientes.
+- El análisis completo de carreras/recorridos sigue separado de estas ventanas de respuesta y se consulta desde Recorridos. Sus tiempos, trayectorias y resultados no se deben reutilizar como efectos aislados de sliders.
+- La exclusión posterior a impactos debe ser temporal y ligada a la recuperación real del vehículo. Derrapes voluntarios, contravolante, yaw alto y trompos no se eliminan por ser extremos.
+- Esta etapa agrega clasificación temporal y corrige la pérdida de campos mecánicos en la copia por muestra. No declara implementado todavía un modelo causal multivariable ni un detector definitivo de fin de deriva postimpacto.
