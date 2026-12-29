@@ -243,7 +243,7 @@ AJUSTE DE BANCO DE PRUEBAS Y REFERENCIA DEFAULT — DICIEMBRE 2026
 -----------------------------------------------------------------
 - «Reglajes actuales» es solo lectura de la configuración detectada. No administra, crea ni reemplaza el Default.
 - El Default se guarda y administra desde «Banco de pruebas». Cambiar sliders en el juego no modifica la referencia guardada.
-- El Default sigue visible cuando cambia el paquete mecánico del vehículo. La app distingue Default compatible del mismo paquete y Default conservado de otro paquete; no calcula predicciones cruzando paquetes mecánicos incompatibles.
+- El Default sigue visible cuando cambia el paquete mecánico o el perfil Dyno. La app prioriza la referencia exacta; si solo existe una referencia de otro paquete/perfil, la conserva y la marca como incompatible. No calcula predicciones cruzando paquetes o perfiles incompatibles.
 - La referencia continúa separada por vehículo y perfil Dyno. Al guardar un Default para un paquete nuevo, se crea su referencia sin borrar la del paquete anterior.
 - El Banco presenta una sola fila por efecto de conducción. No repite el nombre de cada slider debajo de cada métrica ni duplica contadores de evidencia.
 - Indicadores visibles: velocidad media, aceleración longitudinal, velocidad de giro, respuesta de giro por dirección, mordida lateral por dirección, aceleración lateral, ángulo de derrape, deslizamiento lateral delantero/trasero, agarre delantero/trasero, velocidad de balanceo/cabeceo y desaceleración al frenar.
