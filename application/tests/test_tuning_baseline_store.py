@@ -1,14 +1,23 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 SERVICE_DIR = Path(__file__).resolve().parents[1] / "service"
 sys.path.insert(0, str(SERVICE_DIR))
 
+_TEST_DATA_DIR = tempfile.TemporaryDirectory()
+_PREVIOUS_LOCALAPPDATA = os.environ.get("LOCALAPPDATA")
+os.environ["LOCALAPPDATA"] = _TEST_DATA_DIR.name
 import server
+if _PREVIOUS_LOCALAPPDATA is None:
+    os.environ.pop("LOCALAPPDATA", None)
+else:
+    os.environ["LOCALAPPDATA"] = _PREVIOUS_LOCALAPPDATA
 
 
 class TuningBaselineLookupTests(unittest.TestCase):
