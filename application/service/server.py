@@ -1429,7 +1429,7 @@ class Handler(BaseHTTPRequestHandler):
                 cache_key=(current["vehicle_key"],current["build_hash"],current["profile"])
                 cached=_BENCH_DATA_CACHE.get(cache_key)
                 if cached and time.time()-cached["loaded_at"]<5:
-                    config_rows,sample_rows=cached["configs"],cached["samples"]
+                    config_rows,sample_rows,training_counts=cached["configs"],cached["samples"],cached["counts"]
                 else:
                     config_rows=STORE.db.execute("""SELECT c.id,c.sliders_json
                         FROM configs c JOIN vehicles v ON v.id=c.vehicle_id
@@ -1452,8 +1452,16 @@ class Handler(BaseHTTPRequestHandler):
                     ) ORDER BY received_at ASC""",cache_key).fetchall()
                     config_rows=[dict(row) for row in config_rows]
                     sample_rows=[dict(row) for row in sample_rows]
+                    counts_row=STORE.db.execute("""SELECT COUNT(*) raw_samples,
+                        SUM(CASE WHEN s.quality_eligible=1 AND s.episode_id IS NOT NULL
+                            AND s.activity NOT IN ('impact','airborne/contact','stopped') THEN 1 ELSE 0 END) eligible_samples,
+                        COUNT(DISTINCT s.config_id) configurations
+                        FROM samples s JOIN configs c ON c.id=s.config_id
+                        JOIN vehicles v ON v.id=c.vehicle_id
+                        WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?""",cache_key).fetchone()
+                    training_counts={key:int(counts_row[key] or 0) for key in ("raw_samples","eligible_samples","configurations")}
                     _BENCH_DATA_CACHE.clear()
-                    _BENCH_DATA_CACHE[cache_key]={"loaded_at":time.time(),"configs":config_rows,"samples":sample_rows}
+                    _BENCH_DATA_CACHE[cache_key]={"loaded_at":time.time(),"configs":config_rows,"samples":sample_rows,"counts":training_counts}
                 result=predict_effects(
                     config_rows,sample_rows,
                     current["baseline"].get("sliders") or {},
@@ -1461,8 +1469,15 @@ class Handler(BaseHTTPRequestHandler):
                 result["scope"]={"vehicle_key":current["vehicle_key"],"build_hash":current["build_hash"],
                                  "profile":current["profile"],"baseline_id":current["baseline"].get("id")}
                 result["sample_rows_used"]=len(sample_rows)
+                result["raw_samples_total"]=training_counts["raw_samples"]
+                result["eligible_samples_total"]=training_counts["eligible_samples"]
+                result["configurations_available"]=training_counts["configurations"]
+                result["configurations_loaded"]=len(config_rows)
                 result["training_cache_seconds"]=5
-                result["truncated"]=len(sample_rows)>=200000
+                result["truncated"]=training_counts["eligible_samples"]>len(sample_rows)
+                result["configs_truncated"]=training_counts["configurations"]>len(config_rows)
+                if training_counts["raw_samples"] and not training_counts["eligible_samples"]:
+                    result["note"]="Hay "+str(training_counts["raw_samples"])+" muestras guardadas para este paquete y perfil, pero ninguna es elegible para el motor predictivo. Hay que revisar la clasificación de calidad y la generación de episodios."
                 return self._json(200,result)
             except Exception as exc:
                 logging.exception("Bench prediction failed")
