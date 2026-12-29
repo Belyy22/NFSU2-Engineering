@@ -328,21 +328,6 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
         key for key in set(baseline) | set(proposal)
         if key in baseline and key in proposal and abs(baseline[key] - proposal[key]) > EPSILON
     )
-    if not changed:
-        return {
-            "available": True, "changed_parameters": [],
-            "effects": [
-                {"metric": metric, "label": label, "unit": unit, "category": category,
-                 "contributions": [{"status": "unchanged", "trend": "=", "confidence": "—",
-                                    "reason": "La propuesta coincide con Default."}],
-                 "combined_status": "unchanged"}
-                for metric, (label, unit, category) in METRIC_META.items()
-            ],
-            "qualified_configurations": 0, "qualified_contexts": 0,
-            "qualified_episodes": 0, "matched_pair_count": 0,
-            "note": "La propuesta coincide con Default; no hay ningún cambio de reglaje que estimar.",
-        }
-
     configs = []
     for row in config_rows:
         try:
@@ -370,6 +355,14 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
             effects.append({"metric": metric, "label": label, "unit": unit, "category": category,
                             "contributions": [], "combined_status": "unavailable"})
 
+    if not changed:
+        effects = [
+            {"metric": metric, "label": label, "unit": unit, "category": category,
+             "contributions": [{"status": "unchanged", "trend": "=", "confidence": "—",
+                                "reason": "La propuesta coincide con Default."}],
+             "combined_status": "unchanged"}
+            for metric, (label, unit, category) in METRIC_META.items()
+        ]
     qualified_configurations = len({config_id for config_id, _ in outcomes})
     qualified_contexts = len(outcomes)
     qualified_episodes = len({episode_id for slot in outcomes.values() for episode_id in slot["episode_ids"]})
@@ -378,7 +371,9 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
         for pairs in matched_pairs.values() for pair in pairs
     }
     matched_pair_count = len(matched_config_pairs)
-    if not sample_rows:
+    if not changed:
+        note = "La propuesta coincide con Default; no hay ningún cambio de reglaje que estimar."
+    elif not sample_rows:
         note = "No hay muestras elegibles para entrenar comparaciones en este paquete y perfil."
     elif not outcomes:
         note = "Hay telemetría, pero no episodios que cumplan los mínimos de duración y muestras. Las muestras aisladas no bastan para atribuir cambios a un reglaje."
