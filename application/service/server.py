@@ -1552,13 +1552,15 @@ class Handler(BaseHTTPRequestHandler):
                 gears=car_info.get("gears")
                 gear_ratios=car_info.get("gearRatios")
                 baseline=current["baseline"]
+                # Evaluate the proposal from the settings detected on the car now.
+                # The saved Default is a separate historical reference for the UI;
+                # it must not contaminate Actual -> Proposed or block learning merely
+                # because that reference belongs to an older mechanical package.
                 compatible=(baseline.get("build_compatible") is not False
                             and baseline.get("profile_compatible") is not False)
-                prediction_configs=current_configs if compatible else []
-                prediction_samples=current_samples if compatible else []
                 result=predict_effects(
-                    prediction_configs,prediction_samples,
-                    baseline.get("sliders") or {},body["proposed"])
+                    current_configs,current_samples,
+                    current.get("sliders") or {},body["proposed"])
                 result["capture_identity"]={
                     "vehicle_key":current.get("vehicle_key"),
                     "config_id":current.get("config_id"),
