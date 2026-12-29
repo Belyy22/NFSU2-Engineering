@@ -274,3 +274,13 @@ DIAGNÓSTICO DE CAPTURA EN BANCO DE PRUEBAS — DICIEMBRE 2026
 - Mostrar contextos candidatos y su clasificación según los umbrales actuales: mínimo 8 muestras y 0,60 segundos. Informar por separado los contextos descartados por cantidad insuficiente y por duración insuficiente, además de episodios únicos aptos.
 - Mantener los criterios de calidad de conducción: derrapes intensos, yaw elevado, trompos y contravolante no se descartan por sí mismos. El impacto y su breve ventana de recuperación siguen siendo las exclusiones temporales.
 - Esta actualización añade observabilidad; no reduce todavía los umbrales ni altera la clasificación histórica. Primero se debe identificar dónde se pierden los datos en la instalación real.
+
+
+IDENTIDAD DE CAPTURA Y ALCANCES HISTÓRICOS — DICIEMBRE 2026
+-----------------------------------------------------------
+- El Banco expone la identidad exacta usada en la consulta: vehicle_key, config_id, origen de la lectura, build_hash y perfil Dyno.
+- También informa qué campos mecánicos estaban presentes al construir el build_hash: transmisión, upgrades, marchas, relaciones y masa. Esto permite detectar lecturas incompletas sin mostrar ni modificar datos privados ajenos al vehículo.
+- Se enumeran los paquetes/perfiles que sí tienen muestras para el mismo vehicle_key, con cantidades brutas, aptas, aptas con episodio, configuraciones y clasificación respecto del alcance actual.
+- La lista es diagnóstica. No amplía el alcance causal ni mezcla perfiles o paquetes: las predicciones continúan limitadas al vehículo, build_hash y perfil exactos.
+- Los datos históricos no se migran, reetiquetan ni borran. Esta actualización no cambia los umbrales de calidad, episodios ni comparabilidad.
+- Se agregan pruebas para distinguir coincidencia exacta, mismo paquete con otro perfil, mismo perfil con otro paquete y doble discrepancia.
