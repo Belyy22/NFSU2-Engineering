@@ -122,7 +122,7 @@ function renderBenchPredictions(result){
    ?'<p class="bench-effect-empty">Sin estimación: faltan comparaciones equivalentes.</p>'
    :effect.combined_status==='not_estimated'
     ?'<p class="bench-effect-empty">Hay efectos individuales, pero no se calcula el resultado combinado: faltan pruebas de esta interacción.</p>':'';
-  return `<article class="bench-effect-card"><div class="bench-effect-title"><strong>${esc(effect.label)}</strong><span class="bench-effect-category">${esc(effect.category)}</span></div>${parts||empty}</article>`;
+  return `<article class="bench-effect-card"><div class="bench-effect-title"><strong>${esc(effect.label)}</strong><span class="bench-effect-category">${esc(effect.category)}</span></div>${parts}${effect.combined_status==='not_estimated'?empty:(!parts?empty:'')}</article>`;
  }).join('');
  const scope=result.truncated?' · historial limitado a las 50.000 muestras más recientes':'';
  host.innerHTML=`<div class="bench-results-head"><span class="eyebrow">EFECTOS SOBRE LA CONDUCCIÓN</span><small>${fmt(result.sample_rows_used||0,0)} muestras analizadas${scope}</small></div>${cards||'<div class="empty">La propuesta coincide con Default.</div>'}<p class="micro">${esc(result.note||'')}</p>`;
