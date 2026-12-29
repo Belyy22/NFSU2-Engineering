@@ -203,7 +203,8 @@ def _same_except(left: Mapping[str, float], right: Mapping[str, float], changed_
     return True
 
 
-def _paired_slopes(configs: list[dict], outcomes: dict, key: str, metric: str) -> list[dict]:
+def _matched_config_pairs(configs: list[dict], outcomes: dict, key: str) -> list[dict]:
+    """Build parameter-isolated configuration/context pairs once per proposal."""
     pairs = []
     for index, left in enumerate(configs):
         for right in configs[index + 1:]:
@@ -218,22 +219,36 @@ def _paired_slopes(configs: list[dict], outcomes: dict, key: str, metric: str) -
             for context in contexts:
                 l = outcomes.get((left["id"], context))
                 r = outcomes.get((right["id"], context))
-                if not l or not r or metric not in l["metrics"] or metric not in r["metrics"]:
+                if not l or not r:
                     continue
                 pairs.append({
                     "left_id": left["id"], "right_id": right["id"],
-                    "slope": (r["metrics"][metric] - l["metrics"][metric]) / (bv - av),
                     "left_value": av, "right_value": bv,
-                    "left_metric": l["metrics"][metric], "right_metric": r["metrics"][metric],
-                    "episodes": l["episodes"] + r["episodes"],
-                    "episode_ids": l["episode_ids"] | r["episode_ids"],
-                    "context": context,
+                    "left": l, "right": r, "context": context,
                 })
     return pairs
 
 
+def _paired_slopes(matched_pairs: list[dict], metric: str) -> list[dict]:
+    pairs = []
+    for item in matched_pairs:
+        left, right = item["left"], item["right"]
+        if metric not in left["metrics"] or metric not in right["metrics"]:
+            continue
+        pairs.append({
+            "left_id": item["left_id"], "right_id": item["right_id"],
+            "slope": (right["metrics"][metric] - left["metrics"][metric]) /
+                     (item["right_value"] - item["left_value"]),
+            "left_value": item["left_value"], "right_value": item["right_value"],
+            "left_metric": left["metrics"][metric], "right_metric": right["metrics"][metric],
+            "episode_ids": left["episode_ids"] | right["episode_ids"],
+            "context": item["context"],
+        })
+    return pairs
+
 def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, float],
-                    proposal: Mapping[str, float], key: str, metric: str) -> dict:
+                    proposal: Mapping[str, float], key: str, metric: str,
+                    matched_pairs: list[dict]) -> dict:
     base_value, proposed_value = baseline.get(key), proposal.get(key)
     if base_value is None or proposed_value is None:
         return {"status": "unavailable", "reason": "El parámetro no tiene valores numéricos comparables."}
@@ -241,7 +256,7 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
     if abs(delta) <= EPSILON:
         return {"status": "unchanged", "trend": "=", "confidence": "—", "reason": "El parámetro coincide con Default."}
 
-    pairs = _paired_slopes(configs, outcomes, key, metric)
+    pairs = _paired_slopes(matched_pairs, metric)
     if not pairs:
         return {"status": "unavailable", "reason": "No hay configuraciones históricas comparables que difieran únicamente en este parámetro."}
 
@@ -316,11 +331,12 @@ def predict_effects(config_rows: Iterable[Mapping[str, Any]],
             configs.append({"id": row["id"], "sliders": flatten_numeric(sliders)})
 
     outcomes = _config_episode_data(sample_rows)
+    matched_pairs = {key: _matched_config_pairs(configs, outcomes, key) for key in changed}
     effects = []
     for metric, (label, unit, category) in METRIC_META.items():
         by_parameter = []
         for key in changed:
-            result = _effect_for_key(configs, outcomes, baseline, proposal, key, metric)
+            result = _effect_for_key(configs, outcomes, baseline, proposal, key, metric, matched_pairs[key])
             by_parameter.append({"parameter": key, **result})
         if by_parameter:
             effects.append({"metric": metric, "label": label, "unit": unit, "category": category,
