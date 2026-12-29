@@ -128,7 +128,8 @@ function renderBenchPredictions(result){
    detail='';
   }else if(item.status==='quantified'){
    const sign=item.trend==='+'?'+':item.trend==='-'?'−':'';
-   value='<b>'+sign+fmt(Math.abs(item.delta||0),2)+' '+esc(effect.unit)+'</b>'+(item.percent===null?'':'<small>'+sign+fmt(Math.abs(item.percent),1)+'%</small>');
+   const unit=effect.unit==='feed'?'':' '+effect.unit;
+   value='<b>'+sign+fmt(Math.abs(item.delta||0),2)+unit+'</b>'+(item.percent===null?'':'<small>'+sign+fmt(Math.abs(item.percent),1)+'%</small>');
    detail='Confianza '+esc(item.confidence||'baja');
   }else if(item.status==='trend'){
    value='<b>'+(item.trend==='+'?'+ tendencia':item.trend==='-'?'− tendencia':'= sin cambio')+'</b>';
@@ -144,7 +145,7 @@ function renderBenchPredictions(result){
  const scope=result.truncated?' · historial limitado a las 200.000 muestras elegibles más recientes':'';
  const evidence=`${fmt(result.sample_rows_used||0,0)} muestras elegibles · ${fmt(result.qualified_configurations||0,0)} configuraciones · ${fmt(result.qualified_episodes||0,0)} episodios · ${fmt(result.qualified_contexts||0,0)} contextos · ${fmt(result.matched_pair_count||0,0)} comparaciones${scope}`;
  const noResults=cards||'<p class="bench-effect-empty">No hay indicadores disponibles para esta propuesta.</p>';
- host.innerHTML='<div class="bench-results-head"><span class="eyebrow">RESPUESTA DEL VEHÍCULO</span><small>'+evidence+'</small></div><div class="bench-metric-list">'+noResults+'</div><p class="micro">'+esc(result.note||'')+'</p>';
+ host.innerHTML='<div class="bench-results-head"><span class="eyebrow">RESPUESTA DEL VEHÍCULO</span><small>'+evidence+'</small></div><div class="bench-metric-list">'+noResults+'</div><p class="micro">'+esc(result.note||'')+'</p><p class="micro">Las cifras de agarre son lecturas directas del feed, no coeficientes físicos calibrados.</p>';
 }
 function requestBenchPrediction(){
  const c=data.current;if(!c?.detected||!c.baseline)return;
