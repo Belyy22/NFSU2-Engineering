@@ -140,7 +140,7 @@ function renderBenchPredictions(result){
   }
   return '<article class="bench-metric-row"><div class="bench-metric-name"><strong>'+esc(effect.label)+'</strong><small>'+esc(effect.category)+'</small></div><div class="bench-metric-result">'+value+'<small>'+detail+'</small></div></article>';
  }).join('');
- const scope=result.truncated?' · historial limitado a las 50.000 muestras elegibles más recientes':'';
+ const scope=result.truncated?' · historial limitado a las 200.000 muestras elegibles más recientes':'';
  const evidence=`${fmt(result.sample_rows_used||0,0)} muestras elegibles · ${fmt(result.qualified_configurations||0,0)} configuraciones · ${fmt(result.qualified_episodes||0,0)} episodios · ${fmt(result.qualified_contexts||0,0)} contextos · ${fmt(result.matched_pair_count||0,0)} comparaciones${scope}`;
  const noResults=cards||'<p class="bench-effect-empty">No hay indicadores disponibles para esta propuesta.</p>';
  host.innerHTML='<div class="bench-results-head"><span class="eyebrow">RESPUESTA DEL VEHÍCULO</span><small>'+evidence+'</small></div><div class="bench-metric-list">'+noResults+'</div><p class="micro">'+esc(result.note||'')+'</p>';
