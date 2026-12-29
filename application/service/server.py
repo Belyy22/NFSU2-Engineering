@@ -1582,7 +1582,7 @@ class Handler(BaseHTTPRequestHandler):
                 result["scope"]={"vehicle_key":current["vehicle_key"],"build_hash":current["build_hash"],
                                  "profile":current["profile"],"baseline_id":baseline.get("id"),
                                  "baseline_compatible":compatible}
-                result["sample_rows_used"]=len(prediction_samples)
+                result["sample_rows_used"]=len(current_samples)
                 result["raw_samples_total"]=history_counts["raw_samples"]
                 result["eligible_samples_total"]=history_counts["eligible_samples"]
                 result["configurations_available"]=history_counts["configurations"]
