@@ -143,7 +143,7 @@ function renderBenchPredictions(result){
   return '<div class="bench-metric-row"><div class="bench-metric-name"><strong>'+esc(effect.label)+'</strong></div><div class="bench-metric-result">'+value+(detail?'<small>'+detail+'</small>':'')+'</div></div>';
  }).join('');
  const scope=result.truncated?' · historial limitado a las 200.000 muestras elegibles más recientes':'';
- const evidence=`${fmt(result.sample_rows_used||0,0)} muestras elegibles · ${fmt(result.qualified_configurations||0,0)} configuraciones · ${fmt(result.qualified_episodes||0,0)} episodios · ${fmt(result.qualified_contexts||0,0)} contextos · ${fmt(result.matched_pair_count||0,0)} comparaciones${scope}`;
+ const evidence=`${fmt(result.raw_samples_total??result.sample_rows_used??0,0)} muestras · ${fmt(result.eligible_samples_total??result.sample_rows_used??0,0)} aptas · ${fmt(result.configurations_available??result.qualified_configurations??0,0)} configuraciones · ${fmt(result.qualified_episodes||0,0)} episodios aptos · ${fmt(result.qualified_contexts||0,0)} contextos · ${fmt(result.matched_pair_count||0,0)} pares comparables${scope}`;
  const noResults=cards||'<p class="bench-effect-empty">No hay indicadores disponibles para esta propuesta.</p>';
  host.innerHTML='<div class="bench-results-head"><span class="eyebrow">RESPUESTA DEL VEHÍCULO</span><small>'+evidence+'</small></div><div class="bench-metric-list">'+noResults+'</div><p class="micro">'+esc(result.note||'')+'</p><p class="micro">Las cifras de agarre son lecturas directas del feed, no coeficientes físicos calibrados.</p>';
 }
