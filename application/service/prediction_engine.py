@@ -317,6 +317,123 @@ def _effect_for_key(configs: list[dict], outcomes: dict, baseline: Mapping[str, 
     }
 
 
+
+OBSERVED_METRICS = (
+    ("speed_avg_kmh", "Velocidad media", "km/h"),
+    ("positive_accel_g", "Aceleración longitudinal", "g"),
+    ("yaw_rate_abs_dps", "Velocidad de giro", "°/s"),
+    ("yaw_response_dps_per_deg", "Respuesta de giro por ángulo de dirección", "°/s por °"),
+    ("lateral_g_per_steer_deg", "Mordida lateral por ángulo de dirección", "g por °"),
+    ("lateral_g_abs", "Aceleración lateral", "g"),
+    ("slip_angle_abs_deg", "Ángulo de derrape", "°"),
+    ("front_slip_lat_abs", "Deslizamiento lateral delantero", "feed"),
+    ("rear_slip_lat_abs", "Deslizamiento lateral trasero", "feed"),
+    ("front_grip_feed", "Agarre delantero", "feed"),
+    ("rear_grip_feed", "Agarre trasero", "feed"),
+    ("roll_rate_abs_dps", "Velocidad de balanceo", "°/s"),
+    ("pitch_rate_abs_dps", "Velocidad de cabeceo", "°/s"),
+    ("braking_decel_g", "Desaceleración al frenar", "g"),
+)
+
+
+def summarize_observed_behavior(config_rows: Iterable[Mapping[str, Any]],
+                                sample_rows: Iterable[Mapping[str, Any]],
+                                preferred_build_hash: str | None = None,
+                                preferred_profile: str | None = None) -> dict[str, Any]:
+    """Describe the dominant recorded setup for one vehicle without mixing setups.
+
+    This is descriptive telemetry, not an estimate of what a slider change causes.
+    Episodes are averaged equally so long sessions do not dominate the result.
+    """
+    import json
+    configs = {}
+    for row in config_rows:
+        try:
+            raw = row.get("sliders_json") or "{}"
+            sliders = json.loads(raw) if isinstance(raw, str) else raw
+        except (TypeError, ValueError):
+            sliders = {}
+        configs[row["id"]] = {
+            "build_hash": row.get("build_hash"),
+            "profile": row.get("profile"),
+            "config_hash": row.get("config_hash"),
+            "sliders": sliders if isinstance(sliders, dict) else {},
+        }
+
+    episodes: dict[tuple, list[Mapping[str, Any]]] = defaultdict(list)
+    total_eligible = 0
+    for sample in sample_rows:
+        if not sample.get("quality_eligible") or sample.get("episode_id") is None:
+            continue
+        if sample.get("activity") in ("impact", "airborne/contact", "stopped"):
+            continue
+        config_id = sample.get("config_id")
+        if config_id not in configs:
+            continue
+        total_eligible += 1
+        key = (config_id, sample.get("episode_id"), sample.get("activity") or "unknown",
+               sample.get("surface") or "unknown", sample.get("input_device") or "unknown",
+               sample.get("map") or "unknown")
+        episodes[key].append(sample)
+
+    groups: dict[tuple, dict[str, Any]] = {}
+    for key, rows in episodes.items():
+        times = [_num(row.get("received_at")) for row in rows]
+        times = [value for value in times if value is not None]
+        if len(rows) < MIN_EPISODE_SAMPLES or len(times) < 2 or max(times) - min(times) < MIN_EPISODE_SECONDS:
+            continue
+        config = configs[key[0]]
+        group_key = (config["build_hash"], config["profile"], config["config_hash"])
+        slot = groups.setdefault(group_key, {
+            "build_hash": config["build_hash"], "profile": config["profile"],
+            "config_hash": config["config_hash"], "sliders": config["sliders"],
+            "episode_count": 0, "sample_count": 0, "contexts": set(),
+            "metric_values": defaultdict(list),
+        })
+        metrics = _episode_metrics(rows, str(key[2]))
+        if not metrics:
+            continue
+        slot["episode_count"] += 1
+        slot["sample_count"] += len(rows)
+        slot["contexts"].add(key[2:])
+        for name, value in metrics.items():
+            slot["metric_values"][name].append(value)
+
+    if not groups:
+        return {
+            "available": False, "eligible_samples": total_eligible,
+            "qualified_episodes": 0, "configurations": 0,
+            "note": "No hay episodios históricos suficientemente completos para describir el comportamiento.",
+        }
+
+    ordered = sorted(groups.values(), key=lambda item: (
+        item["build_hash"] == preferred_build_hash and item["profile"] == preferred_profile,
+        item["episode_count"], item["sample_count"],
+    ), reverse=True)
+    selected = ordered[0]
+    metrics = []
+    for key, label, unit in OBSERVED_METRICS:
+        values = selected["metric_values"].get(key) or []
+        metrics.append({
+            "metric": key, "label": label, "unit": unit,
+            "value": mean(values) if values else None,
+            "episode_count": len(values),
+        })
+    return {
+        "available": True,
+        "build_hash": selected["build_hash"],
+        "profile": selected["profile"],
+        "config_hash": selected["config_hash"],
+        "sliders": selected["sliders"],
+        "sample_count": selected["sample_count"],
+        "eligible_samples": total_eligible,
+        "episode_count": selected["episode_count"],
+        "context_count": len(selected["contexts"]),
+        "configurations": len(groups),
+        "metrics": metrics,
+        "note": "Promedios descriptivos de episodios observados en una sola configuración. No predicen el efecto causal de cambiar un reglaje.",
+    }
+
 def predict_effects(config_rows: Iterable[Mapping[str, Any]],
                     sample_rows: Iterable[Mapping[str, Any]],
                     baseline_sliders: Mapping[str, Any],
