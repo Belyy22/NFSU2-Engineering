@@ -531,12 +531,13 @@ class Store:
             (vehicle_key,build_hash,profile)).fetchone()
         if not row:
             row=self.db.execute("""SELECT * FROM tuning_baselines
-                WHERE vehicle_key=? AND profile=?
-                ORDER BY captured_at DESC LIMIT 1""",
+                WHERE vehicle_key=?
+                ORDER BY CASE WHEN profile=? THEN 0 ELSE 1 END,captured_at DESC LIMIT 1""",
                 (vehicle_key,profile)).fetchone()
         if not row: return None
         d=dict(row)
         d["build_compatible"]=(d.get("build_hash")==build_hash)
+        d["profile_compatible"]=(d.get("profile")==profile)
         try: d["sliders"]=json.loads(d.pop("sliders_json") or "{}")
         except Exception: d["sliders"]={}
         try: d["stance"]=json.loads(d.pop("stance_json") or "{}")
@@ -1421,9 +1422,12 @@ class Handler(BaseHTTPRequestHandler):
                 current=STORE.current_vehicle()
                 if not current.get("detected") or not current.get("baseline"):
                     return self._json(409,{"error":"Se necesita un vehículo detectado y un Default confirmado."})
-                if current["baseline"].get("build_compatible") is False:
+                if (current["baseline"].get("build_compatible") is False
+                    or current["baseline"].get("profile_compatible") is False):
+                    mismatch = ("otro perfil Dyno" if current["baseline"].get("profile_compatible") is False
+                                else "otro paquete mecánico")
                     return self._json(200,{"available":False,"effects":[],
-                        "note":"El Default se conserva, pero pertenece a otro paquete mecánico. Guardá una referencia para el paquete actual desde el Banco de pruebas antes de estimar sus efectos.",
+                        "note":"El Default se conserva, pero pertenece a "+mismatch+". Guardá una referencia para el paquete y perfil actuales desde el Banco de pruebas antes de estimar sus efectos.",
                         "sample_rows_used":0,"qualified_configurations":0,"qualified_episodes":0,
                         "qualified_contexts":0,"matched_pair_count":0})
                 cache_key=(current["vehicle_key"],current["build_hash"],current["profile"])
