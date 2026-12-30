@@ -158,7 +158,7 @@ def summarize_response_profiles(
             "build_hash": row.get("build_hash"),
             "profile": row.get("profile"),
             "sliders": sliders,
-            "mass_kg": _number(row.get("mass")) if row.get("mass") is not None else vehicle_mass,
+            "mass_feed": _number(row.get("mass")) if row.get("mass") is not None else vehicle_mass,
         }
 
     eligible: list[Mapping[str, Any]] = []
@@ -267,7 +267,7 @@ def summarize_response_profiles(
     recommendations.sort(key=lambda item: (item["sample_count"], item["candidate_sample_count"]))
     return {
         "available": bool(eligible),
-        "vehicle_mass_kg": vehicle_mass,
+        "vehicle_mass_feed": vehicle_mass,
         "eligible_samples": len(eligible),
         "configurations": len(config_totals),
         "profiles_total": len(profiles),
