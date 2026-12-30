@@ -244,7 +244,7 @@ async function loadLearningCoverage(){
 function renderResponseProfiles(){
  const d=data.responseProfiles,host=$('responseProfileRows');
  if(!d){$('responseProfileStatus').textContent='Los perfiles todavía no se consultaron.';return}
- if(!d.available){$('responseProfileStatus').textContent=d.reason||'No hay muestras disponibles para construir perfiles.';host.innerHTML='<tr><td colspan="10" class="empty">Sin perfiles de respuesta.</td></tr>';$('responseProfileMeta').innerHTML='';$('responseRecommendationRows').innerHTML='<div class="empty">No hay combinaciones para recomendar.</div>';return}
+ if(!d.available){$('responseProfileStatus').textContent=d.reason||'No hay muestras disponibles para construir perfiles.';host.innerHTML='<tr><td colspan="18" class="empty">Sin perfiles de respuesta.</td></tr>';$('responseProfileMeta').innerHTML='';$('responseRecommendationRows').innerHTML='<div class="empty">No hay combinaciones para recomendar.</div>';return}
  const bands=d.speed_bands_kmh||{};
  $('responseProfileStatus').textContent=fmt(d.eligible_samples,0)+' muestras incluidas · '+fmt(d.configurations,0)+' configuraciones · '+fmt(d.profiles_total,0)+' perfiles'+(d.truncated?' · consulta limitada':'')+'. '+(d.speed_band_method||'');
  $('responseProfileMeta').innerHTML=[
@@ -262,8 +262,9 @@ function renderResponseProfiles(){
  const rows=(d.profiles||[]).slice(0,500);
  host.innerHTML=rows.length?rows.map(p=>{
   const sliders=flattenSliders(p.sliders||{}).map(([k,v])=>friendlyLabel(k)+': '+fmt(v,2)).join(' · ');
-  return '<tr><td><b>Config #'+fmt(p.config_id,0)+'</b><small class="subline">'+esc(situationNames[p.situation]||p.situation)+' · '+esc(String(p.build_hash||'').slice(0,8))+' · '+esc(p.profile||'—')+'</small><details><summary>Ver reglajes</summary><small>'+esc(sliders||'Sin sliders registrados')+'</small></details></td><td>'+esc(bandNames[p.speed_band]||p.speed_band)+'</td><td>'+fmt(p.sample_count,0)+'<small class="subline">'+fmt(p.episode_count,0)+' episodios identificados</small></td><td>'+m(p,'speed_avg_kmh')+'</td><td>'+m(p,'yaw_rate_abs_dps')+'</td><td>'+m(p,'yaw_response_dps_per_deg')+'</td><td>'+m(p,'slip_angle_abs_deg')+'</td><td>'+m(p,'lateral_g_abs')+'</td><td>'+m(p,'front_slip_lat_abs')+' / '+m(p,'rear_slip_lat_abs')+'</td><td>'+m(p,'braking_decel_g')+'</td></tr>';
- }).join(''):'<tr><td colspan="10" class="empty">No hay perfiles que mostrar.</td></tr>';
+  const pair=(a,b)=>m(p,a)+' / '+m(p,b);
+  return '<tr><td><b>Config #'+fmt(p.config_id,0)+'</b><small class="subline">'+esc(situationNames[p.situation]||p.situation)+' · '+esc(String(p.build_hash||'').slice(0,8))+' · '+esc(p.profile||'—')+'</small><details><summary>Ver reglajes</summary><small>'+esc(sliders||'Sin sliders registrados')+'</small></details></td><td>'+esc(bandNames[p.speed_band]||p.speed_band)+'</td><td>'+fmt(p.sample_count,0)+'<small class="subline">'+fmt(p.episode_count,0)+' episodios identificados</small></td><td>'+m(p,'speed_avg_kmh')+'</td><td>'+m(p,'positive_accel_g')+'</td><td>'+m(p,'yaw_rate_abs_dps')+'</td><td>'+m(p,'yaw_response_dps_per_deg')+'</td><td>'+m(p,'lateral_g_per_steer_deg')+'</td><td>'+m(p,'lateral_g_abs')+'</td><td>'+m(p,'slip_angle_abs_deg')+'</td><td>'+pair('front_slip_lat_abs','rear_slip_lat_abs')+'</td><td>'+pair('front_slip_long_abs','rear_slip_long_abs')+'</td><td>'+pair('front_grip_feed','rear_grip_feed')+'</td><td>'+pair('front_suspension_feed','rear_suspension_feed')+'</td><td>'+m(p,'roll_rate_abs_dps')+'</td><td>'+m(p,'pitch_rate_abs_dps')+'</td><td>'+m(p,'braking_decel_g')+'</td><td>'+m(p,'ground_contact_wheels')+'</td></tr>';
+ }).join(''):'<tr><td colspan="18" class="empty">No hay perfiles que mostrar.</td></tr>';
  const recs=(d.recommendations||[]).slice(0,12);
  $('responseRecommendationRows').innerHTML=recs.length?recs.map(r=>{
   const values=flattenSliders(r.candidate_config?.sliders||{}).map(([k,v])=>friendlyLabel(k)+': '+fmt(v,2)).join(' · ');
