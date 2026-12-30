@@ -8,7 +8,7 @@ from pathlib import Path
 SERVICE_DIR = Path(__file__).resolve().parents[1] / "service"
 sys.path.insert(0, str(SERVICE_DIR))
 
-from response_model import classify_situation, summarize_response_profiles
+from response_model import classify_situation, summarize_response_profiles, classify_capture_quality
 
 
 class ResponseProfileTests(unittest.TestCase):
@@ -59,6 +59,26 @@ class ResponseProfileTests(unittest.TestCase):
         self.assertEqual(result["vehicle_mass_feed"], 1200)
         drift = next(p for p in result["profiles"] if p["situation"] == "drift")
         self.assertEqual(drift["metrics"]["slip_angle_abs_deg"]["count"], drift["sample_count"])
+
+    def test_capture_quality_excludes_only_impact_and_exact_500ms_window(self):
+        reason, eligible, until = classify_capture_quality(
+            True, False, 10.0, 0.0, ground_count=4)
+        self.assertEqual((reason, eligible), ("impact", 0))
+        self.assertEqual(until, 10.5)
+        reason, eligible, next_until = classify_capture_quality(
+            False, False, 10.49, until, airborne=True, ground_count=1,
+            autopilot=True, replay=True)
+        self.assertEqual((reason, eligible), ("post-impact recovery", 0))
+        self.assertEqual(next_until, 10.5)
+        for kwargs, expected in [
+            ({"airborne": True, "ground_count": 1}, ("airborne", 1)),
+            ({"ground_count": 2}, ("insufficient wheel contact", 1)),
+            ({"autopilot": True, "ground_count": 4}, ("autopilot", 1)),
+            ({"replay": True, "ground_count": 4}, ("replay", 1)),
+        ]:
+            reason, eligible, _ = classify_capture_quality(
+                False, False, 10.5, until, **kwargs)
+            self.assertEqual((reason, eligible), expected)
 
     def test_only_impact_and_post_impact_samples_are_excluded(self):
         configs = [{"id": 1, "config_hash": "a", "build_hash": "b", "profile": "circuit",
