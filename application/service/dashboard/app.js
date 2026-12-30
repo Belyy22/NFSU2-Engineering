@@ -249,7 +249,7 @@ function renderResponseProfiles(){
  $('responseProfileStatus').textContent=fmt(d.eligible_samples,0)+' muestras incluidas · '+fmt(d.configurations,0)+' configuraciones · '+fmt(d.profiles_total,0)+' perfiles'+(d.truncated?' · consulta limitada':'')+'. '+(d.speed_band_method||'');
  $('responseProfileMeta').innerHTML=[
   ['Vehículo',d.vehicle_model||d.vehicle_key],
-  ['Masa (feed)',d.mass_feed==null?'No disponible':fmt(d.mass_feed,2)],
+  ['Masa (feed)',d.vehicle_mass_feed==null?'No disponible':fmt(d.mass_feed,2)],
   ['Muestras incluidas',fmt(d.eligible_samples,0)],
   ['Configuraciones',fmt(d.configurations,0)],
   ['Perfiles situación/velocidad',fmt(d.profiles_total,0)],
@@ -258,7 +258,7 @@ function renderResponseProfiles(){
  ].map(([k,v])=>'<div><label>'+esc(k)+'</label><strong>'+esc(v)+'</strong></div>').join('');
  const situationNames={acceleration:'Aceleración',braking:'Frenada',braking_turn:'Frenada en giro',accelerating_turn:'Aceleración en giro',turning:'Giro',drift:'Derrape',countersteer:'Contravolante',handbrake:'Freno de mano',cruise:'Crucero',low_speed:'Baja velocidad',airborne:'En el aire',partial_contact:'Contacto parcial'};
  const bandNames={low:'Baja',medium:'Media',high:'Alta',unknown:'Sin velocidad'};
- const m=(p,key,digits=2)=>p.metrics?.[key]?.mean==null?'—':fmt(p.metrics[key].mean,digits);
+ const m=(p,key,digits=2)=>{const x=p.metrics?.[key];return x?.mean==null?'—':'<span title="Mediana '+fmt(x.median,digits)+' · dispersión '+fmt(x.stddev,digits)+' · '+fmt(x.count,0)+' lecturas">'+fmt(x.mean,digits)+'</span>'};
  const rows=(d.profiles||[]).slice(0,500);
  host.innerHTML=rows.length?rows.map(p=>{
   const sliders=flattenSliders(p.sliders||{}).map(([k,v])=>friendlyLabel(k)+': '+fmt(v,2)).join(' · ');
