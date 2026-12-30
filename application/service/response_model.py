@@ -24,6 +24,32 @@ def _number(value: Any) -> float | None:
     return number if isfinite(number) else None
 
 
+def classify_capture_quality(
+    hard_impact: bool,
+    light_contact: bool,
+    sample_at: float,
+    impact_until: float,
+    airborne: bool = False,
+    ground_count: int | None = None,
+    autopilot: bool = False,
+    replay: bool = False,
+) -> tuple[str, int, float]:
+    """Exclude only impact samples and the fixed 500 ms immediately after."""
+    if hard_impact or light_contact:
+        return "impact", 0, float(sample_at) + 0.50
+    if float(sample_at) < float(impact_until):
+        return "post-impact recovery", 0, float(impact_until)
+    if airborne:
+        return "airborne", 1, float(impact_until)
+    if ground_count is not None and int(ground_count) < 3:
+        return "insufficient wheel contact", 1, float(impact_until)
+    if autopilot:
+        return "autopilot", 1, float(impact_until)
+    if replay:
+        return "replay", 1, float(impact_until)
+    return "valid", 1, float(impact_until)
+
+
 def _response_eligible(sample: Mapping[str, Any]) -> bool:
     reason = str(sample.get("quality_reason") or "").strip().lower()
     if reason in IMPACT_REASONS:
