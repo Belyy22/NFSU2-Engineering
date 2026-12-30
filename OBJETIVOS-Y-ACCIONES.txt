@@ -305,3 +305,20 @@ BANCO DE PRUEBAS — COMPARACIÓN ENTRE CONTEXTOS Y REFERENCIA ACTUAL (29/12/202
 - Los sliders del Banco se inicializan con los valores actuales del vehículo. Se agregan acciones explícitas para cargar los reglajes actuales o cargar el Default en la propuesta temporal. Ninguna acción modifica los reglajes del juego ni reemplaza el Default guardado.
 - El panel muestra diferencias Propuesto vs. Actual y Propuesto vs. Default. La estimación empírica se refiere exclusivamente a Propuesto vs. Actual.
 - La exclusión postimpacto permanece sin cambios en esta etapa. Como siguiente experimento condicionado a los resultados, se evaluará excluir solo una ventana de 0,25–0,50 s desde el impacto y reanudar captura después; no se activa sin prueba específica ni se eliminan derrapes voluntarios o recuperaciones no causadas por choque.
+
+
+MODELO DE RESPUESTA POR CONFIGURACIÓN — DICIEMBRE 2026
+------------------------------------------------------
+- Se agrega un motor descriptivo separado del predictor causal: construye perfiles por configuración mecánica, situación de conducción y banda de velocidad baja/media/alta.
+- Los límites de velocidad se calculan con los tercios de la distribución de velocidades en movimiento del vehículo dentro del paquete/perfil consultado; los mismos límites se aplican a todas sus configuraciones.
+- Cada perfil conserva cantidad de muestras, episodios identificados, duración observada y estadísticas por indicador: media, mediana, desviación estándar, mínimo, máximo y cantidad de lecturas.
+- Las situaciones son estratos descriptivos, no filtros ni requisitos de comparación: aceleración, frenada, giro, giro con aceleración/frenada, derrape, contravolante probable, freno de mano, crucero, baja velocidad, aire y contacto parcial.
+- Las muestras de derrape, yaw elevado, contravolante, trompo, aire y contacto parcial se conservan para las variables que tengan mediciones disponibles. No se exige que los episodios o recorridos se repitan.
+- La biblioteca de perfiles no atribuye causalidad a los reglajes. La identificación de factores individuales, interacciones multivariables, validación fuera de muestra y optimizador inverso son etapas posteriores; no presentar todavía los promedios como coeficientes predictivos.
+- Aprendizaje agrega recomendaciones de cobertura baja basadas en valores y combinaciones realmente registrados, con su cantidad de muestras. Son sugerencias de exploración, no garantías de identificación de factores.
+- La masa del vehículo se muestra y conserva como valor del feed sin asignarle unidad física hasta verificar la escala. Se incluye como variable candidata para el futuro modelo, no como factor causal confirmado.
+- La captura nueva excluye únicamente la muestra del impacto y los 500 ms inmediatamente posteriores. Las condiciones de aire, contacto parcial, autopiloto y repetición conservan sus etiquetas descriptivas, pero no se descartan automáticamente del aprendizaje de respuesta.
+- Las muestras históricas con etiquetas inequívocas de aire/contacto parcial/autopiloto/repetición pueden recuperarse para perfiles descriptivos. Los registros heredados sin clasificación y los impactos/recuperaciones antiguas continúan excluidos cuando no es posible verificar con precisión la ventana temporal.
+- Banco de pruebas elimina el encabezado fijo «Análisis del cambio» y su ficha superior Default/Actual/Propuesto. Se conserva la propuesta virtual y la presentación de indicadores e historial.
+- El juego sigue siendo solo lectura: la aplicación no aplica ni escribe reglajes en el juego.
+- Pruebas automatizadas nuevas: clasificación de contravolante/derrape, separación por situación y velocidad, inclusión de muestras no-impacto antes filtradas, exclusión de impacto/recuperación y recomendaciones por baja cobertura.
