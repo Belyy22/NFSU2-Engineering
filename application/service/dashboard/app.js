@@ -28,7 +28,7 @@ const explain={
  nosTorque:{known:'Ajuste asociado al aporte de torque del nitro.',possible:'Puede modificar la entrega de fuerza durante el nitro. No se cuantifica sin comparar la curva/telemetría con pruebas equivalentes.'}
 };
 function explainFor(key){const m=/^(gears|ecu|turbo)\.(\d+)$/.exec(key);if(m&&m[1]==='gears')return {known:`Ajuste normalizado del escalón de la ${Number(m[2])+1}ª marcha. La relación numérica efectiva se lee por separado en car-info.`,possible:'Cambiar una relación modifica el régimen después del cambio y el par en rueda de esa marcha. El resultado concreto depende de la relación real y de la curva de torque.'};if(m)return {known:`Ajuste normalizado ${m[1].toUpperCase()} del punto ${Number(m[2])+1} de la curva.`,possible:'Puede modificar la forma de la entrega de motor en esa zona. No se predice torque ni potencia sin observar cómo cambia la curva reportada por el juego.'};return explain[key]||{known:'El feed reporta este parámetro en una escala normalizada.',possible:'Su efecto mecánico y su dirección no están caracterizados todavía. Necesitamos observar el comportamiento y comparar episodios equivalentes.'}}
-let data={summary:null,configs:[],episodes:[],sessions:[],changes:[],current:null,maps:[],mapsLoaded:false,learningCoverage:null,learningDiagnostics:null,runs:[],interactions:null};
+let data={summary:null,configs:[],episodes:[],sessions:[],changes:[],current:null,maps:[],mapsLoaded:false,learningCoverage:null,responseProfiles:null,learningDiagnostics:null,runs:[],interactions:null};
 let proposed={},selectedParam=null,benchConfigId=null,benchBaselineId=null,interactionVehicleKey=null;
 async function get(path){const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw new Error(`${r.status}`);return r.json()}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
@@ -65,7 +65,7 @@ function flattenCamber(value,prefix='stance'){
 }
 function renderReadGroup(title,entries){if(!entries.length)return '';return `<section class="setting-group"><div class="setting-group-head"><h3>${esc(title)}</h3><span>${entries.length} ${entries.length===1?'parámetro':'parámetros'}</span></div><div class="slider-grid">${entries.map(([k,v])=>`<div class="slider-read"><span>${esc(label(k))}</span><strong>${fmt(v,3)}</strong><div class="track"><i style="left:${((v+1)/2)*100}%"></i></div></div>`).join('')}</div></section>`}
 function renderCurrent(){const c=data.current;if(!c?.detected){$('currentMeta').innerHTML='';$('currentSliders').innerHTML='<div class="empty">Esperando una muestra válida del vehículo.</div>';$('configIdentity').textContent='—';return}
- $('currentMeta').innerHTML=[['Vehículo',c.display_name||c.model],['Reglaje Dyno activo',c.profile],['Tipo de carrera',c.race_kind||'No informado por el feed'],['Mapa / zona',`${c.map||'—'} / ${c.area||'—'}`],['Pista',c.track_name||`Track ${c.track??'—'}`],['Última detección',date(c.received_at)]].map(([k,v])=>`<div><label>${esc(k)}</label><strong>${esc(v)}</strong></div>`).join('');
+ $('currentMeta').innerHTML=[['Vehículo',c.display_name||c.model],['Reglaje Dyno activo',c.profile],['Tipo de carrera',c.race_kind||'No informado por el feed'],['Mapa / zona',`${c.map||'—'} / ${c.area||'—'}`],['Pista',c.track_name||`Track ${c.track??'—'}`],['Masa informada (feed)',c.mass==null?'No disponible':fmt(c.mass,2)],['Última detección',date(c.received_at)]].map(([k,v])=>`<div><label>${esc(k)}</label><strong>${esc(v)}</strong></div>`).join('');
  const currentEntries=flattenSliders(c.sliders);
  const groups=groupedEntries(currentEntries);
  const camber=flattenCamber(c.car_info?.stance);
@@ -171,7 +171,7 @@ function requestBenchPrediction(){
  if(benchPredictionTimer)window.clearTimeout(benchPredictionTimer);
  const request=++benchPredictionRequest;
  const proposal=buildProposalSliders(c.sliders);
- const host=$('benchPredictionResults');if(host)host.innerHTML='<p class="muted">Analizando episodios históricos del paquete activo…</p>';
+ const host=$('benchPredictionResults');if(host)host.innerHTML='<p class="muted">Calculando respuesta desde los perfiles históricos del vehículo…</p>';
  benchPredictionTimer=window.setTimeout(async()=>{
   try{
    const response=await fetch('/api/bench/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proposed:proposal}),cache:'no-store'});
@@ -181,10 +181,7 @@ function requestBenchPrediction(){
   }catch(error){if(request!==benchPredictionRequest)return;if(host)host.innerHTML='<p class="bench-effect-empty">No se pudo calcular: '+esc(error.message||String(error))+'</p>';}
  },400);
 }
-function renderEffect(){const c=data.current;if(!c?.detected||!selectedParam)return;const baseline=c.baseline;if(!baseline)return;const key=selectedParam,base=valFor(baseline.sliders,key),actual=valFor(actualSliders(),key),p=Number(proposed[key]??actual),delta=p-base,deltaActual=p-actual,info=explainFor(key);
- $('effectTitle').textContent=label(key);$('effectContent').innerHTML=`<div class="delta-card"><span>Default</span><b>${fmt(base,3)}</b><span>Actual</span><b>${fmt(actual,3)}</b><span>Propuesto</span><b class="blue-text">${fmt(p,3)}</b><span>Δ vs Default</span><b class="${Math.abs(delta)<.0001?'':'blue-text'}">${delta>=0?'+':''}${fmt(delta,3)}</b><span>Δ vs Actual</span><b>${fmt(deltaActual,3)}</b></div><details class="evidence-details"><summary>Detalle del parámetro y efecto mecánico</summary><div class="evidence-block"><span class="evidence-label">PARÁMETRO</span><p>${esc(info.known)}</p></div><div class="evidence-block hypothesis"><span class="evidence-label">HIPÓTESIS MECÁNICA</span><p>${esc(info.possible)}</p></div></details><div id="benchPredictionResults" class="bench-prediction-results"><p class="muted">Preparando comparación…</p></div><p class="micro">La estimación mide Propuesto vs. Actual. El Default se conserva como referencia histórica independiente. Propuesta virtual; no se aplica al juego.</p>`;
- requestBenchPrediction();
-}
+function renderEffect(){const c=data.current;if(!c?.detected||!selectedParam||!c.baseline)return;const host=$('benchPredictionResults');if(host)host.innerHTML='<p class="muted">Actualizando la estimación del vehículo…</p>';requestBenchPrediction();}
 function renderBench(){setupBench()}
 function populateFilters(){const acts=[...new Set(data.episodes.map(e=>e.activity))],maps=[...new Set(data.episodes.map(e=>e.map).filter(Boolean))],areas=[...new Set(data.episodes.map(e=>e.area).filter(Boolean))],vehicles=[...new Set(data.episodes.map(e=>e.model))];for(const [id,vals] of [['filterActivity',acts],['filterMap',maps],['filterArea',areas],['filterVehicle',vehicles]]){const el=$(id),old=el.value;el.innerHTML='<option value="">'+(id==='filterActivity'?'Todas':id==='filterMap'?'Todos':'Todos')+'</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');el.value=old}}
 function activityName(v){const names={'acceleration':'Aceleración','braking':'Frenada','cruise':'Crucero','coasting':'Rodaje','handbrake':'Freno de mano','turn-left':'Curva izquierda','turn-right':'Curva derecha','turn-drift-left':'Derrape a izquierda','turn-drift-right':'Derrape a derecha','spin-left':'Trompo / rotación izquierda','spin-right':'Trompo / rotación derecha','airborne/contact':'Salto o contacto','impact':'Impacto','stopped':'Detenido'};return names[v]||v||'—'}
@@ -207,7 +204,9 @@ function renderLearning(){
    const selected=p.key===selectedLearningParam;
    const observed=(p.observed_values||[]).map(v=>'<span class="learning-value observed">'+fmt(v,3)+'</span>').join('');
    const pending=(p.pending_values||[]).map(v=>'<span class="learning-value pending">'+fmt(v,2)+'</span>').join('');
-   const detail='<div class="learning-detail learning-inline-detail-card"><div class="learning-detail-stats"><div><small>Cobertura</small><strong>'+fmt(p.coverage_percent,0)+'%</strong></div><div><small>Tramos observados</small><strong>'+fmt(p.observed_bins,0)+' / '+fmt(p.total_bins,0)+'</strong></div><div><small>Episodios aptos</small><strong>'+fmt(p.episode_count,0)+'</strong></div><div><small>Configuraciones</small><strong>'+fmt(p.configuration_count,0)+'</strong></div></div><div class="learning-detail-columns"><div><b>Valores observados</b><div class="learning-values">'+(observed||'<span class="muted">Sin valores observados.</span>')+'</div></div><div><b>Tramos pendientes de explorar</b><div class="learning-values">'+(pending||'<span class="muted">No quedan tramos pendientes.</span>')+'</div></div></div><div class="notice">Los valores pendientes son puntos representativos de 25 tramos de la escala normalizada −1 a +1. No son posiciones exactas del slider ni garantizan por sí solos el efecto de cada ajuste.</div><div class="learning-confidence"><b>Confianza de predicción:</b> sin modelo específico validado. La cobertura no se interpreta como confianza.</div></div>';
+   const recs=(data.responseProfiles?.recommendations||[]).filter(r=>r.parameter===p.key).slice(0,3);
+   const recHtml=recs.length?'<div class="learning-recommendations"><b>Más información · configuraciones que necesitan más datos</b>'+recs.map(r=>{const vals=flattenSliders(r.candidate_config?.sliders||{}).map(([k,v])=>friendlyLabel(k)+': '+fmt(v,2)).join(' · ');return '<div class="learning-recommendation"><strong>Valor '+fmt(r.value,3)+' · '+fmt(r.sample_count,0)+' muestras</strong><small>Combinación registrada con menor cobertura: '+esc(vals)+'</small></div>'}).join('')+'</div>':'<div class="learning-recommendations"><b>Más información</b><small>Todavía no hay una combinación específica que el sistema pueda señalar para este parámetro.</small></div>';
+   const detail='<div class="learning-detail learning-inline-detail-card"><div class="learning-detail-stats"><div><small>Cobertura</small><strong>'+fmt(p.coverage_percent,0)+'%</strong></div><div><small>Tramos observados</small><strong>'+fmt(p.observed_bins,0)+' / '+fmt(p.total_bins,0)+'</strong></div><div><small>Episodios aptos</small><strong>'+fmt(p.episode_count,0)+'</strong></div><div><small>Configuraciones</small><strong>'+fmt(p.configuration_count,0)+'</strong></div></div><div class="learning-detail-columns"><div><b>Valores observados</b><div class="learning-values">'+(observed||'<span class="muted">Sin valores observados.</span>')+'</div></div><div><b>Tramos pendientes de explorar</b><div class="learning-values">'+(pending||'<span class="muted">No quedan tramos pendientes.</span>')+'</div></div></div><div class="notice">Los valores pendientes son puntos representativos de 25 tramos de la escala normalizada −1 a +1. No son posiciones exactas del slider ni garantizan por sí solos el efecto de cada ajuste.</div><div class="learning-confidence"><b>Confianza de predicción:</b> sin modelo específico validado. La cobertura no se interpreta como confianza.</div>'+recHtml+'</div>';
    return '<div class="learning-param-shell'+(selected?' expanded':'')+'"><button type="button" class="learning-param-card'+(selected?' selected':'')+'" data-learning-param="'+esc(p.key)+'" aria-expanded="'+String(selected)+'"><span class="learning-param-head"><b>'+esc(friendlyLabel(p.key))+'</b><strong>'+fmt(p.coverage_percent,0)+'%</strong></span><span class="learning-game-label">'+esc(label(p.key))+'</span><span class="learning-progress"><i style="width:'+Math.max(0,Math.min(100,Number(p.coverage_percent)||0))+'%"></i></span><span class="learning-param-meta"><span>'+fmt(p.observed_bins,0)+' / '+fmt(p.total_bins,0)+' tramos</span><span>'+(selected?'Contraer ↑':'Ver detalle ↓')+'</span></span></button><div class="learning-inline-detail" aria-hidden="'+String(!selected)+'"><div class="learning-inline-detail-inner">'+detail+'</div></div></div>';
   }).join('')+'</div></section>';
  }).join('');
@@ -234,9 +233,42 @@ async function loadLearningCoverage(){
   const params=new URLSearchParams();
   if(current?.detected){params.set('vehicle_key',current.vehicle_key);params.set('build_hash',current.build_hash||'');params.set('profile',current.profile||'');}
   const query=params.toString();
-  data.learningCoverage=await get('/api/learning/coverage'+(query?'?'+query:''));
-  renderLearning();
+  const [coverage,profiles]=await Promise.all([
+   get('/api/learning/coverage'+(query?'?'+query:'')),
+   get('/api/learning/profiles'+(query?'?'+query:''))
+  ]);
+  data.learningCoverage=coverage;data.responseProfiles=profiles;
+  renderLearning();renderResponseProfiles();
  }catch(error){$('learningCoverageStatus').textContent='No se pudo consultar el aprendizaje: '+String(error);}
+}
+function renderResponseProfiles(){
+ const d=data.responseProfiles,host=$('responseProfileRows');
+ if(!d){$('responseProfileStatus').textContent='Los perfiles todavía no se consultaron.';return}
+ if(!d.available){$('responseProfileStatus').textContent=d.reason||'No hay muestras disponibles para construir perfiles.';host.innerHTML='<tr><td colspan="10" class="empty">Sin perfiles de respuesta.</td></tr>';$('responseProfileMeta').innerHTML='';$('responseRecommendationRows').innerHTML='<div class="empty">No hay combinaciones para recomendar.</div>';return}
+ const bands=d.speed_bands_kmh||{};
+ $('responseProfileStatus').textContent=fmt(d.eligible_samples,0)+' muestras incluidas · '+fmt(d.configurations,0)+' configuraciones · '+fmt(d.profiles_total,0)+' perfiles'+(d.truncated?' · consulta limitada':'')+'. '+(d.speed_band_method||'');
+ $('responseProfileMeta').innerHTML=[
+  ['Vehículo',d.vehicle_model||d.vehicle_key],
+  ['Masa (feed)',d.mass_feed==null?'No disponible':fmt(d.mass_feed,2)],
+  ['Muestras incluidas',fmt(d.eligible_samples,0)],
+  ['Configuraciones',fmt(d.configurations,0)],
+  ['Perfiles situación/velocidad',fmt(d.profiles_total,0)],
+  ['Límites baja/media',bands.low_max==null?'—':fmt(bands.low_max,1)+' km/h'],
+  ['Límite media/alta',bands.medium_max==null?'—':fmt(bands.medium_max,1)+' km/h']
+ ].map(([k,v])=>'<div><label>'+esc(k)+'</label><strong>'+esc(v)+'</strong></div>').join('');
+ const situationNames={acceleration:'Aceleración',braking:'Frenada',braking_turn:'Frenada en giro',accelerating_turn:'Aceleración en giro',turning:'Giro',drift:'Derrape',countersteer:'Contravolante',handbrake:'Freno de mano',cruise:'Crucero',low_speed:'Baja velocidad',airborne:'En el aire',partial_contact:'Contacto parcial'};
+ const bandNames={low:'Baja',medium:'Media',high:'Alta',unknown:'Sin velocidad'};
+ const m=(p,key,digits=2)=>p.metrics?.[key]?.mean==null?'—':fmt(p.metrics[key].mean,digits);
+ const rows=(d.profiles||[]).slice(0,500);
+ host.innerHTML=rows.length?rows.map(p=>{
+  const sliders=flattenSliders(p.sliders||{}).map(([k,v])=>friendlyLabel(k)+': '+fmt(v,2)).join(' · ');
+  return '<tr><td><b>Config #'+fmt(p.config_id,0)+'</b><small class="subline">'+esc(situationNames[p.situation]||p.situation)+' · '+esc(String(p.build_hash||'').slice(0,8))+' · '+esc(p.profile||'—')+'</small><details><summary>Ver reglajes</summary><small>'+esc(sliders||'Sin sliders registrados')+'</small></details></td><td>'+esc(bandNames[p.speed_band]||p.speed_band)+'</td><td>'+fmt(p.sample_count,0)+'<small class="subline">'+fmt(p.episode_count,0)+' episodios identificados</small></td><td>'+m(p,'speed_avg_kmh')+'</td><td>'+m(p,'yaw_rate_abs_dps')+'</td><td>'+m(p,'yaw_response_dps_per_deg')+'</td><td>'+m(p,'slip_angle_abs_deg')+'</td><td>'+m(p,'lateral_g_abs')+'</td><td>'+m(p,'front_slip_lat_abs')+' / '+m(p,'rear_slip_lat_abs')+'</td><td>'+m(p,'braking_decel_g')+'</td></tr>';
+ }).join(''):'<tr><td colspan="10" class="empty">No hay perfiles que mostrar.</td></tr>';
+ const recs=(d.recommendations||[]).slice(0,12);
+ $('responseRecommendationRows').innerHTML=recs.length?recs.map(r=>{
+  const values=flattenSliders(r.candidate_config?.sliders||{}).map(([k,v])=>friendlyLabel(k)+': '+fmt(v,2)).join(' · ');
+  return '<div class="compact-row"><div><b>'+esc(friendlyLabel(r.parameter))+' = '+fmt(r.value,3)+'</b><small>'+fmt(r.sample_count,0)+' muestras para este valor · '+fmt(r.configuration_count,0)+' configuraciones · configuración candidata #'+fmt(r.candidate_config?.config_id||0,0)+' ('+fmt(r.candidate_sample_count,0)+' muestras)</small><small>'+esc(values)+'</small></div><span class="tag">Explorar</span></div>';
+ }).join(''):'<div class="empty">Los valores registrados tienen una cobertura similar o todavía no hay suficientes datos para recomendar una combinación.</div>';
 }
 async function loadLearningDiagnostics(){
  const button=$('runLearningDiagnostics');button.disabled=true;$('learningDiagnosticStatus').textContent='Consultando contadores de diagnóstico…';
