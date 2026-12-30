@@ -11,6 +11,7 @@ from urllib.parse import urlparse, parse_qs
 from auth import AuthManager, extension_origin
 from analysis_engine import summarize_interactions, segment_interaction_windows
 from prediction_engine import predict_effects, summarize_observed_behavior, summarize_episode_qualification, classify_scope_identity
+from response_model import summarize_response_profiles
 
 APP_NAME = "NFSU2 Engineering Local"
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -361,17 +362,16 @@ class Store:
                     (ground_now<4 or (yaw_jump>=150 and speed_drop>=12)))
                 hard_impact=impact_confirmed or inferred_impact
                 light_contact=impact_event and not hard_impact
-                if hard_impact:
-                    # Short, severity-based recovery window; no blanket 3.5 s lockout.
-                    state["impact_until"]=sample_at+(1.25 if (impact_dv>=5 or abrupt_decel or ground_now<3) else 0.75)
+                if hard_impact or light_contact:
+                    # Exclude the impact sample and a fixed 500 ms immediately
+                    # afterward. Other unusual driving states remain learnable.
+                    state["impact_until"]=sample_at+0.50
                 state["prev_kinematics"]={"at":sample_at,"speed":speed_now,"yaw":yaw_now,"steer":steer_now}
                 activity,input_mode=self._activity(s,hard_impact)
-                if hard_impact:
-                    quality_reason="hard-impact"
+                if hard_impact or light_contact:
+                    quality_reason="impact"
                 elif sample_at < float(state.get("impact_until",0)):
                     quality_reason="post-impact recovery"
-                elif light_contact:
-                    quality_reason="light-contact sample"
                 elif bool(s.get("airborne")):
                     quality_reason="airborne"
                 elif ground_now < 3:
@@ -382,7 +382,7 @@ class Store:
                     quality_reason="replay"
                 else:
                     quality_reason="valid"
-                quality_eligible=1 if quality_reason=="valid" else 0
+                quality_eligible=0 if quality_reason in ("impact","post-impact recovery") else 1
                 if state.get("episode_id"):
                     ep=self.db.execute("SELECT activity,input_mode,ended_at,map,track,area,race_kind,surface,camera,input_device FROM episodes WHERE id=?",(state["episode_id"],)).fetchone()
                     area_now=s.get("area") or s.get("district")
@@ -1387,6 +1387,44 @@ class Handler(BaseHTTPRequestHandler):
             except Exception: run_id=0
             detail=STORE.drive_run_detail(run_id)
             return self._json(200,detail) if detail else self._json(404,{"error":"run not found"})
+        if path=="/api/learning/profiles":
+            query=parse_qs(urlparse(self.path).query)
+            current=STORE.current_vehicle()
+            vehicle_key=(query.get("vehicle_key") or [current.get("vehicle_key")])[0]
+            if not vehicle_key:
+                return self._json(200,{"available":False,"reason":"Esperando un vehículo detectado."})
+            build_hash=(query.get("build_hash") or [current.get("build_hash") if current.get("vehicle_key")==vehicle_key else None])[0]
+            profile=(query.get("profile") or [current.get("profile") if current.get("vehicle_key")==vehicle_key else None])[0]
+            if not build_hash or not profile:
+                return self._json(200,{"available":False,"reason":"Se necesita un paquete mecánico y perfil Dyno identificados."})
+            configs=STORE.db.execute("""SELECT c.id,c.config_hash,c.build_hash,c.profile,c.sliders_json,
+                       v.mass FROM configs c JOIN vehicles v ON v.id=c.vehicle_id
+                WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
+                ORDER BY c.last_seen DESC LIMIT 2000""",
+                (vehicle_key,build_hash,profile)).fetchall()
+            samples=STORE.db.execute("""SELECT * FROM (
+                    SELECT s.config_id,s.episode_id,s.received_at,s.quality_eligible,s.quality_reason,
+                           s.activity,s.speed_kmh,s.throttle,s.brake,s.handbrake,s.steer_angle_deg,
+                           s.slip_angle_deg,s.yaw_rate_dps,s.lat_g,s.lon_g,s.front_slip_lat,
+                           s.rear_slip_lat,s.front_slip_long,s.front_grip,s.rear_grip,
+                           s.roll_rate_dps,s.pitch_rate_dps,s.airborne,s.ground_count
+                    FROM samples s JOIN configs c ON c.id=s.config_id
+                    JOIN vehicles v ON v.id=c.vehicle_id
+                    WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?
+                    ORDER BY s.received_at DESC LIMIT 200000
+                ) ORDER BY received_at ASC""",(vehicle_key,build_hash,profile)).fetchall()
+            total=STORE.db.execute("""SELECT COUNT(*) FROM samples s
+                JOIN configs c ON c.id=s.config_id JOIN vehicles v ON v.id=c.vehicle_id
+                WHERE v.vehicle_key=? AND c.build_hash=? AND c.profile=?""",
+                (vehicle_key,build_hash,profile)).fetchone()[0]
+            mass=current.get("mass") if current.get("vehicle_key")==vehicle_key else (configs[0]["mass"] if configs else None)
+            result=summarize_response_profiles([dict(row) for row in configs],
+                [dict(row) for row in samples],mass)
+            result.update({"vehicle_key":vehicle_key,"build_hash":build_hash,"profile":profile,
+                           "raw_samples":int(total or 0),"samples_loaded":len(samples),
+                           "truncated":int(total or 0)>len(samples),
+                           "vehicle_model":current.get("model") if current.get("vehicle_key")==vehicle_key else None})
+            return self._json(200,result)
         if path=="/api/learning/coverage":
             query=parse_qs(urlparse(self.path).query)
             return self._json(200,STORE.learning_coverage(
