@@ -92,8 +92,12 @@ def _sample_metrics(sample: Mapping[str, Any]) -> dict[str, float]:
         "front_slip_lat_abs": "front_slip_lat",
         "rear_slip_lat_abs": "rear_slip_lat",
         "front_slip_long_abs": "front_slip_long",
+        "rear_slip_long_abs": "rear_slip_long",
         "front_grip_feed": "front_grip",
         "rear_grip_feed": "rear_grip",
+        "front_suspension_feed": "front_susp",
+        "rear_suspension_feed": "rear_susp",
+        "ground_contact_wheels": "ground_count",
         "roll_rate_abs_dps": "roll_rate_dps",
         "pitch_rate_abs_dps": "pitch_rate_dps",
     }
