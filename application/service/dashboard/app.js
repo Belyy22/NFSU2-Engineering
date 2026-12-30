@@ -227,19 +227,30 @@ function renderLearningDiagnostics(d){
  $('learningDiagnosticStatus').textContent='Diagnóstico consultado manualmente. Estos contadores describen la captura y clasificación, no la confianza de predicción.';
 }
 async function loadLearningCoverage(){
- $('learningCoverageStatus').textContent='Consultando cobertura de valores observados…';
+ const coverageStatus=$('learningCoverageStatus');
+ const profileStatus=$('responseProfileStatus');
+ coverageStatus.textContent='Consultando cobertura de valores observados…';
+ profileStatus.textContent='Consultando perfiles de respuesta…';
+ const current=data.current;
+ const params=new URLSearchParams();
+ if(current?.detected){params.set('vehicle_key',current.vehicle_key);params.set('build_hash',current.build_hash||'');params.set('profile',current.profile||'');}
+ const query=params.toString();
+ // Query sequentially: both endpoints share the service's SQLite connection.
+ // Concurrent reads can contend with live telemetry writes on slower PCs.
  try{
-  const current=data.current;
-  const params=new URLSearchParams();
-  if(current?.detected){params.set('vehicle_key',current.vehicle_key);params.set('build_hash',current.build_hash||'');params.set('profile',current.profile||'');}
-  const query=params.toString();
-  const [coverage,profiles]=await Promise.all([
-   get('/api/learning/coverage'+(query?'?'+query:'')),
-   get('/api/learning/profiles'+(query?'?'+query:''))
-  ]);
-  data.learningCoverage=coverage;data.responseProfiles=profiles;
-  renderLearning();renderResponseProfiles();
- }catch(error){$('learningCoverageStatus').textContent='No se pudo consultar el aprendizaje: '+String(error);}
+  const coverage=await get('/api/learning/coverage'+(query?'?'+query:''));
+  data.learningCoverage=coverage;
+  renderLearning();
+ }catch(error){
+  coverageStatus.textContent='No se pudo consultar la cobertura: '+String(error);
+ }
+ try{
+  const profiles=await get('/api/learning/profiles'+(query?'?'+query:''));
+  data.responseProfiles=profiles;
+  renderResponseProfiles();
+ }catch(error){
+  profileStatus.textContent='No se pudieron consultar los perfiles: '+String(error);
+ }
 }
 function renderResponseProfiles(){
  const d=data.responseProfiles,host=$('responseProfileRows');
