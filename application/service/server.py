@@ -11,7 +11,7 @@ from urllib.parse import urlparse, parse_qs
 from auth import AuthManager, extension_origin
 from analysis_engine import summarize_interactions, segment_interaction_windows
 from prediction_engine import predict_effects, summarize_observed_behavior, summarize_episode_qualification, classify_scope_identity
-from response_model import summarize_response_profiles
+from response_model import summarize_response_profiles, classify_capture_quality
 
 APP_NAME = "NFSU2 Engineering Local"
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -362,27 +362,13 @@ class Store:
                     (ground_now<4 or (yaw_jump>=150 and speed_drop>=12)))
                 hard_impact=impact_confirmed or inferred_impact
                 light_contact=impact_event and not hard_impact
-                if hard_impact or light_contact:
-                    # Exclude the impact sample and a fixed 500 ms immediately
-                    # afterward. Other unusual driving states remain learnable.
-                    state["impact_until"]=sample_at+0.50
+                quality_reason,quality_eligible,state["impact_until"]=classify_capture_quality(
+                    hard_impact,light_contact,sample_at,float(state.get("impact_until",0)),
+                    airborne=bool(s.get("airborne")),ground_count=ground_now,
+                    autopilot=bool((s.get("state") or {}).get("autopilot")),
+                    replay=bool((s.get("state") or {}).get("replay")))
                 state["prev_kinematics"]={"at":sample_at,"speed":speed_now,"yaw":yaw_now,"steer":steer_now}
                 activity,input_mode=self._activity(s,hard_impact)
-                if hard_impact or light_contact:
-                    quality_reason="impact"
-                elif sample_at < float(state.get("impact_until",0)):
-                    quality_reason="post-impact recovery"
-                elif bool(s.get("airborne")):
-                    quality_reason="airborne"
-                elif ground_now < 3:
-                    quality_reason="insufficient wheel contact"
-                elif (s.get("state") or {}).get("autopilot"):
-                    quality_reason="autopilot"
-                elif (s.get("state") or {}).get("replay"):
-                    quality_reason="replay"
-                else:
-                    quality_reason="valid"
-                quality_eligible=0 if quality_reason in ("impact","post-impact recovery") else 1
                 if state.get("episode_id"):
                     ep=self.db.execute("SELECT activity,input_mode,ended_at,map,track,area,race_kind,surface,camera,input_device FROM episodes WHERE id=?",(state["episode_id"],)).fetchone()
                     area_now=s.get("area") or s.get("district")
