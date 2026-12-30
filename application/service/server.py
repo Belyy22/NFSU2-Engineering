@@ -1406,7 +1406,8 @@ class Handler(BaseHTTPRequestHandler):
                     SELECT s.config_id,s.episode_id,s.received_at,s.quality_eligible,s.quality_reason,
                            s.activity,s.speed_kmh,s.throttle,s.brake,s.handbrake,s.steer_angle_deg,
                            s.slip_angle_deg,s.yaw_rate_dps,s.lat_g,s.lon_g,s.front_slip_lat,
-                           s.rear_slip_lat,s.front_slip_long,s.front_grip,s.rear_grip,
+                           s.rear_slip_lat,s.front_slip_long,s.rear_slip_long,
+                           s.front_grip,s.rear_grip,s.front_susp,s.rear_susp,
                            s.roll_rate_dps,s.pitch_rate_dps,s.airborne,s.ground_count
                     FROM samples s JOIN configs c ON c.id=s.config_id
                     JOIN vehicles v ON v.id=c.vehicle_id
