@@ -56,7 +56,7 @@ class ResponseProfileTests(unittest.TestCase):
         self.assertTrue(any(p["situation"] == "drift" for p in result["profiles"]))
         self.assertTrue(any(p["situation"] == "braking" for p in result["profiles"]))
         self.assertTrue(any(p["speed_band"] == "high" for p in result["profiles"]))
-        self.assertEqual(result["vehicle_mass_kg"], 1200)
+        self.assertEqual(result["vehicle_mass_feed"], 1200)
         drift = next(p for p in result["profiles"] if p["situation"] == "drift")
         self.assertEqual(drift["metrics"]["slip_angle_abs_deg"]["count"], drift["sample_count"])
 
