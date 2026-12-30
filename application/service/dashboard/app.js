@@ -147,7 +147,7 @@ function renderBenchPredictions(result){
   :'No hay episodios completos suficientes para calcular promedios descriptivos.';
  const historyEvidence='Historial del vehículo: '+fmt(result.raw_samples_total||0,0)+' muestras totales · '+fmt(result.eligible_samples_total||0,0)+' aptas · '+fmt(result.configurations_available||0,0)+' configuraciones';
  const q=result.quality_diagnostics||{}, epi=q.episode_qualification||{};
- const reasonNames={'valid':'Aptas','hard-impact':'Impacto fuerte','post-impact recovery':'Recuperación postimpacto','light-contact sample':'Contacto leve','airborne':'En el aire','insufficient wheel contact':'Contacto insuficiente','autopilot':'Autopiloto','replay':'Repetición','legacy-no-quality-filter':'Sin clasificación heredada','sin motivo':'Sin motivo'};
+ const reasonNames={'valid':'Aptas','impact':'Impacto','hard-impact':'Impacto fuerte','post-impact recovery':'Recuperación postimpacto','light-contact sample':'Contacto leve','airborne':'En el aire','insufficient wheel contact':'Contacto insuficiente','autopilot':'Autopiloto','replay':'Repetición','legacy-no-quality-filter':'Sin clasificación heredada','sin motivo':'Sin motivo'};
  const qualityRows=(items)=>Array.isArray(items)&&items.length?items.map(x=>'<div class="bench-diagnostic-row"><span>'+esc(reasonNames[x.reason]||x.reason)+'</span><b>'+fmt(x.total,0)+'</b><small>'+fmt(x.eligible,0)+' aptas</small></div>').join(''):'<p class="micro">Sin muestras registradas en este alcance.</p>';
  const scopeEligible=Number(q.current_scope_eligible_samples??result.current_scope_eligible_samples??0);
  const scopeTraining=Number(q.current_scope_training_samples??result.sample_rows_used??0);
