@@ -182,8 +182,9 @@ def summarize_response_profiles(
         if speed is not None and speed >= 3.5:
             moving_speeds.append(speed)
 
-    low_edge = _percentile(moving_speeds, 1 / 3)
-    high_edge = _percentile(moving_speeds, 2 / 3)
+    max_speed_reference = max(moving_speeds) if moving_speeds else None
+    low_edge = max_speed_reference / 3 if max_speed_reference is not None else None
+    high_edge = (max_speed_reference * 2 / 3) if max_speed_reference is not None else None
 
     def band_for(sample: Mapping[str, Any]) -> str:
         speed = _number(sample.get("speed_kmh"))
@@ -279,8 +280,8 @@ def summarize_response_profiles(
         "profiles_truncated": len(profiles) > max_profiles,
         "configuration_sample_counts": configuration_summary[:100],
         "recommendations": recommendations[:30],
-        "speed_bands_kmh": {"low_max": low_edge, "medium_max": high_edge},
-        "speed_band_method": "Tercios de la distribución de velocidades en movimiento del vehículo; límites compartidos por todas sus configuraciones consultadas.",
+        "speed_bands_kmh": {"low_max": low_edge, "medium_max": high_edge, "reference_max": max_speed_reference},
+        "speed_band_method": "Tercios de la máxima velocidad observada en movimiento para este vehículo y paquete/perfil; límites compartidos por todas sus configuraciones consultadas.",
         "limitations": [
             "Los promedios describen telemetría observada; no atribuyen causalidad a un reglaje.",
             "Las muestras de una misma sesión no son pruebas independientes.",
