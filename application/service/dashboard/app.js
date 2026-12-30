@@ -249,7 +249,7 @@ function renderResponseProfiles(){
  $('responseProfileStatus').textContent=fmt(d.eligible_samples,0)+' muestras incluidas · '+fmt(d.configurations,0)+' configuraciones · '+fmt(d.profiles_total,0)+' perfiles'+(d.truncated?' · consulta limitada':'')+'. '+(d.speed_band_method||'');
  $('responseProfileMeta').innerHTML=[
   ['Vehículo',d.vehicle_model||d.vehicle_key],
-  ['Masa (feed)',d.vehicle_mass_feed==null?'No disponible':fmt(d.mass_feed,2)],
+  ['Masa (feed)',d.vehicle_mass_feed==null?'No disponible':fmt(d.vehicle_mass_feed,2)],
   ['Muestras incluidas',fmt(d.eligible_samples,0)],
   ['Configuraciones',fmt(d.configurations,0)],
   ['Perfiles situación/velocidad',fmt(d.profiles_total,0)],
