@@ -10,7 +10,8 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from auth import AuthManager, extension_origin
 from analysis_engine import summarize_interactions, segment_interaction_windows
-from prediction_engine import predict_effects, summarize_observed_behavior, summarize_episode_qualification, classify_scope_identity
+from prediction_engine import predict_effects, summarize_observed_behavior, summarize_episode_qualification, classify_scope_identity, flatten_numeric
+from lateral_model import predict_lateral_behavior
 from response_model import summarize_response_profiles, classify_capture_quality
 
 APP_NAME = "NFSU2 Engineering Local"
@@ -1586,6 +1587,11 @@ class Handler(BaseHTTPRequestHandler):
                 result=predict_effects(
                     current_configs,current_samples,
                     current.get("sliders") or {},body["proposed"])
+                # Fast pre-drive lateral estimate: deliberately independent of
+                # historical episode averages and the legacy matched-pair analysis.
+                result["lateral_model"] = predict_lateral_behavior(
+                    flatten_numeric(body["proposed"]), car_info, {},
+                    mass_coeff=0.0, steer_pct=100.0)
                 result["capture_identity"]={
                     "vehicle_key":current.get("vehicle_key"),
                     "config_id":current.get("config_id"),
