@@ -1589,8 +1589,10 @@ class Handler(BaseHTTPRequestHandler):
                     current.get("sliders") or {},body["proposed"])
                 # Fast pre-drive lateral estimate: deliberately independent of
                 # historical episode averages and the legacy matched-pair analysis.
+                lateral_sliders = flatten_numeric(current.get("sliders") or {})
+                lateral_sliders.update(flatten_numeric(body["proposed"]))
                 result["lateral_model"] = predict_lateral_behavior(
-                    flatten_numeric(body["proposed"]), car_info, {},
+                    lateral_sliders, car_info, {},
                     mass_coeff=0.0, steer_pct=100.0)
                 result["capture_identity"]={
                     "vehicle_key":current.get("vehicle_key"),
