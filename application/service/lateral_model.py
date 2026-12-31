@@ -90,7 +90,7 @@ def predict_lateral_behavior(sliders: Mapping[str, Any], car_info: Mapping[str, 
         sustain_bias = (-0.14*values["dK"] + 0.08*values["dGrip"] + 0.06*values["dDamper"] + 0.10*mass_delta) * profile["sustainScale"]
         slip_end = pred_slip * max(0.5, 1.0 + sustain_bias*(0.5 + 0.5*steer_norm))
         trend_pct = ((slip_end - pred_slip) / max(0.02, pred_slip))*100.0
-        bands.append({"band":band,"speed_kmh":speed,"pred_slip_deg":pred_slip,"pred_yaw_proxy":pred_yaw,
+        bands.append({"band":band,"speed_kmh":speed,"pred_slip_model_units":pred_slip,"pred_yaw_proxy":pred_yaw,
                       "pred_balance_proxy":pred_bal,"slip_end_estimate_deg":slip_end,"trend_pct":trend_pct,
                       "trend":"up" if trend_pct>1 else "down" if trend_pct< -1 else "flat"})
     return {
