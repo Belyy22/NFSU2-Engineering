@@ -106,7 +106,7 @@ function setupBench(){renderBenchBaseline();const c=data.current;if(!c?.detected
  $('benchControls').querySelectorAll('button[data-param]').forEach(el=>el.addEventListener('click',()=>{selectedParam=el.dataset.param;renderEffect();}));
  if(!selectedParam||!entries.some(([k])=>k===selectedParam))selectedParam=entries[0][0];renderEffect();
 }
-let benchPredictionTimer=null,benchPredictionRequest=0,benchSteerPct=100;
+let benchPredictionTimer=null,benchPredictionRequest=0,benchSteerPct=100,benchMassCoeff=0;
 function buildProposalSliders(actual){
  const result=JSON.parse(JSON.stringify(actual||{}));
  for(const [path,value] of Object.entries(proposed)){
@@ -118,7 +118,7 @@ function buildProposalSliders(actual){
 }
 function renderBenchPredictions(result){
  const host=$('benchPredictionResults');if(!host)return;
- const visibleMetrics=new Set(['speed_avg_kmh','positive_accel_g','yaw_rate_abs_dps','yaw_response_dps_per_deg','lateral_g_per_steer_deg','lateral_g_abs','slip_angle_abs_deg','front_slip_lat_abs','rear_slip_lat_abs','front_grip_feed','rear_grip_feed','roll_rate_abs_dps','pitch_rate_abs_dps','braking_decel_g']);
+ const visibleMetrics=new Set(['speed_avg_kmh','speed_peak_kmh','positive_accel_g','front_slip_long_abs','rear_slip_long_abs','front_grip_feed','rear_grip_feed','braking_decel_g']);
  const effects=(result.effects||[]).filter(effect=>visibleMetrics.has(effect.metric));
  const observed=result.observed_behavior||{};
  const observedByMetric=new Map((observed.metrics||[]).map(metric=>[metric.metric,metric]));
@@ -159,17 +159,18 @@ function renderBenchPredictions(result){
  const scopeTable=scopeRows.length?'<div class="bench-scope-list"><b>Paquetes/perfiles registrados para este vehículo</b>'+scopeRows.map(x=>'<div class="bench-scope-row"><span><code>'+esc(x.build_hash||'—')+'</code> · <code>'+esc(x.profile||'—')+'</code><small>'+esc(x.match||'')+'</small></span><b>'+fmt(x.raw_samples,0)+' brutas</b><small>'+fmt(x.eligible_samples,0)+' aptas · '+fmt(x.training_samples,0)+' con episodio · '+fmt(x.configurations,0)+' configs</small></div>').join('')+'</div>':'<p class="micro">No hay otros alcances registrados para esta identidad de vehículo.</p>';
  const diagnostics='<section class="bench-diagnostics"><div class="bench-diagnostics-title">DIAGNÓSTICO DE CAPTURA Y ELEGIBILIDAD</div>'+identitySummary+scopeTable+'<div class="bench-diagnostics-grid"><div><b>Historial del vehículo</b><small>'+fmt(result.raw_samples_total||0,0)+' brutas · '+fmt(result.eligible_samples_total||0,0)+' aptas por calidad</small>'+qualityRows(q.vehicle)+'</div><div><b>Paquete y perfil actuales</b><small>'+fmt(q.current_scope_raw_samples||0,0)+' brutas · '+fmt(scopeEligible,0)+' aptas · '+fmt(scopeTraining,0)+' con episodio</small>'+qualityRows(q.current_scope)+'</div></div><div class="bench-diagnostics-foot">Contextos candidatos: '+fmt(epi.candidate_contexts||0,0)+' · aptos: '+fmt(epi.qualified_contexts||0,0)+' · descartados por menos de '+fmt(q.minimum_episode_samples||8,0)+' muestras: '+fmt(epi.too_few_samples_contexts||0,0)+' · duración inferior a '+fmt(q.minimum_episode_seconds||0.6,2)+' s: '+fmt(epi.too_short_duration_contexts||0,0)+'. Episodios aptos únicos: '+fmt(epi.qualified_episodes||0,0)+'.</div></section>';
  const lateral=result.lateral_model||{}, adaptation=lateral.vehicle_adaptation||{};
- const lateralRows=(lateral.bands||[]).map(b=>'<div class="bench-metric-row"><div class="bench-metric-name"><strong>'+esc(String(b.band||'').toUpperCase())+' · '+fmt(b.speed_kmh,0)+' km/h</strong></div><div class="bench-metric-result"><b>'+fmt(b.pred_slip_model_units,4)+'</b><small>Slip estimado · escala del modelo</small></div><div class="bench-metric-result"><b>'+fmt(b.trend_pct,1)+'%</b><small>'+esc(b.trend==='up'?'Aumenta al sostener':b.trend==='down'?'Disminuye al sostener':'Sin cambio relevante')+'</small></div></div>').join('');
- const lateralPanel=lateral.available?'<section class="bench-lateral-model"><h4 class="bench-subheading">PREDICCIÓN LATERAL · MODELO EXPERIMENTAL</h4><p class="micro">Estimación previa a conducir; no utiliza promedios de curvas históricas.</p><div class="bench-model-meta"><span>Tracción <b>'+esc(adaptation.drivetrain||'—')+'</b> · '+esc(adaptation.drivetrain_source||'')+'</span><span>Masa efectiva <b>'+fmt(adaptation.mass_kg,1)+' kg</b> · '+esc(adaptation.mass_source||'')+'</span><span>Rigidez F/R <b>'+fmt(lateral.suspension_balance?.kF,3)+' / '+fmt(lateral.suspension_balance?.kR,3)+'</b></span><label>Entrada de dirección <select id="benchSteerPct"><option value="50" '+(Number(lateral.steer_pct)===50?'selected':'')+'>50%</option><option value="100" '+(Number(lateral.steer_pct)===100?'selected':'')+'>100%</option></select></label></div><div class="bench-comparison-head"><span>BANDA</span><span>SLIP ESTIMADO</span><span>TENDENCIA</span></div><div class="bench-metric-list">'+lateralRows+'</div><p class="micro">Coeficientes base Mustang GT. FWD/AWD son perfiles heurísticos iniciales. Acoplamiento directo de masa desactivado (massCoeff = '+fmt(adaptation.mass_coeff,2)+'). Los proxies no sustituyen señales reales del feed.</p></section>':'';
+ const lateralRows=(lateral.bands||[]).map(b=>'<div class="bench-metric-row"><div class="bench-metric-name"><strong>'+esc(String(b.band||'').toUpperCase())+' · '+fmt(b.speed_kmh,0)+' km/h</strong></div><div class="bench-metric-result"><b>'+fmt(b.pred_slip_model_units,4)+'</b><small>Slip estimado · escala del modelo</small><small>Balance proxy '+fmt(b.pred_balance_proxy,3)+' · yaw proxy '+fmt(b.pred_yaw_proxy,3)+'</small></div><div class="bench-metric-result"><b>'+fmt(b.trend_pct,1)+'%</b><small>'+esc(b.trend==='up'?'Aumenta al sostener':b.trend==='down'?'Disminuye al sostener':'Sin cambio relevante')+'</small></div></div>').join('');
+ const lateralPanel=lateral.available?'<section class="bench-lateral-model"><h4 class="bench-subheading">PREDICCIÓN LATERAL · MODELO EXPERIMENTAL</h4><p class="micro">Estimación previa a conducir; no utiliza promedios de curvas históricas.</p><div class="bench-model-meta"><span>Tracción <b>'+esc(adaptation.drivetrain||'—')+'</b> · '+esc(adaptation.drivetrain_source||'')+'</span><span>Masa efectiva <b>'+fmt(adaptation.mass_kg,1)+' kg</b> · '+esc(adaptation.mass_source||'')+'</span><span>Rigidez F/R <b>'+fmt(lateral.suspension_balance?.kF,3)+' / '+fmt(lateral.suspension_balance?.kR,3)+'</b></span><label>Entrada de dirección <select id="benchSteerPct"><option value="50" '+(Number(lateral.steer_pct)===50?'selected':'')+'>50%</option><option value="100" '+(Number(lateral.steer_pct)===100?'selected':'')+'>100%</option></select></label><label>Acoplamiento de masa <select id="benchMassCoeff"><option value="0" '+(Number(adaptation.mass_coeff)===0?'selected':'')+'>0.00 · base</option><option value="0.08">0.08 · experimental</option></select></label></div><div class="bench-comparison-head"><span>BANDA</span><span>SLIP ESTIMADO</span><span>TENDENCIA</span></div><div class="bench-metric-list">'+lateralRows+'</div><p class="micro">Coeficientes base Mustang GT. FWD/AWD son perfiles heurísticos iniciales. Acoplamiento directo de masa desactivado (massCoeff = '+fmt(adaptation.mass_coeff,2)+'). Los proxies no sustituyen señales reales del feed.</p></section>':'';
  host.innerHTML='<div class="bench-results-head"><span class="eyebrow">HISTORIAL DEL VEHÍCULO</span><small>'+historyEvidence+'</small></div>'+
   lateralPanel+
-  '<h4 class="bench-subheading">RESPUESTA HISTÓRICA OBSERVADA</h4><p class="micro">'+observedScope+'</p>'+
+  '<h4 class="bench-subheading">ESTADÍSTICAS HISTÓRICAS COMPLEMENTARIAS</h4><p class="micro">'+observedScope+'</p>'+
   '<div class="bench-comparison-head"><span>INDICADOR</span><span>MEDIDO</span><span>CAMBIO ESTIMADO VS ACTUAL</span></div>'+
   '<div class="bench-metric-list">'+(rows||'<p class="bench-effect-empty">No hay indicadores disponibles.</p>')+'</div>'+
   diagnostics+
   '<p class="micro">'+comparisonEvidence+truncation+'</p><p class="micro">'+esc(result.note||'')+'</p>'+
   '<p class="micro">La columna Medido describe la configuración histórica predominante; no es una predicción. Las cifras de agarre son lecturas directas del feed, no coeficientes físicos calibrados.</p>';
  host.querySelector('#benchSteerPct')?.addEventListener('change',event=>{benchSteerPct=Number(event.target.value)||100;requestBenchPrediction();});
+ host.querySelector('#benchMassCoeff')?.addEventListener('change',event=>{benchMassCoeff=Number(event.target.value)||0;requestBenchPrediction();});
 }
 function requestBenchPrediction(){
  const c=data.current;if(!c?.detected||!c.baseline)return;
@@ -179,7 +180,7 @@ function requestBenchPrediction(){
  const host=$('benchPredictionResults');if(host)host.innerHTML='<p class="muted">Calculando respuesta desde los perfiles históricos del vehículo…</p>';
  benchPredictionTimer=window.setTimeout(async()=>{
   try{
-   const response=await fetch('/api/bench/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proposed:proposal,steer_pct:benchSteerPct}),cache:'no-store'});
+   const response=await fetch('/api/bench/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proposed:proposal,steer_pct:benchSteerPct,mass_coeff:benchMassCoeff}),cache:'no-store'});
    const body=await response.json();if(!response.ok)throw new Error(body.error||'No se pudo calcular');
    if(request!==benchPredictionRequest)return;
    renderBenchPredictions(body);
