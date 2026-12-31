@@ -322,3 +322,19 @@ MODELO DE RESPUESTA POR CONFIGURACIÓN — DICIEMBRE 2026
 - Banco de pruebas elimina el encabezado fijo «Análisis del cambio» y su ficha superior Default/Actual/Propuesto. Se conserva la propuesta virtual y la presentación de indicadores e historial.
 - El juego sigue siendo solo lectura: la aplicación no aplica ni escribe reglajes en el juego.
 - Pruebas automatizadas nuevas: clasificación de contravolante/derrape, separación por situación y velocidad, inclusión de muestras no-impacto antes filtradas, exclusión de impacto/recuperación y recomendaciones por baja cobertura.
+
+
+MODELO LATERAL PREVIO A LA CONDUCCIÓN — 31/12/2026
+--------------------------------------------------
+- Se incorpora un estimador rápido e independiente de los promedios históricos para proyectar la respuesta lateral a 60, 120 y 200 km/h.
+- La regresión empírica b0..b4 del Mustang se conserva como referencia calibrada. La adaptación previa al giro se identifica como modelo derivado y no hereda automáticamente la validación del modelo original.
+- El término b4 permanece reservado para la diferencia real de deslizamiento lateral trasero-delantero (slipLat_R - slipLat_F). predBal se calcula y expone como proxy de balance para menú/dyno, pero no se sustituye dentro de b4.
+- predYaw es un proxy sintético previo al giro. Aunque se expresa en la escala prevista por Gemini, no equivale a una lectura real de angVel.2.
+- Masa efectiva: car-info.mass × car.bop.mass cuando BoP es válido; si falta masa se utiliza refMassKg=1560 como fallback explícito. El acoplamiento directo de masa a slip permanece desactivado por defecto (massCoeff=0.00); 0.08 queda reservado como variante experimental.
+- La detección de tracción prioriza car-info.drivetrain, luego car-info.rearShare y finalmente car.driveSplit. Los perfiles FWD/AWD/RWD son heurísticos y no se consideran calibrados entre vehículos.
+- El Banco muestra predicción lateral separada de la respuesta histórica observada. Las estadísticas históricas no alimentan ni corrigen automáticamente la predicción previa al giro.
+- La unidad de salida de slip se presenta como escala del modelo hasta confirmar si la regresión devuelve radianes o grados. No convertir ni etiquetar como grados sin esa confirmación.
+- La predicción actual utiliza steerPct=100 por defecto. Falta exponer el objetivo de dirección y calibrar ese parámetro en la interfaz.
+- Los incrementos reales de cada slider todavía deben verificarse contra el juego/feed. No se habilita aún un optimizador inverso que proponga valores cuantizados hasta completar el inventario de mínimos, máximos, saltos y conversiones. El control actual de 0.01 no se declara equivalente a los ticks reales del juego.
+- La telemetría permanece disponible para evaluación separada de velocidad, aceleración, tracción y transmisión; no se usa un promedio global de maniobras para afirmar el efecto lateral de un reglaje.
+- Esta etapa no modifica ni elimina el historial SQLite ni cambia los filtros de captura existentes.
