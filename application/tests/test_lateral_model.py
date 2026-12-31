@@ -13,7 +13,7 @@ class LateralModelTests(unittest.TestCase):
             "rearSprings":0,"rearShocks":0,"rearSwayBar":0},{"mass":1560,"drivetrain":"RWD"})
         self.assertEqual([x["speed_kmh"] for x in result["bands"]],[60,120,200])
         self.assertEqual(result["vehicle_adaptation"]["drivetrain"],"RWD")
-        self.assertAlmostEqual(result["bands"][0]["pred_slip_deg"],
+        self.assertAlmostEqual(result["bands"][0]["pred_slip_model_units"],
             0.02652-0.00013*60+0.05078+0.15165*0.39,places=6)
 
     def test_fwd_and_awd_profiles_differ(self):
@@ -21,13 +21,13 @@ class LateralModelTests(unittest.TestCase):
                  "rearSprings":-.2,"rearShocks":-.1,"rearSwayBar":-.3}
         fwd=predict_lateral_behavior(sliders,{"mass":1400,"drivetrain":"FWD"})
         awd=predict_lateral_behavior(sliders,{"mass":1400,"drivetrain":"AWD"})
-        self.assertNotEqual(fwd["bands"][1]["pred_slip_deg"],awd["bands"][1]["pred_slip_deg"])
+        self.assertNotEqual(fwd["bands"][1]["pred_slip_model_units"],awd["bands"][1]["pred_slip_model_units"])
 
     def test_mass_coeff_baseline_and_experimental_are_auditable(self):
         args=({"frontSprings":0,"rearSprings":0},{"mass":1700,"drivetrain":"RWD"})
         base=predict_lateral_behavior(*args,mass_coeff=0)
         exp=predict_lateral_behavior(*args,mass_coeff=.08)
-        self.assertNotEqual(base["bands"][1]["pred_slip_deg"],exp["bands"][1]["pred_slip_deg"])
+        self.assertNotEqual(base["bands"][1]["pred_slip_model_units"],exp["bands"][1]["pred_slip_model_units"])
         self.assertEqual(base["vehicle_adaptation"]["mass_coeff"],0)
 
     def test_bop_multiplier(self):
