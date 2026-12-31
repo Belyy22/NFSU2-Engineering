@@ -1593,7 +1593,7 @@ class Handler(BaseHTTPRequestHandler):
                 lateral_sliders.update(flatten_numeric(body["proposed"]))
                 result["lateral_model"] = predict_lateral_behavior(
                     lateral_sliders, car_info, {},
-                    mass_coeff=0.0, steer_pct=body.get("steer_pct", 100.0))
+                    mass_coeff=body.get("mass_coeff", 0.0), steer_pct=body.get("steer_pct", 100.0))
                 result["capture_identity"]={
                     "vehicle_key":current.get("vehicle_key"),
                     "config_id":current.get("config_id"),
