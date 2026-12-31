@@ -84,7 +84,7 @@ def predict_lateral_behavior(sliders: Mapping[str, Any], car_info: Mapping[str, 
         pred_bal = (2.8*values["dK"] - 1.6*values["dAero"] - 2.2*values["dGrip"] - 0.9*mass_delta + awd_bias) * profile["balScale"]
         base_slip = max(0.0, BASE_COEFFICIENTS["b0"] + BASE_COEFFICIENTS["b1"]*speed
                         + BASE_COEFFICIENTS["b2"]*steer_norm + BASE_COEFFICIENTS["b3"]*pred_yaw
-                        + BASE_COEFFICIENTS["b4"]*pred_bal)
+)
         pred_slip = max(0.0, (base_slip*profile["slipGainScale"] + steer_norm*profile["steerSlipBoost"])
                         * (1.0 + mass_factor*mass_delta))
         sustain_bias = (-0.14*values["dK"] + 0.08*values["dGrip"] + 0.06*values["dDamper"] + 0.10*mass_delta) * profile["sustainScale"]
@@ -103,6 +103,6 @@ def predict_lateral_behavior(sliders: Mapping[str, Any], car_info: Mapping[str, 
         "limitations":["Estimación previa al giro; no es una medición ni garantía.",
             "Los coeficientes base proceden del Mustang GT.",
             "Los perfiles FWD/AWD y massCoeff=0.08 son heurísticos experimentales.",
-            "predYaw y predBal son proxies de menú/dyno; no sustituyen angVel.2 ni slipLat_R-slipLat_F reales.",
+            "predYaw es un proxy de menú/dyno; predBal se informa por separado y no sustituye el término b4 medido slipLat_R-slipLat_F.",
             "No incorpora pendiente, salto, superficie ni correcciones del conductor."]
     }
