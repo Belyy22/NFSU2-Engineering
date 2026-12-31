@@ -1,4 +1,10 @@
+import sys
 import unittest
+from pathlib import Path
+
+SERVICE_DIR = Path(__file__).resolve().parents[1] / "service"
+sys.path.insert(0, str(SERVICE_DIR))
+
 from lateral_model import predict_lateral_behavior
 
 class LateralModelTests(unittest.TestCase):
