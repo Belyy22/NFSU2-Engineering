@@ -50,7 +50,50 @@ def _slider_values(sliders: Mapping[str, Any]) -> dict[str, float]:
         "dDamper": (_number(sliders.get("rearShocks")) or 0.0) - (_number(sliders.get("frontShocks")) or 0.0),
     }
 
-def predict_lateral_behavior(sliders: Mapping[str, Any], car_info: Mapping[str, Any] | None = None,
+
+SLIDER_BYTE_PARAMS = (
+    ("frontSprings", "Muelles delanteros", 0),
+    ("frontShocks", "Amortiguadores delanteros", 1),
+    ("frontSwayBar", "Barra estabilizadora delantera", 2),
+    ("frontLowering", "Altura delantera", 3),
+    ("rearSprings", "Muelles traseros", 4),
+    ("rearShocks", "Amortiguadores traseros", 5),
+    ("rearSwayBar", "Barra estabilizadora trasera", 6),
+    ("rearLowering", "Altura trasera", 7),
+    ("steeringRatio", "Dirección", 8),
+    ("nosDuration", "Duración de nitro", 16),
+    ("nosTorque", "Flujo/potencia de nitro", 17),
+    ("brakeBias", "Balance de freno", 18),
+    ("frontTireGrip", "Agarre delantero", 19),
+    ("rearTireGrip", "Agarre trasero", 20),
+    ("frontDownforce", "Carga aerodinámica delantera", 21),
+    ("rearDownforce", "Carga aerodinámica trasera", 22),
+)
+
+def encode_normalized_sliders(sliders: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Map normalized [-1, 1] menu values to the game's provisional 0..200 setup byte.
+
+    The byte encoding is documented by reverse-engineered NFSU2 modding work.
+    It does NOT apply per-car/installed-part tuning-record bounds from GLOBALB.BUN.
+    """
+    rows = []
+    for key, label, param in SLIDER_BYTE_PARAMS:
+        value = _number(sliders.get(key))
+        if value is None:
+            continue
+        clamped = max(-1.0, min(1.0, value))
+        byte = max(0, min(200, int((100.0 + clamped * 100.0) + 0.5)))
+        encoded = (byte - 100) / 100.0
+        rows.append({
+            "key": key, "label": label, "param": param,
+            "requested_normalized": value, "clamped_normalized": clamped,
+            "setup_byte": byte, "encoded_normalized": encoded,
+            "quantization_error": encoded - value,
+            "part_range_status": "unknown_without_GLOBALB_BUN",
+        })
+    return rows
+
+\ndef predict_lateral_behavior(sliders: Mapping[str, Any], car_info: Mapping[str, Any] | None = None,
                              live_car: Mapping[str, Any] | None = None, *, ref_mass_kg: float = REF_MASS_KG,
                              mass_coeff: float = MASS_COEFF_BASELINE, steer_pct: float = 100.0) -> dict[str, Any]:
     """Estimate pre-drive lateral response; proxies are not live measured signals."""
@@ -91,7 +134,7 @@ def predict_lateral_behavior(sliders: Mapping[str, Any], car_info: Mapping[str, 
         slip_end = pred_slip * max(0.5, 1.0 + sustain_bias*(0.5 + 0.5*steer_norm))
         trend_pct = ((slip_end - pred_slip) / max(0.02, pred_slip))*100.0
         bands.append({"band":band,"speed_kmh":speed,"pred_slip_model_units":pred_slip,"pred_yaw_proxy":pred_yaw,
-                      "pred_balance_proxy":pred_bal,"slip_end_estimate_deg":slip_end,"trend_pct":trend_pct,
+                      "pred_balance_proxy":pred_bal,"slip_end_estimate_model_units":slip_end,"trend_pct":trend_pct,
                       "trend":"up" if trend_pct>1 else "down" if trend_pct< -1 else "flat"})
     return {
         "model":"slip-predictor-pre-drive-v1","available":True,
@@ -99,10 +142,10 @@ def predict_lateral_behavior(sliders: Mapping[str, Any], car_info: Mapping[str, 
             "mass_delta":mass_delta,"mass_source":mass_source,"mass_coeff":mass_factor,
             "drivetrain":drivetrain,"drivetrain_source":drivetrain_source,"drive_split":split,
             "drivetrain_profile":dict(profile)},
-        "suspension_balance":values,"steer_pct":steer_norm*100.0,"bands":bands,
+        "suspension_balance":values,"steer_pct":steer_norm*100.0,"bands":bands,\n        "slider_mapping":encode_normalized_sliders(sliders or {}),\n        "signal_units":{"pred_yaw_proxy":"rad/s aproximados (heurístico)","wheel_slip_lat":"m/s (feed)","pred_slip_model_units":"unidad de salida aún no confirmada"},
         "limitations":["Estimación previa al giro; no es una medición ni garantía.",
             "Los coeficientes base proceden del Mustang GT.",
             "Los perfiles FWD/AWD y massCoeff=0.08 son heurísticos experimentales.",
             "predYaw es un proxy de menú/dyno; predBal se informa por separado y no sustituye el término b4 medido slipLat_R-slipLat_F.",
-            "No incorpora pendiente, salto, superficie ni correcciones del conductor."]
+            "No incorpora pendiente, salto, superficie ni correcciones del conductor.",\n            "La codificación base de setup usa bytes 0..200 y pasos normalizados de 0.01; los límites efectivos por vehículo/piezas siguen sin conocerse sin GLOBALB.BUN."]
     }
