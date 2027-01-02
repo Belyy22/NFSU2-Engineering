@@ -710,3 +710,5 @@ body:after{opacity:.12;filter:blur(30px);mix-blend-mode:screen;background:radial
 .learning-recommendation strong{font-size:10px;color:#e5e7eb}
 .learning-recommendation small{font-size:10px;color:#9fb2c9;line-height:1.5;margin-top:4px}
 @media(max-width:680px){.bench-layout{grid-template-columns:1fr}.effect-panel{position:static}.response-profile-panel .table-wrap{max-width:100%}}
+
+.bench-slider-mapping{margin:10px 0;padding:10px 12px;background:#0b1423;border:1px solid #26354d;border-radius:8px}.bench-slider-mapping summary{cursor:pointer;color:#cbd5e1;font-size:11px;font-weight:700}.bench-slider-mapping table{margin-top:8px}.bench-slider-mapping th,.bench-slider-mapping td{padding:7px;font-size:10px}
