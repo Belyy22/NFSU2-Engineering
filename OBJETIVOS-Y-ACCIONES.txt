@@ -338,3 +338,20 @@ MODELO LATERAL PREVIO A LA CONDUCCIÓN — 31/12/2026
 - Los incrementos reales de cada slider todavía deben verificarse contra el juego/feed. No se habilita aún un optimizador inverso que proponga valores cuantizados hasta completar el inventario de mínimos, máximos, saltos y conversiones. El control actual de 0.01 no se declara equivalente a los ticks reales del juego.
 - La telemetría permanece disponible para evaluación separada de velocidad, aceleración, tracción y transmisión; no se usa un promedio global de maniobras para afirmar el efecto lateral de un reglaje.
 - Esta etapa no modifica ni elimina el historial SQLite ni cambia los filtros de captura existentes.
+
+
+CONVERSIÓN PROVISIONAL DE REGLAJES (02-01-2027)
+------------------------------------------------
+Se incorporó al Banco de pruebas una lectura informativa de la codificación base de los sliders normalizados:
+- El byte de setup se codifica como t = clamp((byte - 100) / 100, -1, 1), con bytes 0..200.
+- Conversión inversa provisional: byte = redondear(100 + 100*t); valor codificado = (byte - 100)/100. El paso base es 0,01.
+- Esto permite mostrar el byte estimado y el valor normalizado que quedaría guardado, sin alterar la predicción ni el reglaje real.
+- IMPORTANTE: el juego limita cada parámetro según los registros de tuning de GLOBALB.BUN y las piezas instaladas. Sin esos registros no se conocen minByte/maxByte ni el rango físico exacto de cada coche. La UI etiqueta esos límites como desconocidos y no presenta el byte como garantía de que el valor sea seleccionable.
+- Fuente técnica comunitaria: hackch/NFSU2-Savegame-Editor (dyno.ts y technical.md), reconstrucción de la carga de ajustes y comprobación de valores del Dyno. Es trabajo de ingeniería inversa de un modder, no documentación oficial de EA.
+- La escala de salida de slipAngle sigue sin confirmación. Se corrigió el nombre interno del resultado sostenido para no etiquetarlo falsamente como grados. Gemini confirma angVel en rad/s y slipLat de ruedas en m/s; el proxy de yaw se muestra como rad/s aproximados, no como medición.
+- No se cambia el modelo base ni se usa predBal para sustituir b4.
+
+Validación pendiente con el usuario:
+1. Contrastar valores propuestos y byte indicado con el selector real del Dyno.
+2. Verificar si valores como -0,79 se rechazan por límites min/max particulares, por el interfaz de nfsu2.xyz/U2ML o por una transformación distinta del feed.
+3. Conseguir más adelante GLOBALB.BUN o los registros de tuning equivalentes para calcular rangos exactos por vehículo y paquete.
