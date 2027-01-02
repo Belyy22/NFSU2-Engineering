@@ -34,7 +34,18 @@ class LateralModelTests(unittest.TestCase):
         result=predict_lateral_behavior({},{"mass":1500,"drivetrain":"AWD"},{"bop":{"mass":1.1}})
         self.assertAlmostEqual(result["vehicle_adaptation"]["mass_kg"],1650)
 
-    def test_normalized_slider_byte_encoding(self):\n        rows=encode_normalized_sliders({"frontSprings":-0.79,"rearSprings":-0.765,"frontLowering":1.2})\n        front=next(x for x in rows if x["key"]=="frontSprings")\n        rear=next(x for x in rows if x["key"]=="rearSprings")\n        height=next(x for x in rows if x["key"]=="frontLowering")\n        self.assertEqual(front["setup_byte"],21)\n        self.assertAlmostEqual(front["encoded_normalized"],-0.79)\n        self.assertEqual(rear["setup_byte"],24)\n        self.assertEqual(height["setup_byte"],200)\n        self.assertEqual(front["part_range_status"],"unknown_without_GLOBALB_BUN")\n\n    def test_drivetrain_priority(self):
+    def test_normalized_slider_byte_encoding(self):
+        rows=encode_normalized_sliders({"frontSprings":-0.79,"rearSprings":-0.765,"frontLowering":1.2})
+        front=next(x for x in rows if x["key"]=="frontSprings")
+        rear=next(x for x in rows if x["key"]=="rearSprings")
+        height=next(x for x in rows if x["key"]=="frontLowering")
+        self.assertEqual(front["setup_byte"],21)
+        self.assertAlmostEqual(front["encoded_normalized"],-0.79)
+        self.assertEqual(rear["setup_byte"],24)
+        self.assertEqual(height["setup_byte"],200)
+        self.assertEqual(front["part_range_status"],"unknown_without_GLOBALB_BUN")
+
+    def test_drivetrain_priority(self):
         explicit=predict_lateral_behavior({},{"drivetrain":"FWD","rearShare":.9},{"driveSplit":.9})
         rear_share=predict_lateral_behavior({},{"rearShare":.1},{"driveSplit":.9})
         live_split=predict_lateral_behavior({}, {}, {"driveSplit":.1})
