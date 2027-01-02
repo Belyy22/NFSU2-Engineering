@@ -93,7 +93,8 @@ def encode_normalized_sliders(sliders: Mapping[str, Any]) -> list[dict[str, Any]
         })
     return rows
 
-\ndef predict_lateral_behavior(sliders: Mapping[str, Any], car_info: Mapping[str, Any] | None = None,
+
+def predict_lateral_behavior(sliders: Mapping[str, Any], car_info: Mapping[str, Any] | None = None,
                              live_car: Mapping[str, Any] | None = None, *, ref_mass_kg: float = REF_MASS_KG,
                              mass_coeff: float = MASS_COEFF_BASELINE, steer_pct: float = 100.0) -> dict[str, Any]:
     """Estimate pre-drive lateral response; proxies are not live measured signals."""
@@ -142,10 +143,13 @@ def encode_normalized_sliders(sliders: Mapping[str, Any]) -> list[dict[str, Any]
             "mass_delta":mass_delta,"mass_source":mass_source,"mass_coeff":mass_factor,
             "drivetrain":drivetrain,"drivetrain_source":drivetrain_source,"drive_split":split,
             "drivetrain_profile":dict(profile)},
-        "suspension_balance":values,"steer_pct":steer_norm*100.0,"bands":bands,\n        "slider_mapping":encode_normalized_sliders(sliders or {}),\n        "signal_units":{"pred_yaw_proxy":"rad/s aproximados (heurístico)","wheel_slip_lat":"m/s (feed)","pred_slip_model_units":"unidad de salida aún no confirmada"},
+        "suspension_balance":values,"steer_pct":steer_norm*100.0,"bands":bands,
+        "slider_mapping":encode_normalized_sliders(sliders or {}),
+        "signal_units":{"pred_yaw_proxy":"rad/s aproximados (heurístico)","wheel_slip_lat":"m/s (feed)","pred_slip_model_units":"unidad de salida aún no confirmada"},
         "limitations":["Estimación previa al giro; no es una medición ni garantía.",
             "Los coeficientes base proceden del Mustang GT.",
             "Los perfiles FWD/AWD y massCoeff=0.08 son heurísticos experimentales.",
             "predYaw es un proxy de menú/dyno; predBal se informa por separado y no sustituye el término b4 medido slipLat_R-slipLat_F.",
-            "No incorpora pendiente, salto, superficie ni correcciones del conductor.",\n            "La codificación base de setup usa bytes 0..200 y pasos normalizados de 0.01; los límites efectivos por vehículo/piezas siguen sin conocerse sin GLOBALB.BUN."]
+            "No incorpora pendiente, salto, superficie ni correcciones del conductor.",
+            "La codificación base de setup usa bytes 0..200 y pasos normalizados de 0.01; los límites efectivos por vehículo/piezas siguen sin conocerse sin GLOBALB.BUN."]
     }
